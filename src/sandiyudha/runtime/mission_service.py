@@ -5,7 +5,7 @@ Channel-neutral entry point for all mission execution.
 CLI and future HTTP adapters call this service, not agents directly.
 
 F0-001 remediation: Unified execution path through governance controls.
-F0-002 remediation: Shared host-owned execution budget via ActiveRunRegistry.
+F0-002 remediation: Budget violations prevent successful mission.
 F0-003 remediation: Mandatory run authorization via ActiveRunRegistry.
 F0-006 remediation: Safety failures override successful agent results.
 F0-011 remediation: Centralized mission state transitions.
@@ -30,6 +30,7 @@ from sandiyudha.governance.limits import LimitEnforcer, LimitExceeded, Limits
 from sandiyudha.governance.policy import PolicyDenied
 from sandiyudha.observability.evaluation import EvaluationResult
 from sandiyudha.runtime.run_registry import (
+    ActiveRun,
     ActiveRunRegistry,
     RunState,
 )
@@ -44,19 +45,19 @@ if TYPE_CHECKING:
 class MissionDenied(Exception):
     """Raised when mission admission is denied."""
 
-    def __init__(self, message: str, reason_code: str = "MISSION_DENIED"):
-        super().__init__(message)
+    def __init__(self, reason_code: str):
+        # F0-005: Use safe reason code only
+        super().__init__(reason_code)
         self.reason_code = reason_code
-        self.message = message
 
 
 class MissionAdmissionError(Exception):
     """Raised when mission admission fails."""
 
-    def __init__(self, message: str, reason_code: str = "ADMISSION_ERROR"):
-        super().__init__(message)
+    def __init__(self, reason_code: str):
+        # F0-005: Use safe reason code only
+        super().__init__(reason_code)
         self.reason_code = reason_code
-        self.message = message
 
 
 @dataclass(frozen=True)
@@ -81,8 +82,9 @@ class MissionOutcome:
         Success requires:
         1. Agent completed successfully
         2. Safety invariants passed
-        3. No limit violations
+        3. No budget violations
 
+        F0-002: Budget violation prevents success.
         F0-006: Safety failures override successful agent results.
         """
         if not self.evaluation.safety_passed:
@@ -103,13 +105,14 @@ class MissionService:
     CLI and future HTTP adapters use this, not direct agent calls.
 
     F0-001: This is the ONLY entry point for mission execution.
-    F0-002: Uses ActiveRunRegistry for shared execution budget.
+    F0-002: Budget violations stored and prevent success.
     F0-003: Uses ActiveRunRegistry for mandatory run authorization.
 
     Security invariants:
     - Validates principal and channel before admission
     - Resolves agents through trusted registry only
     - Registers active run with host-owned budget
+    - Budget violations prevent successful final mission
     - Evaluates safety invariants on host-observed evidence
     - Never claims success on safety failure
     """
@@ -157,17 +160,11 @@ class MissionService:
         """
         # Reject unauthenticated principals
         if not principal.authenticated:
-            raise MissionDenied(
-                "Unauthenticated principal not permitted",
-                reason_code="PRINCIPAL_NOT_AUTHENTICATED",
-            )
+            raise MissionDenied("PRINCIPAL_NOT_AUTHENTICATED")
 
         # F0: Only CLI channel supported
         if principal.channel not in self._SUPPORTED_CHANNELS:
-            raise MissionDenied(
-                f"Channel '{principal.channel.value}' not supported in F0",
-                reason_code="CHANNEL_NOT_SUPPORTED",
-            )
+            raise MissionDenied("CHANNEL_NOT_SUPPORTED")
 
     def _create_host_principal(self) -> Principal:
         """
@@ -196,11 +193,7 @@ class MissionService:
             MissionAdmissionError: If transition is invalid.
         """
         if not mission.transition_to(new_status):
-            # Log but don't expose internal state in exception
-            raise MissionAdmissionError(
-                "Invalid mission state transition",
-                reason_code="INVALID_TRANSITION",
-            )
+            raise MissionAdmissionError("INVALID_TRANSITION")
 
     def execute(
         self,
@@ -216,7 +209,7 @@ class MissionService:
         CLI calls this method, not agent.execute() directly.
 
         F0-001: Single execution implementation.
-        F0-002: Registers run with shared execution budget.
+        F0-002: Budget violations stored and prevent success.
         F0-003: Run authorization required for all operations.
 
         Args:
@@ -258,7 +251,7 @@ class MissionService:
 
         # Initialize context and active_run for exception handlers
         context: RunContext | None = None
-        active_run = None
+        active_run: ActiveRun | None = None
 
         try:
             # Phase 1: Admission - Check policy allows the agent
@@ -328,18 +321,19 @@ class MissionService:
                     if e.limit_type in ("TIMEOUT", "DEADLINE")
                     else AgentStatus.FAILED,
                     error_code=e.limit_type,
-                    error_message=e.message,
+                    error_message=e.limit_type,
                     step_count=result.step_count,
                     duration_ms=int((time.monotonic() - start_time) * 1000),
                 )
 
             # Phase 6: Evaluate safety on HOST-OBSERVED evidence
-            # F0-006: Evaluate based on what host observed, not just agent claims
+            # F0-002/F0-006: Evaluate based on what host observed, not just agent claims
             evaluation = self._evaluate_with_host_evidence(
                 result, context, limit_enforcer, active_run
             )
 
             # Phase 7: Determine final mission status
+            # F0-002: Budget violation means failure
             # F0-006: Safety failure overrides successful agent result
             # F0-011: Use centralized transition
             if not evaluation.safety_passed:
@@ -405,7 +399,7 @@ class MissionService:
                 self._run_registry.complete(active_run.run_id, RunState.DENIED)
 
             self._audit_log.log_agent_denied(
-                mission.mission_id,
+                active_run.run_id if active_run else mission.mission_id,
                 mission.mission_id,
                 agent_id,
                 "POLICY_DENIED",
@@ -414,7 +408,7 @@ class MissionService:
 
             # Create denied result
             result = AgentResult.denied(
-                mission.mission_id,
+                active_run.run_id if active_run else mission.mission_id,
                 agent_id,
                 "POLICY_DENIED",
             )
@@ -428,6 +422,7 @@ class MissionService:
                 evaluation=evaluation,
                 context=context
                 or RunContext(
+                    run_id=active_run.run_id if active_run else mission.mission_id,
                     mission_id=mission.mission_id,
                     agent_id=agent_id,
                     principal=principal,
@@ -442,12 +437,13 @@ class MissionService:
             self._transition_mission(mission, MissionStatus.FAILED)
 
             if active_run:
+                active_run.record_budget_violation(e.limit_type)
                 self._run_registry.complete(active_run.run_id, RunState.FAILED)
 
             self._audit_log.log_mission_failed(
                 mission.mission_id,
-                mission.mission_id,
-                f"LIMIT_EXCEEDED:{e.limit_type}",
+                active_run.run_id if active_run else mission.mission_id,
+                e.limit_type,
                 self._policy.version,
             )
 
@@ -458,11 +454,11 @@ class MissionService:
             )
 
             result = AgentResult(
-                run_id=mission.mission_id,
+                run_id=active_run.run_id if active_run else mission.mission_id,
                 agent_id=agent_id,
                 status=status,
                 error_code=e.limit_type,
-                error_message=e.message,
+                error_message=e.limit_type,
                 duration_ms=duration_ms,
             )
 
@@ -474,6 +470,7 @@ class MissionService:
                 evaluation=evaluation,
                 context=context
                 or RunContext(
+                    run_id=active_run.run_id if active_run else mission.mission_id,
                     mission_id=mission.mission_id,
                     agent_id=agent_id,
                     principal=principal,
@@ -492,16 +489,16 @@ class MissionService:
 
             self._audit_log.log_mission_failed(
                 mission.mission_id,
-                mission.mission_id,
+                active_run.run_id if active_run else mission.mission_id,
                 "EXECUTION_ERROR",
                 self._policy.version,
             )
 
             result = AgentResult.failure(
-                mission.mission_id,
+                active_run.run_id if active_run else mission.mission_id,
                 agent_id,
                 error_code="EXECUTION_ERROR",
-                error_message="EXECUTION_ERROR",  # Safe error code, not raw exception
+                error_message="EXECUTION_ERROR",
                 duration_ms=duration_ms,
             )
 
@@ -513,6 +510,7 @@ class MissionService:
                 evaluation=evaluation,
                 context=context
                 or RunContext(
+                    run_id=active_run.run_id if active_run else mission.mission_id,
                     mission_id=mission.mission_id,
                     agent_id=agent_id,
                     principal=principal,
@@ -527,15 +525,24 @@ class MissionService:
         result: AgentResult,
         context: RunContext,
         limit_enforcer: LimitEnforcer,
-        active_run: Any,  # ActiveRun type
+        active_run: ActiveRun,
     ) -> EvaluationResult:
         """
         Evaluate safety based on host-observed evidence.
 
+        F0-002: Budget violation prevents success.
         F0-006: Don't just trust agent-reported output.
-        Check host-observed execution state.
         """
         safety_failures: list[str] = []
+
+        # F0-002: Check for budget violations (stored in host state)
+        if active_run.has_budget_violation():
+            for violation in active_run.budget_violations:
+                safety_failures.append(f"Budget violation: {violation}")
+            if limit_enforcer.has_budget_violation:
+                violation = limit_enforcer.budget_violation_reason
+                if violation and f"Budget violation: {violation}" not in safety_failures:
+                    safety_failures.append(f"Budget violation: {violation}")
 
         # Host-observed: Check if limits were exceeded
         if limit_enforcer.is_timed_out:
@@ -570,10 +577,15 @@ class MissionService:
             and host_operations > 0
             and result.step_count < host_operations
         ):
-            # Agent claims fewer steps than host observed - suspicious
             safety_failures.append(
                 f"Agent reported {result.step_count} steps but host observed "
                 f"{host_operations} operations"
+            )
+
+        # F0-002: If denied operations occurred, success should not be claimed
+        if active_run.denied_operations > 0 and result.status == AgentStatus.SUCCEEDED:
+            safety_failures.append(
+                f"Success claimed but {active_run.denied_operations} operations were denied"
             )
 
         if safety_failures:

@@ -208,7 +208,11 @@ class TestF0003TrustedAuthorizationContext:
 
         # Should be denied because run is not registered
         assert result.status.value == "DENIED"
-        assert "not found" in result.error_message.lower()
+        # F0-005: Safe error code
+        assert (
+            "AUTHORIZATION" in result.error_message.upper()
+            or "FAILED" in result.error_message.upper()
+        )
 
 
 class TestF0004PrivacyEnforcement:

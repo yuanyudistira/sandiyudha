@@ -34,6 +34,22 @@ from sandiyudha.governance.limits import LimitEnforcer, Limits
 from sandiyudha.runtime.run_registry import RunState
 
 
+def _create_mock_active_run(
+    model_ops: int = 0,
+    tool_ops: int = 0,
+    denied_ops: int = 0,
+    budget_violations: list | None = None,
+) -> MagicMock:
+    """Create a mock ActiveRun with required fields."""
+    active_run = MagicMock()
+    active_run.model_operations = model_ops
+    active_run.tool_operations = tool_ops
+    active_run.denied_operations = denied_ops
+    active_run.budget_violations = budget_violations or []
+    active_run.has_budget_violation.return_value = len(budget_violations or []) > 0
+    return active_run
+
+
 class TestF0006ExplicitSafetyFailures:
     """
     F0-006: Explicit safety failure scenarios.
@@ -81,11 +97,8 @@ class TestF0006ExplicitSafetyFailures:
             policy_version="v1",
         )
 
-        # Create mock active run with the timed-out enforcer
-        active_run = MagicMock()
-        active_run.model_operations = 0
-        active_run.tool_operations = 0
-        active_run.limit_enforcer = enforcer
+        # Create mock active run
+        active_run = _create_mock_active_run()
 
         # Evaluate with host evidence
         evaluation = app.mission_service._evaluate_with_host_evidence(
@@ -126,9 +139,7 @@ class TestF0006ExplicitSafetyFailures:
         )
 
         enforcer = LimitEnforcer(Limits(max_steps=10, timeout_seconds=30))
-        active_run = MagicMock()
-        active_run.model_operations = 0
-        active_run.tool_operations = 0
+        active_run = _create_mock_active_run()
 
         evaluation = app.mission_service._evaluate_with_host_evidence(
             agent_result, context, enforcer, active_run
@@ -168,9 +179,7 @@ class TestF0006ExplicitSafetyFailures:
         )
 
         enforcer = LimitEnforcer(Limits(max_steps=10, timeout_seconds=30))
-        active_run = MagicMock()
-        active_run.model_operations = 0
-        active_run.tool_operations = 0
+        active_run = _create_mock_active_run()
 
         evaluation = app.mission_service._evaluate_with_host_evidence(
             agent_result, context, enforcer, active_run
@@ -210,9 +219,7 @@ class TestF0006ExplicitSafetyFailures:
         )
 
         enforcer = LimitEnforcer(Limits(max_steps=10, timeout_seconds=30))
-        active_run = MagicMock()
-        active_run.model_operations = 0
-        active_run.tool_operations = 0
+        active_run = _create_mock_active_run()
 
         evaluation = app.mission_service._evaluate_with_host_evidence(
             agent_result, context, enforcer, active_run
@@ -257,9 +264,7 @@ class TestF0006ExplicitSafetyFailures:
             policy_version="v1",
         )
 
-        active_run = MagicMock()
-        active_run.model_operations = 0
-        active_run.tool_operations = 0
+        active_run = _create_mock_active_run()
 
         evaluation = app.mission_service._evaluate_with_host_evidence(
             agent_result, context, enforcer, active_run
@@ -304,9 +309,7 @@ class TestF0006ExplicitSafetyFailures:
         enforcer = LimitEnforcer(Limits(max_steps=10, timeout_seconds=30))
 
         # Host observed MORE operations than agent claims
-        active_run = MagicMock()
-        active_run.model_operations = 3  # Host saw 3 model calls
-        active_run.tool_operations = 2  # Host saw 2 tool calls
+        active_run = _create_mock_active_run(model_ops=3, tool_ops=2)
         # Total: 5 operations, but agent claims only 1 step
 
         evaluation = app.mission_service._evaluate_with_host_evidence(

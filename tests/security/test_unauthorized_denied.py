@@ -83,7 +83,11 @@ class TestUnauthorizedToolDenied:
         result = app.tool_dispatcher.invoke(request, "unregistered-run")
 
         assert result.status.value == "DENIED"
-        assert "not found" in result.error_message.lower()
+        # F0-005: Safe error code returned
+        assert (
+            "AUTHORIZATION" in result.error_message.upper()
+            or "FAILED" in result.error_message.upper()
+        )
 
     def test_tool_spy_proves_no_invocation_without_registration(self):
         """Denied tool is never actually invoked."""

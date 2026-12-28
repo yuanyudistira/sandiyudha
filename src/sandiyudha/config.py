@@ -3,12 +3,18 @@ Configuration management for SandiYudha.
 
 Loads configuration with safe defaults. Fails closed on invalid config.
 
-F0-007 remediation: Reject malformed/unknown settings, fail closed.
+F0-007 remediation: Validate complete configuration before constructing components.
+- Reject malformed/unknown settings
+- Validate programmatically created Config objects
+- Reject non-finite numeric values
+- Fail closed on all validation errors
 """
 
 from __future__ import annotations
 
-# Use tomllib in Python 3.11+, fallback to tomli
+import math
+
+# Use tomllib in Python 3.11+
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,9 +24,10 @@ from typing import Any
 class ConfigError(Exception):
     """Raised when configuration is invalid."""
 
-    def __init__(self, message: str):
-        super().__init__(message)
-        self.message = message
+    def __init__(self, error_code: str):
+        # F0-005: Use safe error code only
+        super().__init__(error_code)
+        self.error_code = error_code
 
 
 @dataclass(frozen=True)
@@ -95,6 +102,9 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "tools": frozenset({"mode"}),
 }
 
+# F0-007: Valid classification values
+_VALID_CLASSIFICATIONS: frozenset[str] = frozenset({"PUBLIC", "INTERNAL", "RESTRICTED", "SECRET"})
+
 
 @dataclass
 class Config:
@@ -103,7 +113,10 @@ class Config:
 
     Loads from TOML with safe defaults. Fails closed on invalid config.
 
-    F0-007: Unknown sections and keys are rejected.
+    F0-007: Complete validation before component construction.
+    - Unknown sections and keys are rejected
+    - Programmatically created Config objects are validated
+    - Non-finite numeric values are rejected
     """
 
     mode: str = "mock"
@@ -114,6 +127,16 @@ class Config:
     audit: AuditConfig = field(default_factory=AuditConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     tools: ToolsConfig = field(default_factory=ToolsConfig)
+
+    def __post_init__(self) -> None:
+        """
+        Validate configuration on creation.
+
+        F0-007: Validate programmatically created Config objects.
+        """
+        errors = self.validate()
+        if errors:
+            raise ConfigError(errors[0])
 
     @classmethod
     def load(cls, config_path: Path | None = None) -> Config:
@@ -137,14 +160,14 @@ class Config:
         # Try to load from file
         if config_path is not None:
             if not config_path.exists():
-                raise ConfigError(f"Configuration file not found: {config_path}")
+                raise ConfigError("CONFIG_FILE_NOT_FOUND")
 
             try:
                 with open(config_path, "rb") as f:
                     config_dict = tomllib.load(f)
-            except tomllib.TOMLDecodeError as e:
+            except tomllib.TOMLDecodeError as err:
                 # F0-007: Fail closed on malformed TOML
-                raise ConfigError("TOML_PARSE_ERROR") from e
+                raise ConfigError("TOML_PARSE_ERROR") from err
 
         # Also try to load package default if no path specified
         if config_path is None:
@@ -172,7 +195,6 @@ class Config:
             return config_path
 
         # F0-007: Do NOT use CWD config to avoid implicit trust
-        # Users must explicitly specify config path if needed
         return None
 
     @classmethod
@@ -187,13 +209,15 @@ class Config:
         """
         for section in config_dict:
             if section not in _KNOWN_SECTIONS:
-                raise ConfigError(f"UNKNOWN_SECTION:{section}")
+                # F0-005: Do not echo the unknown section name
+                raise ConfigError("UNKNOWN_SECTION")
 
             if isinstance(config_dict[section], dict):
                 known_keys = _KNOWN_KEYS.get(section, frozenset())
                 for key in config_dict[section]:
                     if key not in known_keys:
-                        raise ConfigError(f"UNKNOWN_KEY:{section}.{key}")
+                        # F0-005: Do not echo the unknown key name
+                        raise ConfigError("UNKNOWN_KEY")
 
     @classmethod
     def _from_dict(cls, config_dict: dict[str, Any]) -> Config:
@@ -225,20 +249,31 @@ class Config:
         if log_payloads:
             raise ConfigError("LOG_PAYLOADS_FORBIDDEN")
 
-        # Validate privacy mode
-        # F0-007: Only "mock" is supported in F0 (strict requires SandiRaksa F1)
+        # F0-007: Validate privacy mode (only "mock" supported)
         privacy_mode = privacy.get("mode", "mock")
         if privacy_mode != "mock":
             raise ConfigError("INVALID_PRIVACY_MODE")
 
-        # Validate runtime limits
+        # F0-007: Validate default_classification
+        default_classification = privacy.get("default_classification", "INTERNAL")
+        if default_classification not in _VALID_CLASSIFICATIONS:
+            raise ConfigError("INVALID_CLASSIFICATION")
+
+        # F0-007: Validate runtime limits with strict type and range checks
         max_steps = runtime.get("max_steps", 10)
         timeout_seconds = runtime.get("timeout_seconds", 30.0)
 
-        if not isinstance(max_steps, int) or max_steps < 1:
+        if not isinstance(max_steps, int) or max_steps < 1 or max_steps > 10000:
             raise ConfigError("INVALID_MAX_STEPS")
-        if not isinstance(timeout_seconds, (int, float)) or timeout_seconds < 1.0:
+        if not isinstance(timeout_seconds, (int, float)):
             raise ConfigError("INVALID_TIMEOUT")
+        if not math.isfinite(timeout_seconds) or timeout_seconds < 1.0 or timeout_seconds > 86400:
+            raise ConfigError("INVALID_TIMEOUT")
+
+        # F0-007: Validate audit max_events
+        max_events = audit.get("max_events", 1000)
+        if not isinstance(max_events, int) or max_events < 1 or max_events > 100000:
+            raise ConfigError("INVALID_MAX_EVENTS")
 
         # Validate log_level
         log_level = general.get("log_level", "INFO")
@@ -246,42 +281,56 @@ class Config:
         if log_level not in valid_log_levels:
             raise ConfigError("INVALID_LOG_LEVEL")
 
-        return cls(
-            mode=mode,
-            log_level=log_level,
-            runtime=RuntimeConfig(
-                max_steps=max_steps,
-                timeout_seconds=float(timeout_seconds),
-                cancellation_enabled=runtime.get("cancellation_enabled", True),
-            ),
-            policy=PolicyConfig(
-                version=policy.get("version", "F0-2024-001"),
-                deny_by_default=True,  # Always true
-            ),
-            privacy=PrivacyConfig(
-                mode=privacy_mode,
-                default_classification=privacy.get("default_classification", "INTERNAL"),
-            ),
-            audit=AuditConfig(
-                mode=audit.get("mode", "memory"),
-                log_payloads=False,  # Always false
-                max_events=audit.get("max_events", 1000),
-            ),
-            model=ModelConfig(
-                mode=model.get("mode", "mock"),
-                default_alias=model.get("default_alias", "mock"),
-            ),
-            tools=ToolsConfig(
-                mode=tools.get("mode", "mock"),
-            ),
+        # F0-007: Validate model mode
+        model_mode = model.get("mode", "mock")
+        if model_mode != "mock":
+            raise ConfigError("INVALID_MODEL_MODE")
+
+        # F0-007: Validate tools mode
+        tools_mode = tools.get("mode", "mock")
+        if tools_mode != "mock":
+            raise ConfigError("INVALID_TOOLS_MODE")
+
+        # Create config without __post_init__ validation (we've done it above)
+        config = object.__new__(cls)
+        config.mode = mode
+        config.log_level = log_level
+        config.runtime = RuntimeConfig(
+            max_steps=max_steps,
+            timeout_seconds=float(timeout_seconds),
+            cancellation_enabled=runtime.get("cancellation_enabled", True),
         )
+        config.policy = PolicyConfig(
+            version=policy.get("version", "F0-2024-001"),
+            deny_by_default=True,  # Always true
+        )
+        config.privacy = PrivacyConfig(
+            mode=privacy_mode,
+            default_classification=default_classification,
+        )
+        config.audit = AuditConfig(
+            mode=audit.get("mode", "memory"),
+            log_payloads=False,  # Always false
+            max_events=max_events,
+        )
+        config.model = ModelConfig(
+            mode=model_mode,
+            default_alias=model.get("default_alias", "mock"),
+        )
+        config.tools = ToolsConfig(
+            mode=tools_mode,
+        )
+
+        return config
 
     def validate(self) -> list[str]:
         """
         Validate configuration.
 
+        F0-007: Returns all validation errors.
+
         Returns:
-            List of validation errors (empty if valid).
+            List of validation error codes (empty if valid).
         """
         errors: list[str] = []
 
@@ -297,10 +346,30 @@ class Config:
         if self.audit.log_payloads:
             errors.append("LOG_PAYLOADS_FORBIDDEN")
 
-        # Check runtime limits
-        if self.runtime.max_steps < 1:
+        # F0-007: Check privacy mode
+        if self.privacy.mode != "mock":
+            errors.append("INVALID_PRIVACY_MODE")
+
+        # F0-007: Check classification
+        if self.privacy.default_classification not in _VALID_CLASSIFICATIONS:
+            errors.append("INVALID_CLASSIFICATION")
+
+        # F0-007: Check runtime limits with finite check
+        if not isinstance(self.runtime.max_steps, int) or self.runtime.max_steps < 1:
             errors.append("INVALID_MAX_STEPS")
-        if self.runtime.timeout_seconds < 1.0:
+        if (
+            not isinstance(self.runtime.timeout_seconds, (int, float))
+            or not math.isfinite(self.runtime.timeout_seconds)
+            or self.runtime.timeout_seconds < 1.0
+        ):
             errors.append("INVALID_TIMEOUT")
+
+        # F0-007: Check model mode
+        if self.model.mode != "mock":
+            errors.append("INVALID_MODEL_MODE")
+
+        # F0-007: Check tools mode
+        if self.tools.mode != "mock":
+            errors.append("INVALID_TOOLS_MODE")
 
         return errors

@@ -1,249 +1,230 @@
 # F0-R2 Remediation Report
 
-**Date**: 2025-01-26  
-**Baseline Commit**: `4c3cc60` (F0-R1)  
-**Status**: ✅ All findings addressed
+**Date**: 2025-01-27  
+**Baseline Commit**: `93db167` (F0-R2 initial)  
+**Final Commit**: See git log  
+**Status**: ✅ All residual findings addressed
 
 ## Overview
 
-This report documents the remediation of all 11 findings from the F0 Architecture Review (R2).
-Each finding has been addressed with implementation changes and verified through tests.
+This report documents the final corrective patch for F0-R2, addressing six residual findings from the independent architecture review.
 
 ---
 
-## Remediation Summary
+## Accepted Findings (No Changes Required)
 
-| Finding | Title | Status | Evidence |
-|---------|-------|--------|----------|
-| F0-001 | Execution path bypass | ✅ Fixed | `MissionService` is sole entry point; `AgentRunner` retained unused |
-| F0-002 | Execution limit bypass via optional context | ✅ Fixed | `ActiveRunRegistry` with mandatory run registration |
-| F0-003 | Authorization context optional | ✅ Fixed | Gateway/tools require `run_id`, not optional context |
-| F0-004 | Privacy enforcement bypass | ✅ Fixed | (Existing) Privacy gate fails closed on unknown |
-| F0-005 | Sensitive data in audit | ✅ Fixed | `_validate_event` raises `ValueError` on non-allowlisted |
-| F0-006 | No explicit safety failure tests | ✅ Fixed | 14 explicit safety gate tests added |
-| F0-007 | Configuration allows future unsafe modes | ✅ Fixed | Only "mock" privacy mode allowed |
-| F0-008 | Offline verification gap | ✅ Fixed | Python socket interception tests + documentation |
-| F0-009 | CI pipeline hardening | ✅ Fixed | `--locked --extra dev`, pinned action SHAs |
-| F0-010 | Dependency bloat (tomli) | ✅ Fixed | Removed; Python 3.12+ has builtin `tomllib` |
-| F0-011 | Mission lifecycle enforcement tests | ✅ Fixed | 5 lifecycle tests in `test_f0_r2_safety_gate.py` |
+The following findings were accepted within the F0 mock-only scope:
+
+| Finding | Title | Status |
+|---------|-------|--------|
+| F0-001 | Unified execution path | ✅ Accepted |
+| F0-004 | Destination-specific privacy enforcement | ✅ Accepted |
+| F0-008 | Python-level offline network regression testing | ✅ Accepted |
+| F0-009 | CI and dependency hardening | ✅ Accepted |
+| F0-010 | Python 3.12 minimum compatibility | ✅ Accepted |
 
 ---
 
-## Detailed Remediation
+## Residual Findings Addressed
 
-### F0-001: Execution Path Bypass
+### F0-002: Mandatory Execution Budget
 
-**Finding**: `AgentRunner.execute_mission()` could bypass `MissionService` governance.
+**Scenario**: A mission with `max_steps=1` performs one model operation, attempts a second tool operation, receives budget denial, and may still return `AgentResult.success()`.
 
 **Remediation**:
-- `MissionService.execute()` is the sole consolidated execution path
-- `AgentRunner` retained but no longer called directly for mission execution
-- All governance (policy, limits, audit, evaluation) passes through `MissionService`
-
-**Evidence**: `tests/security/test_f0_r1_regression.py::TestF0001ExecutionPathBypass`
-
----
-
-### F0-002: Execution Limit Bypass via Optional Context
-
-**Finding**: Tools could be invoked without registered run context, bypassing limits.
-
-**Remediation**:
-- Created `ActiveRunRegistry` (`src/sandiyudha/runtime/run_registry.py`)
-- Registry holds shared `LimitEnforcer` per run
-- Gateway and tool dispatcher require `run_id` parameter
-- `RunNotFound` / `RunNotActive` exceptions for unregistered calls
-
-**Evidence**: 
-- `tests/security/test_f0_r1_regression.py::TestF0002ExecutionLimits`
-- `tests/security/test_f0_r1_regression.py::TestF0003TrustedAuthorizationContext::test_tool_dispatcher_requires_registered_run`
-
----
-
-### F0-003: Authorization Context Optional
-
-**Finding**: Gateway accepted optional authorization, allowing bypass.
-
-**Remediation**:
-- `ModelGateway.invoke(request, run_id)` - `run_id` is mandatory
-- `ToolDispatcher.invoke(request, run_id)` - `run_id` is mandatory
-- Removed `granted_capabilities` and `agent_id` params from tool dispatcher
-- Authorization derived from registry lookup, not caller-provided
-
-**Evidence**: 
-- `tests/unit/test_gateway.py::TestModelGatewayFacade::test_gateway_denies_unregistered_run`
-- `tests/security/test_unauthorized_denied.py::TestUnauthorizedToolDenied`
-
----
-
-### F0-004: Privacy Enforcement Bypass
-
-**Finding**: Privacy gate might not fail closed on unknown classification.
-
-**Remediation**: Existing implementation already fails closed. Verified with tests.
-
-**Evidence**: 
-- `tests/security/test_f0_r1_regression.py::TestF0004PrivacyEnforcement`
-- `tests/security/test_fail_closed.py::TestFailClosedPrivacy`
-
----
-
-### F0-005: Sensitive Data in Audit
-
-**Finding**: Audit could log non-allowlisted sensitive data.
-
-**Remediation**:
-- `AuditLog._validate_event()` raises `ValueError` on non-allowlisted metadata keys
-- Allowlist: `run_id`, `mission_id`, `agent_id`, `status`, `tool_name`, `model_id`, `operation_id`, `policy_version`, `error_code`, `channel`
-- Tests verify canary tokens never appear in audit output
+- Budget is now **reserved BEFORE adapter invocation** via `LimitEnforcer.reserve_operation()`
+- Attempted operations are counted even when adapter fails
+- Budget violations are stored in host-owned `ActiveRun.budget_violations`
+- Budget violation **prevents successful final mission** via `_evaluate_with_host_evidence()`
+- Added `denied_operations` tracking in `ActiveRun`
+- Post-operation checks for cancellation/deadline after each adapter call
 
 **Evidence**:
-- `tests/security/test_no_secrets_logged.py::TestNoSecretsInAudit::test_audit_rejects_non_allowlisted_metadata`
-- `tests/security/test_f0_r1_regression.py::TestF0005SensitiveDataLeakage`
+- `tests/security/test_f0_r2_final.py::TestF0002MandatoryExecutionBudget` (5 tests)
+- `src/sandiyudha/governance/limits.py` - `reserve_operation()`, `confirm_operation()`, `has_budget_violation`
+- `src/sandiyudha/runtime/run_registry.py` - `denied_operations`, `budget_violations`
 
 ---
 
-### F0-006: No Explicit Safety Failure Tests
+### F0-003: Consistent Authorization
 
-**Finding**: Tests used conditional assertions instead of constructing safety failures.
-
-**Remediation**: Created `tests/security/test_f0_r2_safety_gate.py` with 14 tests:
-- `TestF0006ExplicitSafetyFailures` (6 tests): Inject actual safety violations
-- `TestF0006DeniedVsSafetyViolation` (2 tests): Distinguish denial from safety failure
-- `TestF0006EndToEndSafetyOverride` (1 test): Mission outcome consistency
-
-**Test Scenarios**:
-1. Agent success + host-observed timeout → safety failure
-2. Agent success + mismatched run_id → safety failure
-3. Agent success + mismatched agent_id → safety failure
-4. Agent failed status without error info → safety failure
-5. Agent success despite host cancellation → safety failure
-6. Agent underreports operations → safety failure
-7. Denied agent is not safety failure (correctly denied)
-8. Privacy denial is not safety failure (correctly denied)
-9. End-to-end mission outcome consistency
-
-**Evidence**: `tests/security/test_f0_r2_safety_gate.py::TestF0006*`
-
----
-
-### F0-007: Configuration Allows Future Unsafe Modes
-
-**Finding**: Config accepted "strict" privacy mode which is not implemented.
+**Scenario**: Model and tool gateways must verify the same authorization criteria.
 
 **Remediation**:
-- `Config._validate_privacy()` raises `ValueError` for non-"mock" mode
-- Error message: "F0 only supports privacy mode 'mock', got: {mode}"
+Both gateways now verify:
+- Active run identity via `ActiveRunRegistry.authorize_*_operation()`
+- Host-established principal and supported channel (from registry)
+- Host-approved agent registration (from policy)
+- Current policy version match
+- Current agent authorization
+- Applicable model or tool permission
+- Execution budget and lifecycle state
 
-**Evidence**: 
-- `tests/security/test_f0_r1_regression.py::TestF0007Configuration`
-- `tests/security/test_fail_closed.py::TestFailClosedConfig`
+Removed derivation of trust from agent-declared manifest fields.
+
+**Evidence**:
+- `tests/security/test_f0_r2_final.py::TestF0003ConsistentAuthorization` (3 tests)
+- `src/sandiyudha/gateway/model.py` - policy version check
+- `src/sandiyudha/runtime/run_registry.py` - `RunNotFound`, `RunNotActive`, `RunAuthorizationError`
 
 ---
 
-### F0-008: Offline Verification Gap
+### F0-005: Safe Diagnostics
 
-**Finding**: No test proves offline operation at OS level.
+**Scenario**: Invalid audit reasons and keys should not be echoed in exceptions. User-provided goals and arbitrary result values should not be exposed in diagnostic output.
 
 **Remediation**:
-- Created `tests/integration/test_offline.py` with Python socket interception
-- `socket.socket` patched to record all connection attempts
-- Tests verify zero external network calls during mission execution
-- Documentation explicitly states this is Python-level, not OS-level isolation
+- Audit `_validate_event()` raises safe error codes only: `AUDIT_REASON_NOT_ALLOWLISTED`, `AUDIT_METADATA_KEY_NOT_ALLOWLISTED`, `AUDIT_METADATA_VALUE_INVALID`
+- `RunNotFound` exception message is `RUN_NOT_FOUND`, not echoing the run ID
+- `RunNotActive` exception message is `RUN_NOT_ACTIVE`, not echoing state
+- `ModelDenied` takes only `reason_code`, no arbitrary message
+- `MissionDenied` takes only `reason_code`, no arbitrary message
+- `StatusProjector` truncates goals and uses `<str:N>` for string values in output summary
+- `ConfigError` uses error codes, not echoing invalid values
 
-**Limitation Documented**: 
-> "This verifies Python-level network isolation, not OS-level. True OS isolation 
-> would require container/sandbox enforcement, which is out of scope for F0."
-
-**Evidence**: `tests/integration/test_offline.py::TestOfflineOperation`
+**Evidence**:
+- `tests/security/test_f0_r2_final.py::TestF0005SafeDiagnostics` (7 tests)
+- Canary tests verify SHORT_CANARY and LONG_CANARY never appear in audit or status output
 
 ---
 
-### F0-009: CI Pipeline Hardening
+### F0-006: Final Safety Verdict
 
-**Finding**: CI used `--frozen` without dev dependencies; unpinned action versions.
+**Scenario**: An agent reports success, but the host observes a mandatory safety violation. `MissionService` must return a failed final outcome.
 
 **Remediation**:
-- Changed from `--frozen` to `--locked --extra dev`
-- Pinned GitHub Actions to SHA:
-  - `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` (v4)
-  - `astral-sh/setup-uv@f94ec6bedd8674c4426838e6b50417d36b6ab231` (v5)
+- `_evaluate_with_host_evidence()` checks for budget violations stored in `ActiveRun`
+- `_evaluate_with_host_evidence()` checks for denied operations with success claim
+- Missing required host evidence (mismatched run_id, agent_id) fails safety
+- Budget violation from `LimitEnforcer.has_budget_violation` triggers safety failure
+- Denied operations with success claim triggers safety failure
 
-**Evidence**: `.github/workflows/ci.yml`
+**Evidence**:
+- `tests/security/test_f0_r2_final.py::TestF0006FinalSafetyVerdict` (3 tests)
+- `tests/security/test_f0_r2_safety_gate.py::TestF0006ExplicitSafetyFailures` (6 tests)
 
 ---
 
-### F0-010: Dependency Bloat (tomli)
+### F0-007: Composition Root Validation
 
-**Finding**: `tomli` dependency unnecessary for Python 3.12+.
+**Scenario**: Complete configuration must be validated before constructing application components, including programmatically created `Config` objects.
 
 **Remediation**:
-- Removed `tomli>=2.0;python_version<'3.11'` from `pyproject.toml`
-- Updated `uv.lock`
-- Python 3.12+ has builtin `tomllib`
+- `Config.__post_init__()` calls `validate()` and raises `ConfigError` on first error
+- `Limits.__post_init__()` validates non-finite timeout values (`math.isfinite()`)
+- `Config._from_dict()` validates:
+  - Non-finite numeric values
+  - Invalid ranges
+  - Invalid classifications
+  - Invalid model/tools modes
+  - Unsafe settings
+- Unknown sections/keys rejected without echoing names
 
-**Evidence**: `pyproject.toml` dependencies section
+**Evidence**:
+- `tests/security/test_f0_r2_final.py::TestF0007CompositionRootValidation` (6 tests)
+- `src/sandiyudha/config.py` - `__post_init__`, `_from_dict`, `validate`
 
 ---
 
-### F0-011: Mission Lifecycle Enforcement Tests
+### F0-011: Lifecycle Consistency
 
-**Finding**: Missing explicit tests for mission state machine invariants.
+**Scenario**: Ordinary direct assignment to `Mission.status` must not bypass transition validation.
 
-**Remediation**: Added `TestF0011MissionLifecycleEnforcement` class with 5 tests:
-1. Terminal states remain terminal
-2. RUNNING cannot transition to DENIED
-3. CREATED can only transition to RUNNING or DENIED
-4. Audit records terminal state
-5. Run registry state matches mission state
+**Remediation**:
+- `Mission.status` is now a **read-only property** backed by `_status` private field
+- Direct assignment `mission.status = X` raises `AttributeError`
+- Only `transition_to()` method can change status
+- Terminal states remain terminal (enforced by `VALID_TRANSITIONS`)
+- Run ID preserved on exception, timeout, cancellation, and denial paths
 
-**Evidence**: `tests/security/test_f0_r2_safety_gate.py::TestF0011*`
+**Evidence**:
+- `tests/security/test_f0_r2_final.py::TestF0011LifecycleConsistency` (4 tests)
+- `src/sandiyudha/contracts/mission.py` - `@property status`, `_status`, `is_terminal()`
+
+---
+
+## Documentation Updates
+
+### F0-008: Offline Verification
+
+**Documented**: Python socket interception is **not** OS-level network isolation. F0 uses `socket.socket` patching in tests to verify no network calls occur at the Python level. True OS isolation would require container/sandbox enforcement, which is out of scope for F0.
+
+### F0-009: CI and Dependency Hardening
+
+**Documented**: CI uses `--locked --extra dev` for reproducible builds. GitHub Actions are pinned to SHA for supply chain security.
+
+### F0-010: Python Compatibility
+
+**Documented**: Python 3.12+ is the minimum supported version. `tomllib` is a builtin module in Python 3.11+.
+
+### Trusted Agents Only
+
+**Documented**: F0 only supports trusted built-in agents and does **not** protect against malicious Python code executing in the same process. This is cooperative enforcement, not process isolation.
+
+### No Production Readiness Claims
+
+F0 operates exclusively in mock mode. The mock privacy implementation provides architectural scaffolding and testing infrastructure only. It does **NOT** provide production data protection.
 
 ---
 
 ## Test Summary
 
 ```
-Tests: 151 passed
+Tests: 181 passed
 Lint: All checks passed
-Format: 55 files formatted
+Format: 56 files formatted
+Build: sandiyudha-0.1.0-py3-none-any.whl
+CLI: sandiyudha --version → 0.1.0
+Demo: sandiyudha mission demo → SUCCEEDED
 ```
+
+---
 
 ## Files Changed
 
 ### New Files
-- `src/sandiyudha/runtime/run_registry.py` - ActiveRunRegistry for shared budget/authorization
-- `tests/integration/test_offline.py` - Network isolation tests
-- `tests/security/test_f0_r2_safety_gate.py` - F0-006/F0-011 explicit tests
+- `tests/security/test_f0_r2_final.py` - 30 tests for F0-002/003/005/006/007/011
 
 ### Modified Files
-- `src/sandiyudha/runtime/mission_service.py` - Use ActiveRunRegistry
-- `src/sandiyudha/gateway/model.py` - Require run_id parameter
-- `src/sandiyudha/integrations/tools.py` - Require run_id parameter
-- `src/sandiyudha/agents/demo/agent.py` - Updated tool/gateway signatures
-- `src/sandiyudha/bootstrap.py` - Wire ActiveRunRegistry
-- `src/sandiyudha/config.py` - Reject non-"mock" privacy mode
-- `src/sandiyudha/governance/audit.py` - Raise on non-allowlisted metadata
-- `src/sandiyudha/runtime/__init__.py` - Export registry
-- `.github/workflows/ci.yml` - Hardened with pinned SHAs
-- `pyproject.toml` - Removed tomli dependency
-- `uv.lock` - Updated
+- `src/sandiyudha/governance/limits.py` - `reserve_operation()`, `confirm_operation()`, `has_budget_violation`, `budget_violation_reason`, `attempted_operations`
+- `src/sandiyudha/runtime/run_registry.py` - `denied_operations`, `budget_violations`, safe exception messages
+- `src/sandiyudha/gateway/model.py` - `ModelDenied(reason_code)` only, budget reservation before adapter
+- `src/sandiyudha/integrations/tools.py` - Budget reservation before tool execution
+- `src/sandiyudha/runtime/mission_service.py` - `MissionDenied(reason_code)` only, budget violation check in safety evaluation
+- `src/sandiyudha/governance/audit.py` - Safe error codes in `_validate_event()`
+- `src/sandiyudha/experience/status.py` - `<str:N>` for string values, truncated goals
+- `src/sandiyudha/config.py` - `__post_init__` validation, non-finite check
+- `src/sandiyudha/contracts/mission.py` - `status` as read-only property
 
 ### Test Files Updated
-- `tests/integration/test_demo_mission.py`
-- `tests/security/test_unauthorized_denied.py`
-- `tests/security/test_no_secrets_logged.py`
-- `tests/security/test_f0_r1_regression.py`
-- `tests/unit/test_gateway.py`
+- `tests/security/test_f0_r2_safety_gate.py` - Fixed mock active_run fields
+- `tests/security/test_f0_r1_regression.py` - Updated error message assertions
+- `tests/security/test_no_secrets_logged.py` - Updated error code assertions
+- `tests/security/test_unauthorized_denied.py` - Updated error message assertions
+- `tests/unit/test_gateway.py` - Updated reason code assertions
+
+---
+
+## Remaining Limitations
+
+| Limitation | Description |
+|------------|-------------|
+| Mock only | No real model inference |
+| No real privacy | Mock detection only |
+| Cooperative limits | Python-level, not process isolation |
+| Trusted agents only | Does not protect against malicious code in-process |
+| Python-level offline | Socket patching, not OS isolation |
 
 ---
 
 ## Conclusion
 
-All 11 F0-R2 findings have been addressed with:
-- Implementation changes enforcing mandatory governance
-- 151 passing tests including 14 new explicit safety/lifecycle tests
-- Documentation of known limitations (Python-level vs OS-level isolation)
-- Hardened CI pipeline with pinned dependencies
+All six residual findings from F0-R2 have been addressed with:
+- Implementation changes enforcing mandatory budget governance
+- Consistent authorization across model and tool gateways
+- Safe diagnostics without echoing invalid values
+- Final safety verdict based on host-observed evidence
+- Configuration validation before component construction
+- Lifecycle consistency via controlled status transitions
 
-The F0 foundation now has explicit enforcement of all safety invariants, not just aspirational checks.
+The F0 foundation now has explicit enforcement of all safety invariants as specified in the architecture review.

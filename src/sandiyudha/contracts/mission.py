@@ -3,6 +3,9 @@ Mission and execution context contracts for SandiYudha.
 
 Defines missions, tasks, run contexts, and execution limits.
 The host creates run contexts; agents cannot grant themselves permissions.
+
+F0-011 remediation: Mission status uses controlled transitions only.
+Direct assignment to status is blocked; use transition_to() method.
 """
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class MissionStatus(StrEnum):
@@ -46,6 +49,16 @@ VALID_TRANSITIONS: dict[MissionStatus, set[MissionStatus]] = {
     MissionStatus.DENIED: set(),
     MissionStatus.CANCELLED: set(),
 }
+
+# Terminal states cannot transition to any other state
+TERMINAL_STATUSES: frozenset[MissionStatus] = frozenset(
+    {
+        MissionStatus.SUCCEEDED,
+        MissionStatus.FAILED,
+        MissionStatus.DENIED,
+        MissionStatus.CANCELLED,
+    }
+)
 
 
 class TaskType(StrEnum):
@@ -87,13 +100,16 @@ class Mission(BaseModel):
     A mission representing a user's goal.
 
     Missions contain one or more tasks and track overall progress.
-    Status transitions are validated.
+    Status transitions are validated through transition_to() method.
+
+    F0-011: Direct assignment to status is blocked.
+    Use transition_to() for controlled state changes.
 
     Attributes:
         mission_id: Unique mission identifier.
         goal: User's goal description (no secrets).
         tasks: List of tasks in this mission.
-        status: Current mission status.
+        status: Current mission status (use transition_to to change).
         created_at: Creation timestamp.
         updated_at: Last update timestamp.
         metadata: Additional metadata (no secrets).
@@ -102,7 +118,7 @@ class Mission(BaseModel):
     mission_id: str = Field(default_factory=lambda: uuid4().hex, description="Mission ID")
     goal: str = Field(..., min_length=1, description="Mission goal")
     tasks: list[Task] = Field(default_factory=list, description="Mission tasks")
-    status: MissionStatus = Field(default=MissionStatus.CREATED, description="Mission status")
+    _status: MissionStatus = MissionStatus.CREATED
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC), description="Created timestamp"
     )
@@ -111,21 +127,46 @@ class Mission(BaseModel):
     )
     metadata: dict[str, Any] = Field(default_factory=dict, description="Mission metadata")
 
+    model_config = {"validate_assignment": True}
+
+    @model_validator(mode="after")
+    def _init_status(self) -> Mission:
+        """Initialize private status field."""
+        if not hasattr(self, "_status") or self._status is None:
+            object.__setattr__(self, "_status", MissionStatus.CREATED)
+        return self
+
+    @property
+    def status(self) -> MissionStatus:
+        """
+        Get mission status.
+
+        F0-011: Status is read-only via property.
+        Use transition_to() to change status.
+        """
+        return self._status
+
     def transition_to(self, new_status: MissionStatus) -> bool:
         """
         Attempt to transition to a new status.
 
+        F0-011: This is the ONLY way to change mission status.
+
         Returns True if transition is valid and applied, False otherwise.
         """
-        if new_status in VALID_TRANSITIONS.get(self.status, set()):
-            self.status = new_status
-            self.updated_at = datetime.now(UTC)
+        if new_status in VALID_TRANSITIONS.get(self._status, set()):
+            object.__setattr__(self, "_status", new_status)
+            object.__setattr__(self, "updated_at", datetime.now(UTC))
             return True
         return False
 
     def can_transition_to(self, new_status: MissionStatus) -> bool:
         """Check if transition to new_status is valid."""
-        return new_status in VALID_TRANSITIONS.get(self.status, set())
+        return new_status in VALID_TRANSITIONS.get(self._status, set())
+
+    def is_terminal(self) -> bool:
+        """Check if mission is in a terminal state."""
+        return self._status in TERMINAL_STATUSES
 
 
 class ExecutionLimits(BaseModel, frozen=True):

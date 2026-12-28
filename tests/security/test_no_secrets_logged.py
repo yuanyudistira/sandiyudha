@@ -84,7 +84,8 @@ class TestNoSecretsInAudit:
         with pytest.raises(ValueError) as exc_info:
             audit.append(event)
 
-        assert "non-allowlisted metadata key" in str(exc_info.value).lower()
+        # F0-005: Error code used, not raw key name
+        assert "AUDIT_METADATA_KEY_NOT_ALLOWLISTED" in str(exc_info.value)
 
 
 class TestNoSecretsInStatus:
@@ -154,11 +155,11 @@ class TestNoSecretsInErrors:
         """ModelDenied exceptions don't expose internal secrets."""
         from sandiyudha.gateway.model import ModelDenied
 
-        # Create an exception
-        exc = ModelDenied("Model not allowed: gpt-4", "MODEL_DENIED")
+        # Create an exception - F0-005: only reason code, no arbitrary message
+        exc = ModelDenied("MODEL_DENIED")
 
-        # Should only contain the denied value, not any internal state
-        assert str(exc) == "Model not allowed: gpt-4"
+        # Should only contain the reason code
+        assert str(exc) == "MODEL_DENIED"
         assert "API_KEY" not in str(exc)
         assert "token" not in str(exc).lower()
 

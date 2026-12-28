@@ -4,7 +4,7 @@ Mock tool dispatcher for SandiYudha.
 Authorized tool invocation with policy enforcement.
 F0 supports only the char_count mock tool.
 
-F0-002 remediation: Use shared host-owned execution budget.
+F0-002 remediation: Reserve budget BEFORE adapter invocation.
 F0-003 remediation: Mandatory run authorization via ActiveRunRegistry.
 """
 
@@ -14,6 +14,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from sandiyudha.contracts.tool import ToolRequest, ToolResult
+from sandiyudha.runtime.run_registry import RunAuthorizationError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -30,15 +31,16 @@ class MockToolDispatcher:
     Provides authorized mock tool invocations. Only supports
     explicitly registered tools.
 
-    F0-002: Uses ActiveRunRegistry for shared execution budget.
+    F0-002: Reserves budget BEFORE tool execution.
     F0-003: Requires mandatory run authorization.
 
     Security invariants:
     - Run authorization required (not optional)
+    - Budget reserved BEFORE any tool execution
     - Policy check through run registry
     - Only registered tools available
     - No arbitrary code execution
-    - Budget consumed from run's limit enforcer
+    - Operation recorded even on tool failure
     """
 
     def __init__(
@@ -95,7 +97,7 @@ class MockToolDispatcher:
         """
         text = arguments.get("text", "")
         if not isinstance(text, str):
-            raise ValueError("text must be a string")
+            raise ValueError("INVALID_INPUT")
 
         return {
             "char_count": len(text),
@@ -110,7 +112,7 @@ class MockToolDispatcher:
         """
         Invoke a tool with authorization check.
 
-        F0-002: Consumes budget from run's limit enforcer.
+        F0-002: Reserves budget BEFORE tool execution.
         F0-003: Requires mandatory run authorization.
 
         Args:
@@ -121,6 +123,7 @@ class MockToolDispatcher:
             ToolResult with invocation outcome.
         """
         start_time = time.monotonic()
+        budget_reserved = False
 
         # F0-003: Mandatory run authorization
         if self._run_registry is None:
@@ -128,54 +131,64 @@ class MockToolDispatcher:
                 self._audit_log.log_tool_denied(
                     run_id,
                     request.capability_id,
-                    "TOOL_ERROR",
+                    "CONFIGURATION_ERROR",
                     self._policy.version,
                 )
             return ToolResult.failure(
                 request.request_id,
                 request.capability_id,
                 error_code="CONFIGURATION_ERROR",
-                error_message="Run registry not configured",
+                error_message="CONFIGURATION_ERROR",
             )
 
-        # F0-003: Authorize the operation through run registry
-        # This checks: run is active, capability is granted, limits allow
+        # F0-002/F0-003: Authorize and RESERVE budget through run registry
         try:
             self._run_registry.authorize_tool_operation(run_id, request.capability_id)
-        except Exception as e:
+            budget_reserved = True
+        except RunAuthorizationError as e:
             if self._audit_log:
                 self._audit_log.log_tool_denied(
                     run_id,
                     request.capability_id,
-                    "CAPABILITY_NOT_GRANTED",
+                    e.reason_code,
                     self._policy.version,
                 )
             return ToolResult.denied(
                 request.request_id,
                 request.capability_id,
-                str(e),
+                e.reason_code,
             )
-
-        # 2. Check if tool exists
-        tool_func = self._tools.get(request.capability_id)
-        if tool_func is None:
+        except Exception:
             if self._audit_log:
                 self._audit_log.log_tool_denied(
                     run_id,
                     request.capability_id,
-                    "TOOL_NOT_FOUND",
+                    "RUN_AUTHORIZATION_FAILED",
                     self._policy.version,
                 )
-            return ToolResult.not_found(request.request_id, request.capability_id)
+            return ToolResult.denied(
+                request.request_id,
+                request.capability_id,
+                "RUN_AUTHORIZATION_FAILED",
+            )
 
-        # 3. Execute tool
         try:
+            # 2. Check if tool exists
+            tool_func = self._tools.get(request.capability_id)
+            if tool_func is None:
+                if self._audit_log:
+                    self._audit_log.log_tool_denied(
+                        run_id,
+                        request.capability_id,
+                        "TOOL_NOT_FOUND",
+                        self._policy.version,
+                    )
+                return ToolResult.not_found(request.request_id, request.capability_id)
+
+            # 3. Execute tool
             self._tool_invocation_count += 1
             result_data = tool_func(request.arguments)
             duration_ms = int((time.monotonic() - start_time) * 1000)
-
-            # F0-002: Record the operation in run's budget
-            self._run_registry.record_tool_operation(run_id)
 
             if self._audit_log:
                 self._audit_log.log_tool_invoked(
@@ -199,9 +212,14 @@ class MockToolDispatcher:
                 request.request_id,
                 request.capability_id,
                 error_code="TOOL_ERROR",
-                error_message="Tool execution failed",
+                error_message="TOOL_ERROR",
                 duration_ms=duration_ms,
             )
+
+        finally:
+            # F0-002: Always record operation if budget was reserved
+            if budget_reserved:
+                self._run_registry.record_tool_operation(run_id)
 
     def is_tool_available(self, capability_id: str) -> bool:
         """Check if a tool is available."""

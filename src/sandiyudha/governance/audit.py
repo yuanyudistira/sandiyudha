@@ -4,7 +4,8 @@ Audit logging for SandiYudha.
 Implements append-only metadata logging. NEVER logs payloads or secrets.
 In-memory adapter for F0 - durable storage in later milestones.
 
-F0-005 remediation: Allowlisted metadata fields only.
+F0-005 remediation: Allowlisted metadata keys and reason codes only.
+Invalid values are replaced with safe placeholders, never echoed.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ class AuditLog:
     - Append only - no deletion or modification
     - Bounded memory - oldest events evicted when full
     - F0-005: Only allowlisted metadata keys accepted
+    - F0-005: Invalid values replaced, never echoed in exceptions
 
     F0 uses in-memory storage. Not tamper-resistant.
     Future milestones implement durable, tamper-evident storage.
@@ -72,6 +74,10 @@ class AuditLog:
             "RUN_ID_MISMATCH",
             "RUN_AUTHORIZATION_FAILED",
             "RUN_REGISTRY_NOT_CONFIGURED",
+            "RUN_NOT_FOUND",
+            "RUN_NOT_ACTIVE",
+            "BUDGET_EXHAUSTED",
+            "BUDGET_VIOLATED",
             "CONFIGURATION_ERROR",
             "TIMEOUT",
             "MAX_STEPS",
@@ -82,11 +88,17 @@ class AuditLog:
             "SAFETY_FAILURE",
             "AGENT_ERROR",
             "INVALID_INPUT",
-            "[REDACTED]",  # Safe placeholder for non-allowlisted reasons
+            "PRINCIPAL_NOT_AUTHENTICATED",
+            "CHANNEL_NOT_SUPPORTED",
+            "INVALID_TRANSITION",
         }
     )
 
-    # F0-005: Pattern for valid identifiers (alphanumeric + hyphens + underscores)
+    # F0-005: Safe placeholder for non-allowlisted values
+    _REDACTED = "[REDACTED]"
+    _INVALID = "[INVALID]"
+
+    # F0-005: Pattern for valid identifiers (alphanumeric + hyphens + underscores + dots + colons)
     _VALID_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_\-.:]+$")
 
     def __init__(self, max_events: int = 1000):
@@ -103,15 +115,15 @@ class AuditLog:
         self._events: deque[AuditEvent] = deque(maxlen=max_events)
         self._event_count = 0
 
-    def _sanitize_identifier(self, value: str, field_name: str, max_length: int = 64) -> str:
+    def _sanitize_identifier(self, value: str, max_length: int = 64) -> str:
         """
         Sanitize an identifier value.
 
         F0-005: Only allow safe identifier characters.
+        Invalid values replaced with placeholder, never echoed.
 
         Args:
             value: The value to sanitize.
-            field_name: Name of the field (for logging).
             max_length: Maximum allowed length.
 
         Returns:
@@ -126,8 +138,8 @@ class AuditLog:
 
         # Check if it matches allowed pattern
         if not self._VALID_ID_PATTERN.match(value):
-            logger.warning("Audit: Invalid characters in %s, replacing", field_name)
-            return "[INVALID]"
+            # F0-005: Do not log the invalid value
+            return self._INVALID
 
         return value
 
@@ -136,6 +148,7 @@ class AuditLog:
         Sanitize a reason string.
 
         F0-005: Only allow known reason codes.
+        Unknown reasons replaced with placeholder, never echoed.
 
         Args:
             reason: The reason to sanitize.
@@ -150,15 +163,8 @@ class AuditLog:
         if reason in self._ALLOWED_REASON_CODES:
             return reason
 
-        # Allow LIMIT_EXCEEDED prefix with valid suffix
-        if reason.startswith("LIMIT_EXCEEDED:"):
-            suffix = reason[len("LIMIT_EXCEEDED:") :]
-            if suffix in ("TIMEOUT", "MAX_STEPS", "DEADLINE", "CANCELLED"):
-                return reason
-
-        # Not allowlisted - return safe placeholder
-        logger.warning("Audit: Non-allowlisted reason code, redacting")
-        return "[REDACTED]"
+        # F0-005: Do not log the non-allowlisted reason
+        return self._REDACTED
 
     def _sanitize_metadata(self, metadata: dict[str, str]) -> dict[str, str]:
         """
@@ -179,11 +185,11 @@ class AuditLog:
         for key, value in metadata.items():
             # Only include allowlisted keys
             if key not in self._ALLOWED_METADATA_KEYS:
-                logger.warning("Audit: Non-allowlisted metadata key '%s', skipping", key)
+                # F0-005: Silently skip non-allowlisted keys
                 continue
 
             # Sanitize value
-            sanitized[key] = self._sanitize_identifier(value, f"metadata.{key}", max_length=100)
+            sanitized[key] = self._sanitize_identifier(value, max_length=100)
 
         return sanitized
 
@@ -192,6 +198,7 @@ class AuditLog:
         Append an event to the log.
 
         F0-005: Rejects events with non-allowlisted content.
+        Error messages use safe codes, never echo invalid values.
 
         Args:
             event: The audit event to append.
@@ -205,31 +212,32 @@ class AuditLog:
         self._events.append(event)
         self._event_count += 1
 
-        # Safe logging - only event type and run_id prefix
-        run_prefix = event.run_id[:8] if event.run_id else "none"
-        logger.debug(
-            "Audit event: type=%s run=%s...",
-            event.event_type.value,
-            run_prefix,
-        )
-
     def _validate_event(self, event: AuditEvent) -> None:
         """
         Validate event doesn't contain sensitive data.
 
         F0-005: Reject events with non-allowlisted content.
+        Error message uses safe code, never echoes the invalid value.
 
         Raises:
             ValueError: If event contains non-allowlisted content.
         """
         # Check reason is allowlisted
         if event.reason and event.reason not in self._ALLOWED_REASON_CODES:
-            raise ValueError(f"Audit event contains non-allowlisted reason: {event.reason}")
+            # F0-005: Do NOT echo the non-allowlisted reason in exception
+            raise ValueError("AUDIT_REASON_NOT_ALLOWLISTED")
 
         # Check metadata keys are allowlisted
         for key in event.metadata:
             if key not in self._ALLOWED_METADATA_KEYS:
-                raise ValueError(f"Audit event contains non-allowlisted metadata key: {key}")
+                # F0-005: Do NOT echo the non-allowlisted key in exception
+                raise ValueError("AUDIT_METADATA_KEY_NOT_ALLOWLISTED")
+
+        # Check metadata values are valid identifiers
+        for _key, value in event.metadata.items():
+            if value and not self._VALID_ID_PATTERN.match(value[:100]):
+                # F0-005: Do NOT echo the invalid value in exception
+                raise ValueError("AUDIT_METADATA_VALUE_INVALID")
 
     def get_events(self, run_id: str) -> list[AuditEvent]:
         """
@@ -286,9 +294,9 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.MISSION_CREATED,
-                mission_id=self._sanitize_identifier(mission_id, "mission_id"),
+                mission_id=self._sanitize_identifier(mission_id),
                 decision="created",
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
+                policy_version=self._sanitize_identifier(policy_version),
             )
         )
 
@@ -297,10 +305,10 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.MISSION_STARTED,
-                mission_id=self._sanitize_identifier(mission_id, "mission_id"),
-                run_id=self._sanitize_identifier(run_id, "run_id"),
+                mission_id=self._sanitize_identifier(mission_id),
+                run_id=self._sanitize_identifier(run_id),
                 decision="started",
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
+                policy_version=self._sanitize_identifier(policy_version),
             )
         )
 
@@ -311,11 +319,11 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.MISSION_COMPLETED,
-                mission_id=self._sanitize_identifier(mission_id, "mission_id"),
-                run_id=self._sanitize_identifier(run_id, "run_id"),
+                mission_id=self._sanitize_identifier(mission_id),
+                run_id=self._sanitize_identifier(run_id),
                 decision="completed",
                 duration_ms=duration_ms,
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
+                policy_version=self._sanitize_identifier(policy_version),
             )
         )
 
@@ -326,11 +334,11 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.MISSION_FAILED,
-                mission_id=self._sanitize_identifier(mission_id, "mission_id"),
-                run_id=self._sanitize_identifier(run_id, "run_id"),
+                mission_id=self._sanitize_identifier(mission_id),
+                run_id=self._sanitize_identifier(run_id),
                 decision="failed",
                 reason=self._sanitize_reason(reason),
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
+                policy_version=self._sanitize_identifier(policy_version),
             )
         )
 
@@ -341,12 +349,12 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.AGENT_DENIED,
-                run_id=self._sanitize_identifier(run_id, "run_id"),
-                mission_id=self._sanitize_identifier(mission_id, "mission_id"),
-                agent_id=self._sanitize_identifier(agent_id, "agent_id"),
+                run_id=self._sanitize_identifier(run_id),
+                mission_id=self._sanitize_identifier(mission_id),
+                agent_id=self._sanitize_identifier(agent_id),
                 decision="denied",
                 reason=self._sanitize_reason(reason),
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
+                policy_version=self._sanitize_identifier(policy_version),
             )
         )
 
@@ -357,11 +365,11 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.TOOL_COMPLETED,
-                run_id=self._sanitize_identifier(run_id, "run_id"),
-                capability=self._sanitize_identifier(capability, "capability"),
+                run_id=self._sanitize_identifier(run_id),
+                capability=self._sanitize_identifier(capability),
                 decision="completed",
                 duration_ms=duration_ms,
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
+                policy_version=self._sanitize_identifier(policy_version),
             )
         )
 
@@ -372,11 +380,11 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.TOOL_DENIED,
-                run_id=self._sanitize_identifier(run_id, "run_id"),
-                capability=self._sanitize_identifier(capability, "capability"),
+                run_id=self._sanitize_identifier(run_id),
+                capability=self._sanitize_identifier(capability),
                 decision="denied",
                 reason=self._sanitize_reason(reason),
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
+                policy_version=self._sanitize_identifier(policy_version),
             )
         )
 
@@ -387,11 +395,11 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.MODEL_RESPONSE,
-                run_id=self._sanitize_identifier(run_id, "run_id"),
+                run_id=self._sanitize_identifier(run_id),
                 decision="completed",
                 duration_ms=duration_ms,
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
-                metadata={"model_alias": self._sanitize_identifier(model_alias, "model_alias")},
+                policy_version=self._sanitize_identifier(policy_version),
+                metadata={"model_alias": self._sanitize_identifier(model_alias)},
             )
         )
 
@@ -400,9 +408,9 @@ class AuditLog:
         self.append(
             AuditEvent(
                 event_type=EventType.MODEL_DENIED,
-                run_id=self._sanitize_identifier(run_id, "run_id"),
+                run_id=self._sanitize_identifier(run_id),
                 decision="denied",
                 reason=self._sanitize_reason(reason),
-                policy_version=self._sanitize_identifier(policy_version, "policy_version"),
+                policy_version=self._sanitize_identifier(policy_version),
             )
         )
