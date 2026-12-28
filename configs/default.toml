@@ -1,0 +1,53 @@
+# SandiYudha Default Configuration
+# Safe defaults for F0 mock mode operation.
+# DO NOT store credentials in this file.
+
+[general]
+# Operating mode: "mock" only in F0
+mode = "mock"
+# Log level: DEBUG, INFO, WARNING, ERROR
+log_level = "INFO"
+
+[runtime]
+# Maximum execution steps per mission
+max_steps = 10
+# Execution timeout in seconds
+timeout_seconds = 30
+# Enable cooperative cancellation
+cancellation_enabled = true
+
+[policy]
+# Policy version identifier
+version = "F0-2024-001"
+# Deny by default (security invariant)
+deny_by_default = true
+
+[privacy]
+# Privacy mode: "mock" in F0, "strict" required for external models
+mode = "mock"
+# Classification for mock mode
+default_classification = "INTERNAL"
+
+[audit]
+# Audit mode: "memory" in F0
+mode = "memory"
+# Never log payloads (security invariant)
+log_payloads = false
+# Maximum events to retain in memory
+max_events = 1000
+
+[model]
+# Model gateway mode: "mock" only in F0
+mode = "mock"
+# Default model alias
+default_alias = "mock"
+
+[tools]
+# Tool gateway mode: "mock" only in F0
+mode = "mock"
+
+# Future sections (documented, not enabled in F0)
+# [remote]
+# enabled = false
+# bind = "127.0.0.1:8080"
+# allowed_channels = ["cli"]

@@ -25,6 +25,16 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
+# .agents/ - tracked for task coordination
+
+
+# docs/ - tracked for documentation# Local coding agent task metadata
+/.agents/
+
+# Local Git worktree directories
+/.worktrees/
+
+
 
 # PyInstaller
 #   Usually these files are written by a python script from a template
@@ -221,3 +231,27 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ===== SandiYudha Specific =====
+# Local state and databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Runtime artifacts
+logs/
+output/
+.sandiyudha/
+
+# Local configuration overrides
+configs/local.toml
+
+# Token/credential mappings
+*.tokens
+*.mapping
+
+# Model cache (future)
+models/
+
+# Worktrees (managed by git worktree)
+.worktrees/
