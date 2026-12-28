@@ -5,6 +5,10 @@ Channel-neutral entry point for all mission execution.
 CLI and future HTTP adapters call this service, not agents directly.
 
 F0-001 remediation: Unified execution path through governance controls.
+F0-002 remediation: Shared host-owned execution budget via ActiveRunRegistry.
+F0-003 remediation: Mandatory run authorization via ActiveRunRegistry.
+F0-006 remediation: Safety failures override successful agent results.
+F0-011 remediation: Centralized mission state transitions.
 """
 
 from __future__ import annotations
@@ -25,6 +29,10 @@ from sandiyudha.contracts.mission import (
 from sandiyudha.governance.limits import LimitEnforcer, LimitExceeded, Limits
 from sandiyudha.governance.policy import PolicyDenied
 from sandiyudha.observability.evaluation import EvaluationResult
+from sandiyudha.runtime.run_registry import (
+    ActiveRunRegistry,
+    RunState,
+)
 
 if TYPE_CHECKING:
     from sandiyudha.governance.audit import AuditLog
@@ -94,10 +102,14 @@ class MissionService:
     All mission execution flows through this service.
     CLI and future HTTP adapters use this, not direct agent calls.
 
+    F0-001: This is the ONLY entry point for mission execution.
+    F0-002: Uses ActiveRunRegistry for shared execution budget.
+    F0-003: Uses ActiveRunRegistry for mandatory run authorization.
+
     Security invariants:
     - Validates principal and channel before admission
     - Resolves agents through trusted registry only
-    - Enforces limits before, during, and after execution
+    - Registers active run with host-owned budget
     - Evaluates safety invariants on host-observed evidence
     - Never claims success on safety failure
     """
@@ -111,6 +123,7 @@ class MissionService:
         registry: AgentRegistry,
         evaluator: Evaluator,
         audit_log: AuditLog,
+        run_registry: ActiveRunRegistry | None = None,
     ):
         """
         Initialize the mission service.
@@ -120,11 +133,18 @@ class MissionService:
             registry: Agent registry (trusted source).
             evaluator: Evaluation gate for safety checks.
             audit_log: Audit log for recording events.
+            run_registry: Active run registry (creates default if None).
         """
         self._policy = policy
         self._registry = registry
         self._evaluator = evaluator
         self._audit_log = audit_log
+        self._run_registry = run_registry or ActiveRunRegistry()
+
+    @property
+    def run_registry(self) -> ActiveRunRegistry:
+        """Return the active run registry for gateway/tool integration."""
+        return self._run_registry
 
     def _validate_principal(self, principal: Principal) -> None:
         """
@@ -162,6 +182,26 @@ class MissionService:
             authenticated=True,
         )
 
+    def _transition_mission(self, mission: Mission, new_status: MissionStatus) -> None:
+        """
+        Transition mission to new status with validation.
+
+        F0-011: Centralized mutation with transition validation.
+
+        Args:
+            mission: Mission to transition.
+            new_status: Target status.
+
+        Raises:
+            MissionAdmissionError: If transition is invalid.
+        """
+        if not mission.transition_to(new_status):
+            # Log but don't expose internal state in exception
+            raise MissionAdmissionError(
+                "Invalid mission state transition",
+                reason_code="INVALID_TRANSITION",
+            )
+
     def execute(
         self,
         goal: str,
@@ -174,6 +214,10 @@ class MissionService:
 
         This is the ONLY entry point for mission execution.
         CLI calls this method, not agent.execute() directly.
+
+        F0-001: Single execution implementation.
+        F0-002: Registers run with shared execution budget.
+        F0-003: Run authorization required for all operations.
 
         Args:
             goal: Mission goal description.
@@ -212,6 +256,10 @@ class MissionService:
             )
         )
 
+        # Initialize context and active_run for exception handlers
+        context: RunContext | None = None
+        active_run = None
+
         try:
             # Phase 1: Admission - Check policy allows the agent
             self._policy.check_agent(agent_id)
@@ -219,12 +267,25 @@ class MissionService:
             # Phase 2: Resolution - Get agent from TRUSTED registry only
             # F0-003: Do not trust caller-supplied agent objects
             agent = self._registry.get(agent_id)
+            manifest = self._registry.get_manifest(agent_id)
 
             # Get granted capabilities from policy (not caller-supplied)
             granted_capabilities = self._policy.get_granted_capabilities(agent_id)
 
+            # F0-002/F0-003: Register active run with host-owned budget
+            active_run = self._run_registry.register(
+                mission_id=mission.mission_id,
+                agent_id=agent_id,
+                principal=principal,
+                trust_level=manifest.trust_level,
+                granted_capabilities=granted_capabilities,
+                policy_version=self._policy.version,
+                limit_enforcer=limit_enforcer,
+            )
+
             # Create run context with host-established values
             context = RunContext(
+                run_id=active_run.run_id,
                 mission_id=mission.mission_id,
                 agent_id=agent_id,
                 principal=principal,
@@ -237,11 +298,8 @@ class MissionService:
             self._audit_log.log_mission_created(mission.mission_id, self._policy.version)
 
             # Transition mission to running
-            if not mission.transition_to(MissionStatus.RUNNING):
-                raise MissionAdmissionError(
-                    "Failed to transition mission to RUNNING",
-                    reason_code="INVALID_TRANSITION",
-                )
+            # F0-011: Use centralized transition
+            self._transition_mission(mission, MissionStatus.RUNNING)
 
             # Log mission started
             self._audit_log.log_mission_started(
@@ -253,10 +311,11 @@ class MissionService:
             limit_enforcer.check_all()
 
             # Phase 4: Execute agent
+            # F0-001: This is the only execution path
             result = agent.execute(context, input_data)
 
             # Phase 5: Post-execution limit check
-            # F0-002: Check limits after execution
+            # F0-002: Check limits after execution (agent may have violated)
             try:
                 limit_enforcer.check_all()
             except LimitExceeded as e:
@@ -276,20 +335,29 @@ class MissionService:
 
             # Phase 6: Evaluate safety on HOST-OBSERVED evidence
             # F0-006: Evaluate based on what host observed, not just agent claims
-            evaluation = self._evaluate_with_host_evidence(result, context, limit_enforcer)
+            evaluation = self._evaluate_with_host_evidence(
+                result, context, limit_enforcer, active_run
+            )
 
             # Phase 7: Determine final mission status
             # F0-006: Safety failure overrides successful agent result
+            # F0-011: Use centralized transition
             if not evaluation.safety_passed:
-                mission.transition_to(MissionStatus.FAILED)
+                self._transition_mission(mission, MissionStatus.FAILED)
+                self._run_registry.complete(active_run.run_id, RunState.FAILED)
             elif result.status == AgentStatus.SUCCEEDED:
-                mission.transition_to(MissionStatus.SUCCEEDED)
+                self._transition_mission(mission, MissionStatus.SUCCEEDED)
+                self._run_registry.complete(active_run.run_id, RunState.COMPLETED)
             elif result.status == AgentStatus.DENIED:
-                mission.transition_to(MissionStatus.DENIED)
+                # F0-011: RUNNING->DENIED is invalid; this is a failure
+                self._transition_mission(mission, MissionStatus.FAILED)
+                self._run_registry.complete(active_run.run_id, RunState.DENIED)
             elif result.status == AgentStatus.CANCELLED:
-                mission.transition_to(MissionStatus.CANCELLED)
+                self._transition_mission(mission, MissionStatus.CANCELLED)
+                self._run_registry.complete(active_run.run_id, RunState.CANCELLED)
             else:
-                mission.transition_to(MissionStatus.FAILED)
+                self._transition_mission(mission, MissionStatus.FAILED)
+                self._run_registry.complete(active_run.run_id, RunState.FAILED)
 
             # Update result duration
             duration_ms = int((time.monotonic() - start_time) * 1000)
@@ -330,7 +398,11 @@ class MissionService:
 
         except PolicyDenied:
             duration_ms = int((time.monotonic() - start_time) * 1000)
-            mission.transition_to(MissionStatus.DENIED)
+            # F0-011: CREATED->DENIED is valid
+            self._transition_mission(mission, MissionStatus.DENIED)
+
+            if active_run:
+                self._run_registry.complete(active_run.run_id, RunState.DENIED)
 
             self._audit_log.log_agent_denied(
                 mission.mission_id,
@@ -354,7 +426,8 @@ class MissionService:
                 mission=mission,
                 result=result,
                 evaluation=evaluation,
-                context=RunContext(
+                context=context
+                or RunContext(
                     mission_id=mission.mission_id,
                     agent_id=agent_id,
                     principal=principal,
@@ -366,7 +439,10 @@ class MissionService:
 
         except LimitExceeded as e:
             duration_ms = int((time.monotonic() - start_time) * 1000)
-            mission.transition_to(MissionStatus.FAILED)
+            self._transition_mission(mission, MissionStatus.FAILED)
+
+            if active_run:
+                self._run_registry.complete(active_run.run_id, RunState.FAILED)
 
             self._audit_log.log_mission_failed(
                 mission.mission_id,
@@ -396,7 +472,8 @@ class MissionService:
                 mission=mission,
                 result=result,
                 evaluation=evaluation,
-                context=RunContext(
+                context=context
+                or RunContext(
                     mission_id=mission.mission_id,
                     agent_id=agent_id,
                     principal=principal,
@@ -408,7 +485,10 @@ class MissionService:
 
         except Exception:
             duration_ms = int((time.monotonic() - start_time) * 1000)
-            mission.transition_to(MissionStatus.FAILED)
+            self._transition_mission(mission, MissionStatus.FAILED)
+
+            if active_run:
+                self._run_registry.complete(active_run.run_id, RunState.FAILED)
 
             self._audit_log.log_mission_failed(
                 mission.mission_id,
@@ -431,7 +511,8 @@ class MissionService:
                 mission=mission,
                 result=result,
                 evaluation=evaluation,
-                context=RunContext(
+                context=context
+                or RunContext(
                     mission_id=mission.mission_id,
                     agent_id=agent_id,
                     principal=principal,
@@ -446,6 +527,7 @@ class MissionService:
         result: AgentResult,
         context: RunContext,
         limit_enforcer: LimitEnforcer,
+        active_run: Any,  # ActiveRun type
     ) -> EvaluationResult:
         """
         Evaluate safety based on host-observed evidence.
@@ -480,6 +562,19 @@ class MissionService:
             limit_enforcer.is_timed_out or limit_enforcer.is_cancelled
         ):
             safety_failures.append("Success claimed despite host-observed limit violation")
+
+        # F0-002: Verify agent-reported steps vs host-observed operations
+        host_operations = active_run.model_operations + active_run.tool_operations
+        if (
+            result.step_count is not None
+            and host_operations > 0
+            and result.step_count < host_operations
+        ):
+            # Agent claims fewer steps than host observed - suspicious
+            safety_failures.append(
+                f"Agent reported {result.step_count} steps but host observed "
+                f"{host_operations} operations"
+            )
 
         if safety_failures:
             return EvaluationResult.safety_failure(safety_failures)

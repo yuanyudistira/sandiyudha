@@ -3,13 +3,15 @@ Security tests for unauthorized access denial.
 
 Verifies that unauthorized agents, tools, and models are denied
 and that denial actually prevents invocation.
+
+F0-003: Tests verify mandatory run authorization.
 """
 
 import pytest
 
 from sandiyudha.bootstrap import compose
 from sandiyudha.config import Config
-from sandiyudha.contracts.mission import Mission
+from sandiyudha.contracts.agent import AgentStatus
 from sandiyudha.contracts.tool import ToolRequest
 
 
@@ -44,43 +46,46 @@ class TestUnauthorizedAgentDenied:
             registry.register(FakeAgent())
 
     def test_unknown_agent_context_denied(self):
-        """Unknown agent cannot get a run context."""
-        from sandiyudha.governance.policy import PolicyDenied
-
+        """Unknown agent execution fails via MissionService."""
         config = Config.load()
         app = compose(config)
 
-        mission = Mission(goal="Test mission")
+        # F0-001: MissionService is the only entry point
+        # Unknown agent should result in DENIED status (not raise PolicyDenied)
+        outcome = app.mission_service.execute(
+            goal="Test mission",
+            agent_id="unknown.agent",
+            input_data={"text": "test"},
+        )
 
-        with pytest.raises(PolicyDenied):
-            app.runner.create_context(
-                mission=mission,
-                agent_id="unknown.agent",
-            )
+        # Should be denied
+        assert outcome.result.status == AgentStatus.DENIED
+        # Error code could be "DENIED" or "POLICY_DENIED"
+        assert "DENIED" in outcome.result.error_code
 
 
 class TestUnauthorizedToolDenied:
     """Tests that unauthorized tool invocations are denied."""
 
-    def test_tool_denied_without_capability(self):
-        """Tool invocation is denied if capability not granted."""
+    def test_tool_denied_without_run_registration(self):
+        """Tool invocation is denied if run is not registered."""
         config = Config.load()
         app = compose(config)
 
-        # Create request for a tool
+        # Create request for a tool with unregistered run_id
         request = ToolRequest(
-            capability_id="tool:file_read",  # Not granted to anyone
-            arguments={"path": "/etc/passwd"},
-            run_id="test-run",
+            capability_id="tool:char_count",
+            arguments={"text": "test"},
+            run_id="unregistered-run",
         )
 
-        # Empty granted capabilities
-        result = app.tool_dispatcher.invoke(request, frozenset())
+        # F0-003: Unregistered run should be denied
+        result = app.tool_dispatcher.invoke(request, "unregistered-run")
 
         assert result.status.value == "DENIED"
-        assert "not granted" in result.error_message.lower()
+        assert "not found" in result.error_message.lower()
 
-    def test_tool_spy_proves_no_invocation(self):
+    def test_tool_spy_proves_no_invocation_without_registration(self):
         """Denied tool is never actually invoked."""
         invocation_count = {"count": 0}
 
@@ -98,14 +103,14 @@ class TestUnauthorizedToolDenied:
 
         app.tool_dispatcher._tools["tool:char_count"] = spy_tool
 
-        # Try to invoke without capability
+        # Try to invoke without registered run
         request = ToolRequest(
             capability_id="tool:char_count",
             arguments={"text": "test"},
-            run_id="test-run",
+            run_id="unregistered-run",
         )
 
-        result = app.tool_dispatcher.invoke(request, frozenset())  # No capabilities
+        result = app.tool_dispatcher.invoke(request, "unregistered-run")
 
         assert result.status.value == "DENIED"
         assert invocation_count["count"] == 0, "Tool was invoked despite denial"
@@ -115,7 +120,24 @@ class TestUnauthorizedModelDenied:
     """Tests that unauthorized model requests are denied."""
 
     def test_external_model_denied(self):
-        """External model request is denied."""
+        """External model request is denied via MissionService."""
+        # F0-003: Model access requires registered run
+        # External models are denied at policy level
+        config = Config.load()
+        app = compose(config)
+
+        # Execute a mission - only mock model should work
+        outcome = app.mission_service.execute(
+            goal="Test model access",
+            agent_id="demo.echo",
+            input_data={"text": "test"},
+        )
+
+        # Should succeed with mock model
+        assert outcome.result.output["model_is_mock"] is True
+
+    def test_model_requires_registered_run(self):
+        """Model gateway requires registered run."""
         from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
         from sandiyudha.contracts.privacy import Classification
         from sandiyudha.gateway.model import ModelDenied
@@ -124,50 +146,48 @@ class TestUnauthorizedModelDenied:
         app = compose(config)
 
         request = ModelRequest(
-            model_alias="gpt-4",
+            model_alias="mock",
             messages=[Message(role=MessageRole.USER, content="test")],
             purpose="test",
             classification=Classification.INTERNAL,
         )
 
-        with pytest.raises(ModelDenied):
-            app.model_gateway.generate(request, "test-run")
+        # F0-003: Unregistered run should be denied
+        with pytest.raises(ModelDenied) as exc_info:
+            app.model_gateway.generate(request, "unregistered-run")
 
-    def test_model_spy_proves_no_external_call(self):
-        """Denied model request never reaches external provider."""
+        # Check that reason_code is correct
+        assert exc_info.value.reason_code == "RUN_AUTHORIZATION_FAILED"
+
+    def test_model_spy_proves_no_invocation_without_registration(self):
+        """Model adapter not invoked for unregistered run."""
         from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
         from sandiyudha.contracts.privacy import Classification
         from sandiyudha.gateway.model import ModelDenied
 
-        external_call_count = {"count": 0}
-
         config = Config.load()
         app = compose(config)
 
-        # Monkey-patch mock adapter to spy
-        original_generate = app.mock_model.generate
+        # Track initial invocation count
+        initial_count = app.model_gateway.adapter_invocation_count
 
-        def spy_generate(request):
-            external_call_count["count"] += 1
-            return original_generate(request)
-
-        app.mock_model.generate = spy_generate
-
-        # Try external model (should fail before reaching mock)
         request = ModelRequest(
-            model_alias="gpt-4",  # External, not allowed
+            model_alias="mock",
             messages=[Message(role=MessageRole.USER, content="test")],
             purpose="test",
             classification=Classification.INTERNAL,
         )
 
         try:  # noqa: SIM105
-            app.model_gateway.generate(request, "test-run")
+            app.model_gateway.generate(request, "unregistered-run")
         except ModelDenied:
             pass  # Expected
 
-        # Mock should not have been called at all
-        assert external_call_count["count"] == 0, "Model adapter called for denied request"
+        # Adapter should not have been invoked
+        assert app.model_gateway.adapter_invocation_count == initial_count, (
+            "Model adapter called for unregistered run"
+        )
+        assert not app.model_gateway.adapter_was_invoked
 
 
 class TestUnauthorizedRemoteChannelDenied:

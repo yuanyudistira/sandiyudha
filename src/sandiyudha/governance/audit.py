@@ -70,6 +70,9 @@ class AuditLog:
             "MODEL_NOT_AVAILABLE",
             "POLICY_VERSION_MISMATCH",
             "RUN_ID_MISMATCH",
+            "RUN_AUTHORIZATION_FAILED",
+            "RUN_REGISTRY_NOT_CONFIGURED",
+            "CONFIGURATION_ERROR",
             "TIMEOUT",
             "MAX_STEPS",
             "DEADLINE",
@@ -79,6 +82,7 @@ class AuditLog:
             "SAFETY_FAILURE",
             "AGENT_ERROR",
             "INVALID_INPUT",
+            "[REDACTED]",  # Safe placeholder for non-allowlisted reasons
         }
     )
 
@@ -146,6 +150,12 @@ class AuditLog:
         if reason in self._ALLOWED_REASON_CODES:
             return reason
 
+        # Allow LIMIT_EXCEEDED prefix with valid suffix
+        if reason.startswith("LIMIT_EXCEEDED:"):
+            suffix = reason[len("LIMIT_EXCEEDED:") :]
+            if suffix in ("TIMEOUT", "MAX_STEPS", "DEADLINE", "CANCELLED"):
+                return reason
+
         # Not allowlisted - return safe placeholder
         logger.warning("Audit: Non-allowlisted reason code, redacting")
         return "[REDACTED]"
@@ -181,10 +191,15 @@ class AuditLog:
         """
         Append an event to the log.
 
+        F0-005: Rejects events with non-allowlisted content.
+
         Args:
             event: The audit event to append.
+
+        Raises:
+            ValueError: If event contains non-allowlisted content.
         """
-        # F0-005: Validate and sanitize event
+        # F0-005: Validate and reject invalid events
         self._validate_event(event)
 
         self._events.append(event)
@@ -202,17 +217,19 @@ class AuditLog:
         """
         Validate event doesn't contain sensitive data.
 
-        F0-005: This is a validation check, not modification.
-        Events are frozen, so we can only warn on violations.
+        F0-005: Reject events with non-allowlisted content.
+
+        Raises:
+            ValueError: If event contains non-allowlisted content.
         """
         # Check reason is allowlisted
         if event.reason and event.reason not in self._ALLOWED_REASON_CODES:
-            logger.warning("Audit event contains non-allowlisted reason")
+            raise ValueError(f"Audit event contains non-allowlisted reason: {event.reason}")
 
         # Check metadata keys are allowlisted
         for key in event.metadata:
             if key not in self._ALLOWED_METADATA_KEYS:
-                logger.warning("Audit event contains non-allowlisted metadata key: %s", key)
+                raise ValueError(f"Audit event contains non-allowlisted metadata key: {key}")
 
     def get_events(self, run_id: str) -> list[AuditEvent]:
         """

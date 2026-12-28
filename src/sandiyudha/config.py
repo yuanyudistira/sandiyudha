@@ -226,8 +226,9 @@ class Config:
             raise ConfigError("LOG_PAYLOADS_FORBIDDEN")
 
         # Validate privacy mode
+        # F0-007: Only "mock" is supported in F0 (strict requires SandiRaksa F1)
         privacy_mode = privacy.get("mode", "mock")
-        if privacy_mode not in ("mock", "strict"):
+        if privacy_mode != "mock":
             raise ConfigError("INVALID_PRIVACY_MODE")
 
         # Validate runtime limits

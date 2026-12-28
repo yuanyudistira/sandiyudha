@@ -2,6 +2,9 @@
 Composition root for SandiYudha.
 
 Wires all dependencies together. Single source of truth for object graph.
+
+F0-001: MissionService is the only execution entry point.
+F0-002/F0-003: ActiveRunRegistry provides shared budget and authorization.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from sandiyudha.knowledge.state import InMemoryStateStore
 from sandiyudha.observability.evaluation import Evaluator
 from sandiyudha.runtime.mission_service import MissionService
 from sandiyudha.runtime.registry import AgentRegistry
-from sandiyudha.runtime.runner import AgentRunner
+from sandiyudha.runtime.run_registry import ActiveRunRegistry
 
 
 @dataclass
@@ -42,7 +45,7 @@ class Application:
     tool_dispatcher: MockToolDispatcher
     state_store: InMemoryStateStore
     evaluator: Evaluator
-    runner: AgentRunner
+    run_registry: ActiveRunRegistry
     mission_service: MissionService
     status_projector: StatusProjector
 
@@ -50,6 +53,9 @@ class Application:
 def compose(config: Config | None = None) -> Application:
     """
     Wire all dependencies and return the application.
+
+    F0-001: MissionService is the single execution entry point.
+    F0-002/F0-003: ActiveRunRegistry shared by MissionService, gateway, and tools.
 
     Args:
         config: Configuration to use. If None, loads defaults.
@@ -68,6 +74,9 @@ def compose(config: Config | None = None) -> Application:
     )
     audit_log = AuditLog(max_events=config.audit.max_events)
 
+    # F0-002/F0-003: Shared run registry for authorization and budget
+    run_registry = ActiveRunRegistry()
+
     # Gateway layer
     privacy_gate = MockPrivacyGate(policy_version=config.privacy.mode)
     mock_model = MockModelAdapter()
@@ -76,18 +85,18 @@ def compose(config: Config | None = None) -> Application:
         privacy_gate=privacy_gate,
         mock_adapter=mock_model,
         audit_log=audit_log,
+        run_registry=run_registry,
     )
 
     # Runtime layer
     registry = AgentRegistry()
-    tool_dispatcher = MockToolDispatcher(policy=policy, audit_log=audit_log)
+    tool_dispatcher = MockToolDispatcher(
+        policy=policy,
+        audit_log=audit_log,
+        run_registry=run_registry,
+    )
     state_store = InMemoryStateStore()
     evaluator = Evaluator()
-    runner = AgentRunner(
-        policy=policy,
-        registry=registry,
-        audit_log=audit_log,
-    )
 
     # Experience layer
     status_projector = StatusProjector(mode=config.mode)
@@ -99,12 +108,13 @@ def compose(config: Config | None = None) -> Application:
     )
     registry.register(demo_agent)
 
-    # F0-001: Mission service for unified execution path
+    # F0-001: MissionService is the single execution entry point
     mission_service = MissionService(
         policy=policy,
         registry=registry,
         evaluator=evaluator,
         audit_log=audit_log,
+        run_registry=run_registry,
     )
 
     return Application(
@@ -118,7 +128,7 @@ def compose(config: Config | None = None) -> Application:
         tool_dispatcher=tool_dispatcher,
         state_store=state_store,
         evaluator=evaluator,
-        runner=runner,
+        run_registry=run_registry,
         mission_service=mission_service,
         status_projector=status_projector,
     )

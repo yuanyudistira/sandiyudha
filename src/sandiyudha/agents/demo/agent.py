@@ -4,7 +4,7 @@ Demo Echo Agent implementation.
 A trusted built-in agent for F0 testing. Uses mock model,
 optionally calls char_count tool, returns structured result.
 
-F0-003: Uses context.agent_id for verification, passes to tool dispatcher.
+F0-003: Uses context.run_id for all gateway/tool calls.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ class DemoEchoAgent:
     - Only calls granted capabilities
     - No real credentials or file reads
     - Input must be synthetic (not sensitive)
-    - F0-003: Passes agent_id from context, not self-claimed
+    - F0-003: Uses context.run_id for authorization
     """
 
     def __init__(
@@ -82,7 +82,7 @@ class DemoEchoAgent:
             if not isinstance(text, str):
                 return AgentResult.failure(
                     run_id=context.run_id,
-                    agent_id=context.agent_id,  # Use context, not manifest
+                    agent_id=context.agent_id,
                     error_code="INVALID_INPUT",
                     error_message="INVALID_INPUT",  # Safe error message
                 )
@@ -113,11 +113,10 @@ class DemoEchoAgent:
             )
 
             step_count += 1
-            # F0-003: Pass context for verification
+            # F0-003: Pass run_id for authorization (context verified by run registry)
             model_response = self._model_gateway.generate(
                 model_request,
                 context.run_id,
-                context=context,
             )
             output["model_response"] = model_response.content
             output["model_is_mock"] = model_response.is_mock
@@ -131,11 +130,10 @@ class DemoEchoAgent:
                     run_id=context.run_id,
                 )
 
-                # F0-003: Pass agent_id from context for policy verification
+                # F0-003: Pass run_id for authorization
                 tool_result = self._tool_dispatcher.invoke(
                     tool_request,
-                    context.granted_capabilities,
-                    agent_id=context.agent_id,
+                    context.run_id,
                 )
 
                 if tool_result.status.value == "SUCCESS":
@@ -154,7 +152,7 @@ class DemoEchoAgent:
 
             return AgentResult.success(
                 run_id=context.run_id,
-                agent_id=context.agent_id,  # Use context, not manifest
+                agent_id=context.agent_id,
                 output=output,
                 step_count=step_count,
                 duration_ms=duration_ms,
@@ -166,7 +164,7 @@ class DemoEchoAgent:
             # F0-005: Safe error message, not raw exception
             return AgentResult.failure(
                 run_id=context.run_id,
-                agent_id=context.agent_id,  # Use context, not manifest
+                agent_id=context.agent_id,
                 error_code="AGENT_ERROR",
                 error_message="AGENT_ERROR",
                 step_count=step_count,

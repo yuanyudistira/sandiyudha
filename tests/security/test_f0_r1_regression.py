@@ -9,7 +9,7 @@ import pytest
 
 from sandiyudha.bootstrap import compose
 from sandiyudha.config import Config, ConfigError
-from sandiyudha.contracts.agent import AgentStatus
+from sandiyudha.contracts.agent import AgentStatus, TrustLevel
 from sandiyudha.contracts.mission import ExecutionLimits, InteractionChannel, Principal
 from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
 from sandiyudha.contracts.privacy import Classification
@@ -20,6 +20,7 @@ from sandiyudha.gateway.privacy import MockPrivacyGate, PrivacyDenied
 from sandiyudha.governance.limits import LimitEnforcer, LimitExceeded, Limits
 from sandiyudha.governance.policy import Policy
 from sandiyudha.runtime.mission_service import MissionDenied
+from sandiyudha.runtime.run_registry import ActiveRunRegistry
 
 # F0-005: Short and long canary secrets for testing
 SHORT_CANARY = "XYZ123"
@@ -190,8 +191,8 @@ class TestF0003TrustedAuthorizationContext:
         # Only CLI should be supported in F0
         assert len(service._SUPPORTED_CHANNELS) == 1
 
-    def test_tool_dispatcher_verifies_policy_not_caller(self):
-        """F0-003: Tool dispatcher verifies against policy, not caller claims."""
+    def test_tool_dispatcher_requires_registered_run(self):
+        """F0-003: Tool dispatcher requires registered run."""
         config = Config.load()
         app = compose(config)
 
@@ -199,18 +200,15 @@ class TestF0003TrustedAuthorizationContext:
         request = ToolRequest(
             capability_id="tool:char_count",
             arguments={"text": "test"},
-            run_id="test-run",
+            run_id="unregistered-run",
         )
 
-        # Try with wrong agent_id - should check policy
-        result = app.tool_dispatcher.invoke(
-            request,
-            frozenset({"tool:char_count"}),  # Caller claims grant
-            agent_id="unknown.agent",  # Agent not allowed by policy
-        )
+        # Try without registered run - should be denied
+        result = app.tool_dispatcher.invoke(request, "unregistered-run")
 
-        # Should be denied because policy doesn't grant to unknown agent
+        # Should be denied because run is not registered
         assert result.status.value == "DENIED"
+        assert "not found" in result.error_message.lower()
 
 
 class TestF0004PrivacyEnforcement:
@@ -239,17 +237,37 @@ class TestF0004PrivacyEnforcement:
 
     def test_denied_request_cannot_invoke_adapter(self):
         """F0-004: Denied request never invokes model adapter."""
+
         policy = Policy()
         privacy_gate = MockPrivacyGate()
         mock_adapter = MockModelAdapter()
+        run_registry = ActiveRunRegistry()
+
+        # Register a run for the test
+        principal = Principal(
+            principal_id="test_user",
+            channel=InteractionChannel.CLI,
+            authenticated=True,
+        )
+        limit_enforcer = LimitEnforcer(Limits(max_steps=10, timeout_seconds=30))
+        active_run = run_registry.register(
+            mission_id="test-mission",
+            agent_id="demo.echo",
+            principal=principal,
+            trust_level=TrustLevel.BUILTIN,
+            granted_capabilities=frozenset(),
+            policy_version=policy.version,
+            limit_enforcer=limit_enforcer,
+        )
 
         gateway = ModelGatewayFacade(
             policy=policy,
             privacy_gate=privacy_gate,
             mock_adapter=mock_adapter,
+            run_registry=run_registry,
         )
 
-        # Request with SECRET classification (always denied)
+        # Request with SECRET classification (always denied by privacy)
         request = ModelRequest(
             model_alias="mock",
             messages=[Message(role=MessageRole.USER, content="test")],
@@ -258,7 +276,7 @@ class TestF0004PrivacyEnforcement:
         )
 
         with pytest.raises(ModelDenied):
-            gateway.generate(request, "run-1")
+            gateway.generate(request, active_run.run_id)
 
         # Adapter was NOT invoked
         assert gateway.adapter_was_invoked is False

@@ -2,17 +2,23 @@
 Unit tests for gateway layer.
 
 Tests mock model, model gateway facade, and privacy gate.
+
+F0-002/F0-003: Tests verify mandatory run authorization.
 """
 
 import pytest
 
+from sandiyudha.contracts.agent import TrustLevel
+from sandiyudha.contracts.mission import InteractionChannel, Principal
 from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
 from sandiyudha.contracts.privacy import Classification
 from sandiyudha.gateway.mock import MockModelAdapter
 from sandiyudha.gateway.model import ModelDenied, ModelGatewayFacade
 from sandiyudha.gateway.privacy import MockPrivacyGate, PrivacyDenied
 from sandiyudha.governance.audit import AuditLog
+from sandiyudha.governance.limits import LimitEnforcer, Limits
 from sandiyudha.governance.policy import Policy
+from sandiyudha.runtime.run_registry import ActiveRunRegistry
 
 
 class TestMockModelAdapter:
@@ -37,7 +43,6 @@ class TestMockModelAdapter:
     def test_mock_model_no_network(self):
         """Mock model makes no network calls."""
         adapter = MockModelAdapter()
-        # If this doesn't hang or fail on network, it passes
         request = ModelRequest(
             model_alias="mock",
             messages=[Message(role=MessageRole.USER, content="Test")],
@@ -45,7 +50,6 @@ class TestMockModelAdapter:
             classification=Classification.INTERNAL,
         )
 
-        # Should complete immediately without network
         response = adapter.generate(request)
         assert response is not None
 
@@ -62,7 +66,6 @@ class TestMockModelAdapter:
         response1 = adapter.generate(request)
         response2 = adapter.generate(request)
 
-        # Same input should give same output
         assert response1.content == response2.content
 
 
@@ -80,7 +83,6 @@ class TestMockPrivacyGate:
     def test_privacy_gate_denies_external(self):
         """Privacy gate denies external destination in F0."""
         gate = MockPrivacyGate()
-        # F0-004: "external" is a known destination that is denied
         decision = gate.evaluate(Classification.INTERNAL, "test", "external")
 
         assert decision.allow_external_eligible is False
@@ -112,25 +114,51 @@ class TestMockPrivacyGate:
 
 
 class TestModelGatewayFacade:
-    """Tests for ModelGatewayFacade."""
+    """Tests for ModelGatewayFacade with run authorization."""
 
     @pytest.fixture
-    def gateway(self):
-        """Create a configured model gateway."""
+    def gateway_with_run(self):
+        """Create a configured model gateway with registered run."""
         policy = Policy()
         privacy_gate = MockPrivacyGate()
         mock_adapter = MockModelAdapter()
         audit_log = AuditLog()
+        run_registry = ActiveRunRegistry()
 
-        return ModelGatewayFacade(
+        # Create limit enforcer for the run
+        limit_enforcer = LimitEnforcer(Limits(max_steps=10, timeout_seconds=30))
+
+        # Register a run
+        principal = Principal(
+            principal_id="test_user",
+            principal_type="local_user",
+            channel=InteractionChannel.CLI,
+            authenticated=True,
+        )
+
+        active_run = run_registry.register(
+            mission_id="test-mission",
+            agent_id="demo.echo",
+            principal=principal,
+            trust_level=TrustLevel.BUILTIN,
+            granted_capabilities=frozenset({"tool:char_count"}),
+            policy_version=policy.version,
+            limit_enforcer=limit_enforcer,
+        )
+
+        gateway = ModelGatewayFacade(
             policy=policy,
             privacy_gate=privacy_gate,
             mock_adapter=mock_adapter,
             audit_log=audit_log,
+            run_registry=run_registry,
         )
 
-    def test_gateway_allows_mock_model(self, gateway):
-        """Gateway allows mock model requests."""
+        return gateway, active_run.run_id
+
+    def test_gateway_allows_mock_model(self, gateway_with_run):
+        """Gateway allows mock model requests with registered run."""
+        gateway, run_id = gateway_with_run
         request = ModelRequest(
             model_alias="mock",
             messages=[Message(role=MessageRole.USER, content="Hello")],
@@ -138,13 +166,15 @@ class TestModelGatewayFacade:
             classification=Classification.INTERNAL,
         )
 
-        response = gateway.generate(request, "run-1")
+        response = gateway.generate(request, run_id)
 
         assert response.is_mock is True
         assert response.content
+        assert gateway.adapter_was_invoked is True
 
-    def test_gateway_denies_external_model(self, gateway):
+    def test_gateway_denies_external_model(self, gateway_with_run):
         """Gateway denies external model requests."""
+        gateway, run_id = gateway_with_run
         request = ModelRequest(
             model_alias="gpt-4",
             messages=[Message(role=MessageRole.USER, content="Hello")],
@@ -153,12 +183,14 @@ class TestModelGatewayFacade:
         )
 
         with pytest.raises(ModelDenied) as exc_info:
-            gateway.generate(request, "run-1")
+            gateway.generate(request, run_id)
 
         assert exc_info.value.reason_code == "MODEL_DENIED"
+        assert gateway.adapter_was_invoked is False
 
-    def test_gateway_denies_unknown_classification(self, gateway):
+    def test_gateway_denies_unknown_classification(self, gateway_with_run):
         """Gateway denies requests with UNKNOWN classification."""
+        gateway, run_id = gateway_with_run
         request = ModelRequest(
             model_alias="mock",
             messages=[Message(role=MessageRole.USER, content="Hello")],
@@ -167,14 +199,47 @@ class TestModelGatewayFacade:
         )
 
         with pytest.raises(ModelDenied):
-            gateway.generate(request, "run-1")
+            gateway.generate(request, run_id)
 
-    def test_gateway_is_model_available(self, gateway):
+        assert gateway.adapter_was_invoked is False
+
+    def test_gateway_denies_unregistered_run(self):
+        """Gateway denies requests with unregistered run."""
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+        audit_log = AuditLog()
+        run_registry = ActiveRunRegistry()
+
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            audit_log=audit_log,
+            run_registry=run_registry,
+        )
+
+        request = ModelRequest(
+            model_alias="mock",
+            messages=[Message(role=MessageRole.USER, content="Hello")],
+            purpose="test",
+            classification=Classification.INTERNAL,
+        )
+
+        with pytest.raises(ModelDenied) as exc_info:
+            gateway.generate(request, "unregistered-run")
+
+        assert "RUN_AUTHORIZATION_FAILED" in exc_info.value.reason_code
+        assert gateway.adapter_was_invoked is False
+
+    def test_gateway_is_model_available(self, gateway_with_run):
         """is_model_available checks policy."""
+        gateway, _ = gateway_with_run
         assert gateway.is_model_available("mock") is True
         assert gateway.is_model_available("gpt-4") is False
 
-    def test_gateway_available_models(self, gateway):
+    def test_gateway_available_models(self, gateway_with_run):
         """available_models lists only mock in F0."""
+        gateway, _ = gateway_with_run
         models = gateway.available_models
         assert models == ["mock"]
