@@ -3,6 +3,8 @@ Privacy contracts for SandiYudha.
 
 Defines classification vocabulary, privacy decisions, and the PrivacyGate protocol
 that governs data flow to external systems.
+
+F0-004 remediation: Require explicit positive permission for each destination.
 """
 
 from __future__ import annotations
@@ -38,14 +40,15 @@ class PrivacyDecision(BaseModel, frozen=True):
     """
     Privacy gateway decision for a data flow request.
 
-    The decision indicates what destinations are permitted for the data.
-    External eligibility is NOT authorization — policy must still approve.
+    F0-004: Each destination requires explicit positive permission.
+    deny=True means the request is completely denied.
+    For non-denied requests, check specific allow_* flags for the destination.
 
     Attributes:
         allow_mock: Data may flow to mock/test destinations.
         allow_local_only: Data may flow to local-only destinations.
         allow_external_eligible: Data is eligible for external flow (not authorized).
-        deny: Data flow is denied entirely.
+        deny: Data flow is denied entirely (overrides all allow flags).
         reason_code: Machine-readable reason for the decision.
         reason_message: Human-readable explanation (no sensitive data).
         policy_version: Version of privacy policy that made this decision.
@@ -65,6 +68,31 @@ class PrivacyDecision(BaseModel, frozen=True):
         default=False, description="Requires transformation before flow"
     )
 
+    def is_allowed_for_destination(self, destination: str) -> bool:
+        """
+        Check if flow is allowed for a specific destination.
+
+        F0-004: Requires explicit positive permission, not just !deny.
+
+        Args:
+            destination: Target destination ("mock", "local", "external").
+
+        Returns:
+            True only if explicit positive permission exists for destination.
+        """
+        # deny=True overrides everything
+        if self.deny:
+            return False
+
+        # F0-004: Require explicit positive permission for destination
+        destination_permissions = {
+            "mock": self.allow_mock,
+            "local": self.allow_local_only,
+            "external": self.allow_external_eligible,
+        }
+        # Unknown destination: fail closed (returns False via .get default)
+        return destination_permissions.get(destination, False)
+
     @classmethod
     def allow_mock_only(cls, policy_version: str) -> PrivacyDecision:
         """Create decision allowing mock flow only."""
@@ -80,12 +108,17 @@ class PrivacyDecision(BaseModel, frozen=True):
 
     @classmethod
     def deny_external(cls, reason: str, policy_version: str) -> PrivacyDecision:
-        """Create decision denying external flow."""
+        """
+        Create decision denying external flow.
+
+        F0-004 fix: This now sets deny=True to fail closed.
+        Mock and local are also denied when external is explicitly denied.
+        """
         return cls(
-            allow_mock=True,
-            allow_local_only=True,
+            allow_mock=False,
+            allow_local_only=False,
             allow_external_eligible=False,
-            deny=False,
+            deny=True,
             reason_code="EXTERNAL_DENIED",
             reason_message=reason,
             policy_version=policy_version,
@@ -131,6 +164,27 @@ class PrivacyGate(Protocol):
 
         Returns:
             PrivacyDecision indicating permitted flow.
+        """
+        ...
+
+    def check(
+        self,
+        classification: Classification,
+        purpose: str,
+        destination: str,
+    ) -> None:
+        """
+        Check data flow, raise if denied.
+
+        F0-004: Must verify positive permission for the specific destination.
+
+        Args:
+            classification: Data classification level.
+            purpose: Purpose of the data flow.
+            destination: Intended destination.
+
+        Raises:
+            Exception: If flow is denied for the destination.
         """
         ...
 

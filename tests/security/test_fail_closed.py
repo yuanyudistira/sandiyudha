@@ -80,7 +80,8 @@ class TestFailClosedConfig:
         """Non-mock mode is rejected in F0."""
         with pytest.raises(ConfigError) as exc_info:
             Config._from_dict({"general": {"mode": "live"}})
-        assert "mock" in str(exc_info.value)
+        # F0-007: Error code, not descriptive message
+        assert "INVALID_MODE" in str(exc_info.value)
 
     def test_deny_by_default_required(self):
         """deny_by_default=False is rejected."""

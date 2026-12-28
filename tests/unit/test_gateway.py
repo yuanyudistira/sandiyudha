@@ -80,10 +80,12 @@ class TestMockPrivacyGate:
     def test_privacy_gate_denies_external(self):
         """Privacy gate denies external destination in F0."""
         gate = MockPrivacyGate()
-        decision = gate.evaluate(Classification.INTERNAL, "test", "openai")
+        # F0-004: "external" is a known destination that is denied
+        decision = gate.evaluate(Classification.INTERNAL, "test", "external")
 
         assert decision.allow_external_eligible is False
-        assert "not permitted in F0" in decision.reason_message
+        assert decision.deny is True
+        assert decision.reason_code == "EXTERNAL_DENIED"
 
     def test_privacy_gate_denies_unknown_classification(self):
         """Privacy gate denies UNKNOWN classification."""

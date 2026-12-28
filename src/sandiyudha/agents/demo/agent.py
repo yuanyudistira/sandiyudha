@@ -3,6 +3,8 @@ Demo Echo Agent implementation.
 
 A trusted built-in agent for F0 testing. Uses mock model,
 optionally calls char_count tool, returns structured result.
+
+F0-003: Uses context.agent_id for verification, passes to tool dispatcher.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ class DemoEchoAgent:
     - Only calls granted capabilities
     - No real credentials or file reads
     - Input must be synthetic (not sensitive)
+    - F0-003: Passes agent_id from context, not self-claimed
     """
 
     def __init__(
@@ -79,9 +82,9 @@ class DemoEchoAgent:
             if not isinstance(text, str):
                 return AgentResult.failure(
                     run_id=context.run_id,
-                    agent_id=self.manifest.id,
+                    agent_id=context.agent_id,  # Use context, not manifest
                     error_code="INVALID_INPUT",
-                    error_message="Input 'text' must be a string",
+                    error_message="INVALID_INPUT",  # Safe error message
                 )
 
             # Default synthetic text if empty
@@ -110,7 +113,12 @@ class DemoEchoAgent:
             )
 
             step_count += 1
-            model_response = self._model_gateway.generate(model_request, context.run_id)
+            # F0-003: Pass context for verification
+            model_response = self._model_gateway.generate(
+                model_request,
+                context.run_id,
+                context=context,
+            )
             output["model_response"] = model_response.content
             output["model_is_mock"] = model_response.is_mock
 
@@ -123,8 +131,11 @@ class DemoEchoAgent:
                     run_id=context.run_id,
                 )
 
+                # F0-003: Pass agent_id from context for policy verification
                 tool_result = self._tool_dispatcher.invoke(
-                    tool_request, context.granted_capabilities
+                    tool_request,
+                    context.granted_capabilities,
+                    agent_id=context.agent_id,
                 )
 
                 if tool_result.status.value == "SUCCESS":
@@ -133,30 +144,31 @@ class DemoEchoAgent:
                     output["tool_called"] = True
                 else:
                     output["tool_called"] = False
-                    output["tool_error"] = tool_result.error_message
+                    output["tool_error"] = tool_result.error_code  # Safe error code
             else:
                 output["tool_called"] = False
-                output["tool_reason"] = "char_count capability not granted"
+                output["tool_reason"] = "CAPABILITY_NOT_GRANTED"
 
             # Calculate duration
             duration_ms = int((time.monotonic() - start_time) * 1000)
 
             return AgentResult.success(
                 run_id=context.run_id,
-                agent_id=self.manifest.id,
+                agent_id=context.agent_id,  # Use context, not manifest
                 output=output,
                 step_count=step_count,
                 duration_ms=duration_ms,
             )
 
-        except Exception as e:
+        except Exception:
             duration_ms = int((time.monotonic() - start_time) * 1000)
 
+            # F0-005: Safe error message, not raw exception
             return AgentResult.failure(
                 run_id=context.run_id,
-                agent_id=self.manifest.id,
+                agent_id=context.agent_id,  # Use context, not manifest
                 error_code="AGENT_ERROR",
-                error_message=f"Agent execution failed: {type(e).__name__}",
+                error_message="AGENT_ERROR",
                 step_count=step_count,
                 duration_ms=duration_ms,
             )

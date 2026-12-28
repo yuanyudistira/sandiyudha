@@ -2,6 +2,8 @@
 Configuration management for SandiYudha.
 
 Loads configuration with safe defaults. Fails closed on invalid config.
+
+F0-007 remediation: Reject malformed/unknown settings, fail closed.
 """
 
 from __future__ import annotations
@@ -70,12 +72,38 @@ class ToolsConfig:
     mode: str = "mock"
 
 
+# F0-007: Explicitly list known configuration sections and keys
+_KNOWN_SECTIONS: frozenset[str] = frozenset(
+    {
+        "general",
+        "runtime",
+        "policy",
+        "privacy",
+        "audit",
+        "model",
+        "tools",
+    }
+)
+
+_KNOWN_KEYS: dict[str, frozenset[str]] = {
+    "general": frozenset({"mode", "log_level"}),
+    "runtime": frozenset({"max_steps", "timeout_seconds", "cancellation_enabled"}),
+    "policy": frozenset({"version", "deny_by_default"}),
+    "privacy": frozenset({"mode", "default_classification"}),
+    "audit": frozenset({"mode", "log_payloads", "max_events"}),
+    "model": frozenset({"mode", "default_alias"}),
+    "tools": frozenset({"mode"}),
+}
+
+
 @dataclass
 class Config:
     """
     SandiYudha configuration.
 
     Loads from TOML with safe defaults. Fails closed on invalid config.
+
+    F0-007: Unknown sections and keys are rejected.
     """
 
     mode: str = "mock"
@@ -91,6 +119,8 @@ class Config:
     def load(cls, config_path: Path | None = None) -> Config:
         """
         Load configuration from TOML file.
+
+        F0-007: Fails closed on malformed or unknown configuration.
 
         Args:
             config_path: Path to config file. If None, uses defaults.
@@ -113,7 +143,8 @@ class Config:
                 with open(config_path, "rb") as f:
                     config_dict = tomllib.load(f)
             except tomllib.TOMLDecodeError as e:
-                raise ConfigError(f"Invalid TOML in configuration: {e}") from e
+                # F0-007: Fail closed on malformed TOML
+                raise ConfigError("TOML_PARSE_ERROR") from e
 
         # Also try to load package default if no path specified
         if config_path is None:
@@ -122,8 +153,12 @@ class Config:
                 try:
                     with open(default_path, "rb") as f:
                         config_dict = tomllib.load(f)
-                except tomllib.TOMLDecodeError:
-                    pass  # Use hardcoded defaults
+                except tomllib.TOMLDecodeError as err:
+                    # F0-007: Fail closed on malformed default config
+                    raise ConfigError("DEFAULT_CONFIG_MALFORMED") from err
+
+        # F0-007: Validate config has no unknown sections/keys
+        cls._validate_known_keys(config_dict)
 
         return cls._from_dict(config_dict)
 
@@ -136,19 +171,36 @@ class Config:
         if config_path.exists():
             return config_path
 
-        # Try relative to current directory
-        cwd_config = Path.cwd() / "configs" / "default.toml"
-        if cwd_config.exists():
-            return cwd_config
-
+        # F0-007: Do NOT use CWD config to avoid implicit trust
+        # Users must explicitly specify config path if needed
         return None
+
+    @classmethod
+    def _validate_known_keys(cls, config_dict: dict[str, Any]) -> None:
+        """
+        Validate all keys are known.
+
+        F0-007: Reject unknown sections and keys.
+
+        Raises:
+            ConfigError: If unknown section or key found.
+        """
+        for section in config_dict:
+            if section not in _KNOWN_SECTIONS:
+                raise ConfigError(f"UNKNOWN_SECTION:{section}")
+
+            if isinstance(config_dict[section], dict):
+                known_keys = _KNOWN_KEYS.get(section, frozenset())
+                for key in config_dict[section]:
+                    if key not in known_keys:
+                        raise ConfigError(f"UNKNOWN_KEY:{section}.{key}")
 
     @classmethod
     def _from_dict(cls, config_dict: dict[str, Any]) -> Config:
         """
         Create configuration from dictionary.
 
-        Validates and fails closed on invalid values.
+        F0-007: Validates and fails closed on invalid values.
         """
         general = config_dict.get("general", {})
         runtime = config_dict.get("runtime", {})
@@ -161,29 +213,44 @@ class Config:
         # Validate mode (F0 must be mock)
         mode = general.get("mode", "mock")
         if mode != "mock":
-            raise ConfigError(f"Invalid mode '{mode}' in F0: only 'mock' is allowed")
+            raise ConfigError("INVALID_MODE")
 
-        # Validate policy
+        # Validate policy - deny_by_default must be True
         deny_by_default = policy.get("deny_by_default", True)
         if not deny_by_default:
-            raise ConfigError("deny_by_default must be True")
+            raise ConfigError("DENY_BY_DEFAULT_REQUIRED")
 
-        # Validate audit
+        # Validate audit - log_payloads must be False
         log_payloads = audit.get("log_payloads", False)
         if log_payloads:
-            raise ConfigError("log_payloads must be False for security")
+            raise ConfigError("LOG_PAYLOADS_FORBIDDEN")
 
         # Validate privacy mode
         privacy_mode = privacy.get("mode", "mock")
         if privacy_mode not in ("mock", "strict"):
-            raise ConfigError(f"Invalid privacy mode: {privacy_mode}")
+            raise ConfigError("INVALID_PRIVACY_MODE")
+
+        # Validate runtime limits
+        max_steps = runtime.get("max_steps", 10)
+        timeout_seconds = runtime.get("timeout_seconds", 30.0)
+
+        if not isinstance(max_steps, int) or max_steps < 1:
+            raise ConfigError("INVALID_MAX_STEPS")
+        if not isinstance(timeout_seconds, (int, float)) or timeout_seconds < 1.0:
+            raise ConfigError("INVALID_TIMEOUT")
+
+        # Validate log_level
+        log_level = general.get("log_level", "INFO")
+        valid_log_levels = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+        if log_level not in valid_log_levels:
+            raise ConfigError("INVALID_LOG_LEVEL")
 
         return cls(
             mode=mode,
-            log_level=general.get("log_level", "INFO"),
+            log_level=log_level,
             runtime=RuntimeConfig(
-                max_steps=runtime.get("max_steps", 10),
-                timeout_seconds=runtime.get("timeout_seconds", 30.0),
+                max_steps=max_steps,
+                timeout_seconds=float(timeout_seconds),
                 cancellation_enabled=runtime.get("cancellation_enabled", True),
             ),
             policy=PolicyConfig(
@@ -219,20 +286,20 @@ class Config:
 
         # Check mode
         if self.mode != "mock":
-            errors.append(f"Mode must be 'mock' in F0, got '{self.mode}'")
+            errors.append("INVALID_MODE")
 
         # Check deny_by_default
         if not self.policy.deny_by_default:
-            errors.append("policy.deny_by_default must be True")
+            errors.append("DENY_BY_DEFAULT_REQUIRED")
 
         # Check log_payloads
         if self.audit.log_payloads:
-            errors.append("audit.log_payloads must be False")
+            errors.append("LOG_PAYLOADS_FORBIDDEN")
 
         # Check runtime limits
         if self.runtime.max_steps < 1:
-            errors.append("runtime.max_steps must be >= 1")
+            errors.append("INVALID_MAX_STEPS")
         if self.runtime.timeout_seconds < 1.0:
-            errors.append("runtime.timeout_seconds must be >= 1.0")
+            errors.append("INVALID_TIMEOUT")
 
         return errors

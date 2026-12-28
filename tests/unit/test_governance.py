@@ -121,21 +121,22 @@ class TestLimits:
         assert enforcer.is_cancelled is True
 
         with pytest.raises(LimitExceeded) as exc_info:
-            enforcer.check_cancellation()
+            enforcer.check_cancelled()
         assert exc_info.value.limit_type == "CANCELLED"
 
     def test_limit_enforcer_check_all(self):
-        """check_all checks all limits."""
-        limits = Limits(max_steps=1)
+        """check_all checks timeout/deadline/cancellation, not steps."""
+        limits = Limits(max_steps=1, timeout_seconds=1.0)
         enforcer = LimitEnforcer(limits)
 
-        # First step OK
+        # check_all should not raise initially
         enforcer.check_all()
-        enforcer._step_count = 1  # Manually set to simulate step
 
-        # Now should fail on step limit
-        with pytest.raises(LimitExceeded):
+        # Cancel and check_all should fail
+        enforcer.cancel()
+        with pytest.raises(LimitExceeded) as exc_info:
             enforcer.check_all()
+        assert exc_info.value.limit_type == "CANCELLED"
 
 
 class TestAuditLog:

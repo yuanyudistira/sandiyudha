@@ -19,6 +19,7 @@ from sandiyudha.governance.policy import Policy
 from sandiyudha.integrations.tools import MockToolDispatcher
 from sandiyudha.knowledge.state import InMemoryStateStore
 from sandiyudha.observability.evaluation import Evaluator
+from sandiyudha.runtime.mission_service import MissionService
 from sandiyudha.runtime.registry import AgentRegistry
 from sandiyudha.runtime.runner import AgentRunner
 
@@ -42,6 +43,7 @@ class Application:
     state_store: InMemoryStateStore
     evaluator: Evaluator
     runner: AgentRunner
+    mission_service: MissionService
     status_projector: StatusProjector
 
 
@@ -97,6 +99,14 @@ def compose(config: Config | None = None) -> Application:
     )
     registry.register(demo_agent)
 
+    # F0-001: Mission service for unified execution path
+    mission_service = MissionService(
+        policy=policy,
+        registry=registry,
+        evaluator=evaluator,
+        audit_log=audit_log,
+    )
+
     return Application(
         config=config,
         policy=policy,
@@ -109,5 +119,6 @@ def compose(config: Config | None = None) -> Application:
         state_store=state_store,
         evaluator=evaluator,
         runner=runner,
+        mission_service=mission_service,
         status_projector=status_projector,
     )

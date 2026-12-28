@@ -3,6 +3,8 @@ Mock tool dispatcher for SandiYudha.
 
 Authorized tool invocation with policy enforcement.
 F0 supports only the char_count mock tool.
+
+F0-003 remediation: Verify capabilities against policy, not caller-supplied grants.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ class MockToolDispatcher:
     - Policy check before dispatch
     - Only registered tools available
     - No arbitrary code execution
+    - F0-003: Verify capabilities against policy, not caller claims
     """
 
     def __init__(
@@ -78,26 +81,48 @@ class MockToolDispatcher:
         self,
         request: ToolRequest,
         granted_capabilities: frozenset[str],
+        agent_id: str | None = None,
     ) -> ToolResult:
         """
         Invoke a tool with authorization check.
 
+        F0-003: Verifies capability against policy for the agent.
+        Does not blindly trust caller-supplied granted_capabilities.
+
         Args:
             request: The tool request.
-            granted_capabilities: Set of capabilities granted to the caller.
+            granted_capabilities: Set of capabilities granted to the caller (verified).
+            agent_id: Agent ID for policy verification (optional but recommended).
 
         Returns:
             ToolResult with invocation outcome.
         """
         start_time = time.monotonic()
 
-        # 1. Check if capability is granted
+        # F0-003: If agent_id is provided, verify capability against policy
+        if agent_id is not None:
+            policy_granted = self._policy.get_granted_capabilities(agent_id)
+            if request.capability_id not in policy_granted:
+                if self._audit_log:
+                    self._audit_log.log_tool_denied(
+                        request.run_id,
+                        request.capability_id,
+                        "POLICY_NOT_GRANTED",
+                        self._policy.version,
+                    )
+                return ToolResult.denied(
+                    request.request_id,
+                    request.capability_id,
+                    "Capability not granted by policy",
+                )
+
+        # Also check caller-supplied grants (defense in depth)
         if request.capability_id not in granted_capabilities:
             if self._audit_log:
                 self._audit_log.log_tool_denied(
                     request.run_id,
                     request.capability_id,
-                    "Capability not granted",
+                    "CAPABILITY_NOT_GRANTED",
                     self._policy.version,
                 )
             return ToolResult.denied(
@@ -113,7 +138,7 @@ class MockToolDispatcher:
                 self._audit_log.log_tool_denied(
                     request.run_id,
                     request.capability_id,
-                    "Tool not found",
+                    "TOOL_NOT_FOUND",
                     self._policy.version,
                 )
             return ToolResult.not_found(request.request_id, request.capability_id)
@@ -138,13 +163,14 @@ class MockToolDispatcher:
                 duration_ms,
             )
 
-        except Exception as e:
+        except Exception:
             duration_ms = int((time.monotonic() - start_time) * 1000)
+            # F0-005: Safe error message, not raw exception
             return ToolResult.failure(
                 request.request_id,
                 request.capability_id,
                 error_code="TOOL_ERROR",
-                error_message=f"Tool execution failed: {type(e).__name__}",
+                error_message="Tool execution failed",
                 duration_ms=duration_ms,
             )
 

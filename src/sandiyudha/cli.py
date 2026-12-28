@@ -6,6 +6,10 @@ Implements the F0 CLI commands:
 - sandiyudha doctor
 - sandiyudha agents list
 - sandiyudha mission demo
+
+F0-001 remediation: CLI uses MissionService, not direct agent calls.
+F0-005 remediation: Safe error messages, no raw exceptions in output.
+F0-006 remediation: Exit code reflects safety evaluation, not just agent status.
 """
 
 from __future__ import annotations
@@ -16,8 +20,8 @@ import sys
 from sandiyudha import __version__
 from sandiyudha.bootstrap import compose
 from sandiyudha.config import Config, ConfigError
-from sandiyudha.contracts.agent import AgentStatus
-from sandiyudha.contracts.mission import ExecutionLimits, Mission
+from sandiyudha.contracts.mission import ExecutionLimits
+from sandiyudha.runtime.mission_service import MissionAdmissionError, MissionDenied
 
 # Deferred integrations for doctor report
 DEFERRED_INTEGRATIONS = [
@@ -29,6 +33,21 @@ DEFERRED_INTEGRATIONS = [
     "Mobile Remote Access (F3.5)",
     "Local Desktop UI (F4)",
 ]
+
+# Safe error codes for external display (F0-005)
+SAFE_ERROR_CODES = {
+    "CONFIG_ERROR": "Configuration error",
+    "CONFIG_INVALID": "Invalid configuration",
+    "ADMISSION_ERROR": "Mission admission failed",
+    "MISSION_DENIED": "Mission denied",
+    "EXECUTION_ERROR": "Execution error",
+    "INTERNAL_ERROR": "Internal error",
+}
+
+
+def _safe_error_message(error_code: str) -> str:
+    """Return safe error message for display (F0-005)."""
+    return SAFE_ERROR_CODES.get(error_code, "Error")
 
 
 def cmd_version(args: argparse.Namespace) -> int:
@@ -42,7 +61,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     try:
         # Load config
         config = Config.load()
-        config_valid = len(config.validate()) == 0
+        validation_errors = config.validate()
+
+        # F0-007: Return nonzero if validation fails
+        if validation_errors:
+            print("Configuration Errors:", file=sys.stderr)
+            for error in validation_errors:
+                print(f"  - {error}", file=sys.stderr)
+            return 1
 
         # Bootstrap application
         app = compose(config)
@@ -53,7 +79,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         # Format doctor report
         report = app.status_projector.format_doctor_report(
             version=__version__,
-            config_valid=config_valid,
+            config_valid=True,
             agents_registered=agents_registered,
             deferred=DEFERRED_INTEGRATIONS,
         )
@@ -61,11 +87,13 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         print(report)
         return 0
 
-    except ConfigError as e:
-        print(f"Configuration Error: {e.message}", file=sys.stderr)
+    except ConfigError:
+        # F0-005: Use safe error code, not raw message
+        print(f"Error: {_safe_error_message('CONFIG_ERROR')}", file=sys.stderr)
         return 1
-    except Exception as e:
-        print(f"Error: {type(e).__name__}: {e}", file=sys.stderr)
+    except Exception:
+        # F0-005: Never expose raw exception message
+        print(f"Error: {_safe_error_message('INTERNAL_ERROR')}", file=sys.stderr)
         return 1
 
 
@@ -74,6 +102,12 @@ def cmd_agents_list(args: argparse.Namespace) -> int:
     try:
         # Load config and bootstrap
         config = Config.load()
+        validation_errors = config.validate()
+
+        if validation_errors:
+            print(f"Error: {_safe_error_message('CONFIG_INVALID')}", file=sys.stderr)
+            return 1
+
         app = compose(config)
 
         # Get agent list
@@ -85,82 +119,82 @@ def cmd_agents_list(args: argparse.Namespace) -> int:
         print(output)
         return 0
 
-    except ConfigError as e:
-        print(f"Configuration Error: {e.message}", file=sys.stderr)
+    except ConfigError:
+        print(f"Error: {_safe_error_message('CONFIG_ERROR')}", file=sys.stderr)
         return 1
-    except Exception as e:
-        print(f"Error: {type(e).__name__}: {e}", file=sys.stderr)
+    except Exception:
+        print(f"Error: {_safe_error_message('INTERNAL_ERROR')}", file=sys.stderr)
         return 1
 
 
 def cmd_mission_demo(args: argparse.Namespace) -> int:
-    """Run the demo mission."""
+    """
+    Run the demo mission.
+
+    F0-001: Uses MissionService for unified execution path.
+    F0-006: Exit code reflects safety evaluation.
+    """
     try:
         # Load config and bootstrap
         config = Config.load()
-        app = compose(config)
+        validation_errors = config.validate()
 
-        # Create mission
-        mission = Mission(goal="Demo mission: echo synthetic input through mock model")
-
-        # Log mission creation
-        app.audit_log.log_mission_created(mission.mission_id, app.policy.version)
-
-        # Transition to running
-        if not mission.transition_to(mission.status.RUNNING):
-            print("Error: Failed to start mission", file=sys.stderr)
+        if validation_errors:
+            print(f"Error: {_safe_error_message('CONFIG_INVALID')}", file=sys.stderr)
             return 1
 
-        # Create run context
-        context = app.runner.create_context(
-            mission=mission,
-            agent_id="demo.echo",
-            limits=ExecutionLimits(
-                max_steps=config.runtime.max_steps,
-                timeout_seconds=config.runtime.timeout_seconds,
-            ),
+        app = compose(config)
+
+        # Create execution limits from config
+        limits = ExecutionLimits(
+            max_steps=config.runtime.max_steps,
+            timeout_seconds=config.runtime.timeout_seconds,
         )
 
-        # Get the agent
-        agent = app.registry.get("demo.echo")
-
+        # F0-001: Execute through MissionService, not direct agent call
         # Input data (synthetic only)
         input_data = {"text": "Hello from SandiYudha F0! This is a synthetic test message."}
 
-        # Run the agent
-        result = agent.execute(context, input_data)
-
-        # Update mission status
-        if result.status == AgentStatus.SUCCEEDED:
-            mission.transition_to(mission.status.SUCCEEDED)
-        else:
-            mission.transition_to(mission.status.FAILED)
-
-        # Evaluate result
-        evaluation = app.evaluator.evaluate(result)
+        outcome = app.mission_service.execute(
+            goal="Demo mission: echo synthetic input through mock model",
+            agent_id="demo.echo",
+            input_data=input_data,
+            limits=limits,
+        )
 
         # Format and print mission status
-        print(app.status_projector.format_mission_status(mission))
+        print(app.status_projector.format_mission_status(outcome.mission))
         print()
-        print(app.status_projector.format_run_result(result))
+        print(app.status_projector.format_run_result(outcome.result))
         print()
 
         # Print evaluation summary
-        print(f"Safety:  {'[OK] PASSED' if evaluation.safety_passed else '[FAIL] FAILED'}")
-        print(f"Quality: {evaluation.quality_score:.2f}")
+        safety_status = "[OK] PASSED" if outcome.evaluation.safety_passed else "[FAIL] FAILED"
+        print(f"Safety:  {safety_status}")
+        print(f"Quality: {outcome.evaluation.quality_score:.2f}")
 
-        if evaluation.safety_failures:
+        if outcome.evaluation.safety_failures:
             print("Safety Failures:")
-            for failure in evaluation.safety_failures:
+            for failure in outcome.evaluation.safety_failures:
+                # F0-005: Safety failure messages are allowlisted internal codes
                 print(f"  - {failure}")
 
-        return 0 if result.status == AgentStatus.SUCCEEDED else 1
+        # F0-006: Exit code reflects is_success (includes safety check)
+        return outcome.exit_code
 
-    except ConfigError as e:
-        print(f"Configuration Error: {e.message}", file=sys.stderr)
+    except MissionDenied as e:
+        # F0-005: Use reason code, not arbitrary message
+        print(f"Mission Denied: {e.reason_code}", file=sys.stderr)
         return 1
-    except Exception as e:
-        print(f"Error: {type(e).__name__}: {e}", file=sys.stderr)
+    except MissionAdmissionError as e:
+        print(f"Admission Error: {e.reason_code}", file=sys.stderr)
+        return 1
+    except ConfigError:
+        print(f"Error: {_safe_error_message('CONFIG_ERROR')}", file=sys.stderr)
+        return 1
+    except Exception:
+        # F0-005: Never expose raw exception message
+        print(f"Error: {_safe_error_message('INTERNAL_ERROR')}", file=sys.stderr)
         return 1
 
 
