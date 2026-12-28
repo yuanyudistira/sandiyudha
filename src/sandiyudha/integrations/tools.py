@@ -143,7 +143,7 @@ class MockToolDispatcher:
 
         # F0-002/F0-003: Authorize and RESERVE budget through run registry
         try:
-            self._run_registry.authorize_tool_operation(run_id, request.capability_id)
+            active_run = self._run_registry.authorize_tool_operation(run_id, request.capability_id)
             budget_reserved = True
         except RunAuthorizationError as e:
             if self._audit_log:
@@ -170,6 +170,23 @@ class MockToolDispatcher:
                 request.request_id,
                 request.capability_id,
                 "RUN_AUTHORIZATION_FAILED",
+            )
+
+        # F0-003: Verify policy version matches (same check as model gateway)
+        if active_run.policy_version != self._policy.version:
+            # Budget was reserved, record operation even though it failed
+            self._run_registry.record_tool_operation(run_id)
+            if self._audit_log:
+                self._audit_log.log_tool_denied(
+                    run_id,
+                    request.capability_id,
+                    "POLICY_VERSION_MISMATCH",
+                    self._policy.version,
+                )
+            return ToolResult.denied(
+                request.request_id,
+                request.capability_id,
+                "POLICY_VERSION_MISMATCH",
             )
 
         try:

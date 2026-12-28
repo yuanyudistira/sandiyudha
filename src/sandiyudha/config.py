@@ -225,6 +225,7 @@ class Config:
         Create configuration from dictionary.
 
         F0-007: Validates and fails closed on invalid values.
+        Uses the same validation as __post_init__.
         """
         general = config_dict.get("general", {})
         runtime = config_dict.get("runtime", {})
@@ -291,37 +292,37 @@ class Config:
         if tools_mode != "mock":
             raise ConfigError("INVALID_TOOLS_MODE")
 
-        # Create config without __post_init__ validation (we've done it above)
-        config = object.__new__(cls)
-        config.mode = mode
-        config.log_level = log_level
-        config.runtime = RuntimeConfig(
-            max_steps=max_steps,
-            timeout_seconds=float(timeout_seconds),
-            cancellation_enabled=runtime.get("cancellation_enabled", True),
+        # F0-007: Create config using normal constructor which runs __post_init__
+        # This ensures one authoritative validation path
+        return cls(
+            mode=mode,
+            log_level=log_level,
+            runtime=RuntimeConfig(
+                max_steps=max_steps,
+                timeout_seconds=float(timeout_seconds),
+                cancellation_enabled=runtime.get("cancellation_enabled", True),
+            ),
+            policy=PolicyConfig(
+                version=policy.get("version", "F0-2024-001"),
+                deny_by_default=True,  # Always true
+            ),
+            privacy=PrivacyConfig(
+                mode=privacy_mode,
+                default_classification=default_classification,
+            ),
+            audit=AuditConfig(
+                mode=audit.get("mode", "memory"),
+                log_payloads=False,  # Always false
+                max_events=max_events,
+            ),
+            model=ModelConfig(
+                mode=model_mode,
+                default_alias=model.get("default_alias", "mock"),
+            ),
+            tools=ToolsConfig(
+                mode=tools_mode,
+            ),
         )
-        config.policy = PolicyConfig(
-            version=policy.get("version", "F0-2024-001"),
-            deny_by_default=True,  # Always true
-        )
-        config.privacy = PrivacyConfig(
-            mode=privacy_mode,
-            default_classification=default_classification,
-        )
-        config.audit = AuditConfig(
-            mode=audit.get("mode", "memory"),
-            log_payloads=False,  # Always false
-            max_events=max_events,
-        )
-        config.model = ModelConfig(
-            mode=model_mode,
-            default_alias=model.get("default_alias", "mock"),
-        )
-        config.tools = ToolsConfig(
-            mode=tools_mode,
-        )
-
-        return config
 
     def validate(self) -> list[str]:
         """

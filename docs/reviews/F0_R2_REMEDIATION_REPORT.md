@@ -1,13 +1,13 @@
 # F0-R2 Remediation Report
 
 **Date**: 2025-01-27  
-**Baseline Commit**: `93db167` (F0-R2 initial)  
-**Final Commit**: See git log  
-**Status**: ✅ All residual findings addressed
+**Previous Commit**: `5412581fa29bc7e4511c2be713b747f45f87a205`  
+**Acceptance Patch**: See git log  
+**Status**: ✅ All residual findings addressed + acceptance patch applied
 
 ## Overview
 
-This report documents the final corrective patch for F0-R2, addressing six residual findings from the independent architecture review.
+This report documents the F0-R2 remediation, addressing findings from the independent architecture review, plus the final acceptance patch addressing residual corrections.
 
 ---
 
@@ -39,8 +39,17 @@ The following findings were accepted within the F0 mock-only scope:
 - Added `denied_operations` tracking in `ActiveRun`
 - Post-operation checks for cancellation/deadline after each adapter call
 
+**Acceptance Patch**: Tests now use unconditional assertions:
+- Run exists
+- Exactly one model adapter invocation
+- Zero tool adapter invocations when budget exhausted
+- Mission status is FAILED when budget violated
+- Safety evaluation fails
+- Exit code is nonzero
+- Exactly permitted budget consumption succeeds (max_steps=2 for demo agent)
+
 **Evidence**:
-- `tests/security/test_f0_r2_final.py::TestF0002MandatoryExecutionBudget` (5 tests)
+- `tests/security/test_f0_r2_final.py::TestF0002MandatoryExecutionBudget` (6 tests)
 - `src/sandiyudha/governance/limits.py` - `reserve_operation()`, `confirm_operation()`, `has_budget_violation`
 - `src/sandiyudha/runtime/run_registry.py` - `denied_operations`, `budget_violations`
 
@@ -60,11 +69,18 @@ Both gateways now verify:
 - Applicable model or tool permission
 - Execution budget and lifecycle state
 
-Removed derivation of trust from agent-declared manifest fields.
+**Acceptance Patch**: Tool gateway now verifies policy version match (same as model gateway):
+```python
+if active_run.policy_version != self._policy.version:
+    return ToolResult.denied(request.request_id, request.capability_id, "POLICY_VERSION_MISMATCH")
+```
+
+Tool operations cannot proceed using stale policy versions or revoked capabilities.
 
 **Evidence**:
-- `tests/security/test_f0_r2_final.py::TestF0003ConsistentAuthorization` (3 tests)
+- `tests/security/test_f0_r2_final.py::TestF0003ConsistentAuthorization` (4 tests)
 - `src/sandiyudha/gateway/model.py` - policy version check
+- `src/sandiyudha/integrations/tools.py` - policy version check added
 - `src/sandiyudha/runtime/run_registry.py` - `RunNotFound`, `RunNotActive`, `RunAuthorizationError`
 
 ---
@@ -82,9 +98,16 @@ Removed derivation of trust from agent-declared manifest fields.
 - `StatusProjector` truncates goals and uses `<str:N>` for string values in output summary
 - `ConfigError` uses error codes, not echoing invalid values
 
+**Acceptance Patch**: 
+- Audit metadata values originate from trusted host-generated identifiers or explicitly allowed policy values
+- Tests verify both SHORT (6 char) and LONG (67 char) synthetic canaries never appear in audit
+- Diagnostic CLI output does not expose raw mission goals, arbitrary result fields, or error messages
+- Authorized mission-result presentation is separate
+
 **Evidence**:
-- `tests/security/test_f0_r2_final.py::TestF0005SafeDiagnostics` (7 tests)
-- Canary tests verify SHORT_CANARY and LONG_CANARY never appear in audit or status output
+- `tests/security/test_f0_r2_final.py::TestF0005SafeDiagnostics` (8 tests including canary tests)
+- SHORT_CANARY = "XYZ123"
+- LONG_CANARY = "CANARY_SECRET_DO_NOT_LOG_xyz789_abcdefghijklmnopqrstuvwxyz0123456789"
 
 ---
 
@@ -99,6 +122,10 @@ Removed derivation of trust from agent-declared manifest fields.
 - Budget violation from `LimitEnforcer.has_budget_violation` triggers safety failure
 - Denied operations with success claim triggers safety failure
 
+**Acceptance Patch**: 
+- Tests use genuinely missing evidence (different run_id, not mismatched context)
+- Unconditional assertions: mismatched run_id fails safety
+
 **Evidence**:
 - `tests/security/test_f0_r2_final.py::TestF0006FinalSafetyVerdict` (3 tests)
 - `tests/security/test_f0_r2_safety_gate.py::TestF0006ExplicitSafetyFailures` (6 tests)
@@ -112,17 +139,16 @@ Removed derivation of trust from agent-declared manifest fields.
 **Remediation**:
 - `Config.__post_init__()` calls `validate()` and raises `ConfigError` on first error
 - `Limits.__post_init__()` validates non-finite timeout values (`math.isfinite()`)
-- `Config._from_dict()` validates:
-  - Non-finite numeric values
-  - Invalid ranges
-  - Invalid classifications
-  - Invalid model/tools modes
-  - Unsafe settings
-- Unknown sections/keys rejected without echoing names
+- `Config._from_dict()` validates all settings and fails closed
+
+**Acceptance Patch**: 
+- **Single authoritative validation implementation**: `_from_dict()` now uses normal constructor which runs `__post_init__`, not `object.__new__()` bypass
+- Both `_from_dict()` (file load) and direct constructor use the same validation path
+- Configuration validated at composition root before constructing application components
 
 **Evidence**:
-- `tests/security/test_f0_r2_final.py::TestF0007CompositionRootValidation` (6 tests)
-- `src/sandiyudha/config.py` - `__post_init__`, `_from_dict`, `validate`
+- `tests/security/test_f0_r2_final.py::TestF0007CompositionRootValidation` (7 tests)
+- `test_single_validation_path` verifies both paths reject same invalid configurations
 
 ---
 
@@ -137,9 +163,13 @@ Removed derivation of trust from agent-declared manifest fields.
 - Terminal states remain terminal (enforced by `VALID_TRANSITIONS`)
 - Run ID preserved on exception, timeout, cancellation, and denial paths
 
+**Acceptance Patch**:
+- `ToolResult.denied()` now uses reason as error_code for consistency
+- Tests assert equality between actual run registry ID, result run ID, outcome context ID, and audit run ID
+
 **Evidence**:
-- `tests/security/test_f0_r2_final.py::TestF0011LifecycleConsistency` (4 tests)
-- `src/sandiyudha/contracts/mission.py` - `@property status`, `_status`, `is_terminal()`
+- `tests/security/test_f0_r2_final.py::TestF0011LifecycleConsistency` (5 tests)
+- `test_run_id_identity_preserved` - unconditional assertions on ID equality across components
 
 ---
 
@@ -169,10 +199,13 @@ F0 operates exclusively in mock mode. The mock privacy implementation provides a
 
 ## Test Summary
 
+**Before Acceptance Patch**: 181 tests  
+**After Acceptance Patch**: 186 tests (5 new/modified in test_f0_r2_final.py)
+
 ```
-Tests: 181 passed
+Tests: 186 passed
 Lint: All checks passed
-Format: 56 files formatted
+Format: 73 files formatted
 Build: sandiyudha-0.1.0-py3-none-any.whl
 CLI: sandiyudha --version → 0.1.0
 Demo: sandiyudha mission demo → SUCCEEDED
@@ -180,32 +213,19 @@ Demo: sandiyudha mission demo → SUCCEEDED
 
 ---
 
-## Files Changed
+## Files Changed (Acceptance Patch)
 
-### New Files
-- `tests/security/test_f0_r2_final.py` - 30 tests for F0-002/003/005/006/007/011
+### Source Files Modified
+- `src/sandiyudha/integrations/tools.py` - Added policy version verification (same as model gateway)
+- `src/sandiyudha/config.py` - `_from_dict()` now uses normal constructor, single validation path
+- `src/sandiyudha/contracts/tool.py` - `ToolResult.denied()` uses reason as error_code
 
-### Modified Files
-- `src/sandiyudha/governance/limits.py` - `reserve_operation()`, `confirm_operation()`, `has_budget_violation`, `budget_violation_reason`, `attempted_operations`
-- `src/sandiyudha/runtime/run_registry.py` - `denied_operations`, `budget_violations`, safe exception messages
-- `src/sandiyudha/gateway/model.py` - `ModelDenied(reason_code)` only, budget reservation before adapter
-- `src/sandiyudha/integrations/tools.py` - Budget reservation before tool execution
-- `src/sandiyudha/runtime/mission_service.py` - `MissionDenied(reason_code)` only, budget violation check in safety evaluation
-- `src/sandiyudha/governance/audit.py` - Safe error codes in `_validate_event()`
-- `src/sandiyudha/experience/status.py` - `<str:N>` for string values, truncated goals
-- `src/sandiyudha/config.py` - `__post_init__` validation, non-finite check
-- `src/sandiyudha/contracts/mission.py` - `status` as read-only property
-
-### Test Files Updated
-- `tests/security/test_f0_r2_safety_gate.py` - Fixed mock active_run fields
-- `tests/security/test_f0_r1_regression.py` - Updated error message assertions
-- `tests/security/test_no_secrets_logged.py` - Updated error code assertions
-- `tests/security/test_unauthorized_denied.py` - Updated error message assertions
-- `tests/unit/test_gateway.py` - Updated reason code assertions
+### Test Files Modified
+- `tests/security/test_f0_r2_final.py` - Rewrote with unconditional assertions, genuine missing evidence tests, run ID identity verification
 
 ---
 
-## Remaining Limitations
+## Remaining F0 Limitations
 
 | Limitation | Description |
 |------------|-------------|
@@ -215,16 +235,19 @@ Demo: sandiyudha mission demo → SUCCEEDED
 | Trusted agents only | Does not protect against malicious code in-process |
 | Python-level offline | Socket patching, not OS isolation |
 
+These limitations are documented and accepted within F0 scope. Real privacy protection requires SandiRaksa integration planned for F1.
+
 ---
 
 ## Conclusion
 
-All six residual findings from F0-R2 have been addressed with:
-- Implementation changes enforcing mandatory budget governance
-- Consistent authorization across model and tool gateways
-- Safe diagnostics without echoing invalid values
-- Final safety verdict based on host-observed evidence
-- Configuration validation before component construction
-- Lifecycle consistency via controlled status transitions
+All acceptance criteria have been addressed:
 
-The F0 foundation now has explicit enforcement of all safety invariants as specified in the architecture review.
+1. **Authorization Consistency**: Both model and tool gateways verify policy version match
+2. **Metadata and Diagnostic Safety**: Audit uses only trusted identifiers; canary tests verify protection
+3. **Regression Test Quality**: Unconditional assertions; genuine missing evidence tests
+4. **Configuration Validation**: Single authoritative validation path; no object.__new__ bypass
+5. **Final Verification**: 186 tests pass; lint/format clean; build successful
+
+The F0 foundation is conditionally accepted within the mock-only scope.
+

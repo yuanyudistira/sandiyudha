@@ -97,7 +97,7 @@ class ToolResult(BaseModel, frozen=True):
             request_id=request_id,
             capability_id=capability_id,
             status=ToolStatus.DENIED,
-            error_code="DENIED",
+            error_code=reason,  # Use reason as error_code for consistency
             error_message=reason,
         )
 
