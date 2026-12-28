@@ -37,6 +37,12 @@ from sandiyudha.gateway.model_registry import (
     ModelRegistryError,
 )
 from sandiyudha.gateway.privacy import MockPrivacyGate, PrivacyDenied
+from sandiyudha.gateway.privacy_adapter import (
+    MockPrivacyAdapter,
+    PrivacyAdapter,
+    PrivacyBlocked,
+    PrivacyResult,
+)
 from sandiyudha.governance.limits import LimitExceeded
 from sandiyudha.governance.policy import Policy, PolicyDenied
 from sandiyudha.runtime.run_registry import RunAuthorizationError
@@ -92,6 +98,7 @@ class ModelGatewayFacade:
         model_registry: ModelRegistry | None = None,
         litellm_adapter: LiteLLMProxyAdapter | None = None,
         default_mode: str = "mock",
+        privacy_adapter: PrivacyAdapter | None = None,
     ):
         """
         Initialize the model gateway facade.
@@ -105,6 +112,7 @@ class ModelGatewayFacade:
             model_registry: Model registry for alias resolution (F1-A).
             litellm_adapter: LiteLLM Proxy adapter (F1-A).
             default_mode: Default adapter mode ("mock" or "litellm").
+            privacy_adapter: Privacy adapter for text protection (F1-B).
         """
         self._policy = policy
         self._privacy_gate = privacy_gate
@@ -114,6 +122,10 @@ class ModelGatewayFacade:
         self._model_registry = model_registry if model_registry is not None else ModelRegistry()
         self._litellm_adapter = litellm_adapter
         self._default_mode = default_mode
+        # F1-B: Privacy adapter for text protection
+        self._privacy_adapter: PrivacyAdapter = (
+            privacy_adapter if privacy_adapter is not None else MockPrivacyAdapter()
+        )
         # F0-004: Track if adapter was invoked (for testing)
         self._last_adapter_invoked = False
         # F0-002: Track invocation count (for testing)
@@ -214,6 +226,17 @@ class ModelGatewayFacade:
                     raise ModelDenied("TIMEOUT")
             else:
                 raise ModelDenied("MODEL_NOT_AVAILABLE")
+
+            # F1-B: Apply privacy protection to all message content before adapter invocation
+            protected_messages = []
+            for message in backend_request.messages:
+                result = self._privacy_adapter.protect(message.content)
+                if isinstance(result, PrivacyBlocked):
+                    raise ModelDenied(result.reason_code)
+                protected_messages.append(
+                    message.model_copy(update={"content": result.protected_text})
+                )
+            backend_request = backend_request.model_copy(update={"messages": protected_messages})
 
             run.limit_enforcer.check_all()
             attempted = True

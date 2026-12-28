@@ -22,6 +22,12 @@ from sandiyudha.gateway.mock import MockModelAdapter
 from sandiyudha.gateway.model import ModelGatewayFacade
 from sandiyudha.gateway.model_registry import ModelRegistry
 from sandiyudha.gateway.privacy import MockPrivacyGate
+from sandiyudha.gateway.privacy_adapter import (
+    MockPrivacyAdapter,
+    PrivacyAdapter,
+    PrivacyAdapterConfigError,
+    SandiRaksaTextPrivacyAdapter,
+)
 from sandiyudha.governance.audit import AuditLog
 from sandiyudha.governance.policy import Policy
 from sandiyudha.integrations.tools import MockToolDispatcher
@@ -108,6 +114,21 @@ def compose(config: Config | None = None) -> Application:
     privacy_gate = MockPrivacyGate(policy_version=config.privacy.mode)
     mock_model = MockModelAdapter()
 
+    # F1-B: Create privacy adapter based on config
+    privacy_adapter: PrivacyAdapter
+    if config.privacy.mode == "sandiraksa":
+        try:
+            privacy_adapter = SandiRaksaTextPrivacyAdapter(
+                policy_id=config.privacy.sandiraksa.policy_id,
+                required_detectors=config.privacy.sandiraksa.required_detectors,
+                max_input_bytes=config.privacy.sandiraksa.max_input_bytes,
+                timeout_seconds=config.privacy.sandiraksa.timeout_seconds,
+            )
+        except PrivacyAdapterConfigError as e:
+            raise ConfigError(e.error_code) from None
+    else:
+        privacy_adapter = MockPrivacyAdapter(policy_id=config.privacy.mode)
+
     litellm_adapter = (
         LiteLLMProxyAdapter(config.litellm.adapter_config()) if proxy_enabled else None
     )
@@ -121,6 +142,7 @@ def compose(config: Config | None = None) -> Application:
         model_registry=model_registry,  # F1-A
         litellm_adapter=litellm_adapter,  # F1-A
         default_mode=config.model.mode,  # F1-A
+        privacy_adapter=privacy_adapter,  # F1-B
     )
 
     # Runtime layer

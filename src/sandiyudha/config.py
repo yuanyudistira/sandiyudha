@@ -53,11 +53,22 @@ class PolicyConfig:
 
 
 @dataclass(frozen=True)
+class SandiRaksaPrivacyConfig:
+    """SandiRaksa privacy adapter configuration."""
+
+    policy_id: str = "SANDIRAKSA-001"
+    required_detectors: frozenset[str] = field(default_factory=frozenset)
+    max_input_bytes: int = 1_000_000  # 1MB
+    timeout_seconds: float = 30.0
+
+
+@dataclass(frozen=True)
 class PrivacyConfig:
     """Privacy configuration."""
 
     mode: str = "mock"
     default_classification: str = "INTERNAL"
+    sandiraksa: SandiRaksaPrivacyConfig = field(default_factory=SandiRaksaPrivacyConfig)
 
 
 @dataclass(frozen=True)
@@ -110,7 +121,15 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "general": frozenset({"mode", "log_level"}),
     "runtime": frozenset({"max_steps", "timeout_seconds", "cancellation_enabled"}),
     "policy": frozenset({"version", "deny_by_default"}),
-    "privacy": frozenset({"mode", "default_classification"}),
+    "privacy": frozenset({"mode", "default_classification", "sandiraksa"}),  # F1-B: allow sandiraksa subsection
+    "privacy.sandiraksa": frozenset(
+        {
+            "policy_id",
+            "required_detectors",
+            "max_input_bytes",
+            "timeout_seconds",
+        }
+    ),
     "audit": frozenset({"mode", "log_payloads", "max_events"}),
     "model": frozenset({"mode", "default_alias", "litellm"}),  # F1-A: allow litellm subsection
     "model.litellm": frozenset(
@@ -219,14 +238,25 @@ class Config:
         if not isinstance(litellm, dict):
             raise ConfigError("INVALID_SECTION")
         sections["model.litellm"] = litellm
+        # F1-B: Handle privacy.sandiraksa subsection
+        privacy = dict(sections.get("privacy", {}))
+        sandiraksa = privacy.pop("sandiraksa", {})
+        if not isinstance(sandiraksa, dict):
+            raise ConfigError("INVALID_SECTION")
+        sections["privacy.sandiraksa"] = sandiraksa
         for section, values in sections.items():
             if not values.keys() <= _KNOWN_KEYS[section]:
                 raise ConfigError("UNKNOWN_KEY")
+        # Convert required_detectors list to frozenset if present
+        if "required_detectors" in sandiraksa:
+            detectors = sandiraksa["required_detectors"]
+            if isinstance(detectors, list):
+                sandiraksa["required_detectors"] = frozenset(detectors)
         return cls(
             **sections.get("general", {}),
             runtime=RuntimeConfig(**sections.get("runtime", {})),
             policy=PolicyConfig(**sections.get("policy", {})),
-            privacy=PrivacyConfig(**sections.get("privacy", {})),
+            privacy=PrivacyConfig(**privacy, sandiraksa=SandiRaksaPrivacyConfig(**sandiraksa)),
             audit=AuditConfig(**sections.get("audit", {})),
             model=ModelConfig(**model),
             litellm=LiteLLMConfig(**litellm),
@@ -262,8 +292,26 @@ class Config:
             errors.append("INVALID_AUDIT_MODE")
         if type(self.audit.max_events) is not int or not 1 <= self.audit.max_events <= 100000:
             errors.append("INVALID_MAX_EVENTS")
-        if self.privacy.mode != "mock":
+        # F1-B: Allow privacy.mode='sandiraksa' when sandiraksa config is valid
+        if self.privacy.mode not in ("mock", "sandiraksa"):
             errors.append("INVALID_PRIVACY_MODE")
+        if self.privacy.mode == "sandiraksa":
+            # Validate sandiraksa config
+            sr = self.privacy.sandiraksa
+            if type(sr) is not SandiRaksaPrivacyConfig:
+                errors.append("INVALID_SANDIRAKSA_CONFIG")
+            elif not isinstance(sr.policy_id, str) or not sr.policy_id.strip():
+                errors.append("INVALID_SANDIRAKSA_POLICY_ID")
+            elif not isinstance(sr.required_detectors, frozenset):
+                errors.append("INVALID_SANDIRAKSA_DETECTORS")
+            elif type(sr.max_input_bytes) is not int or sr.max_input_bytes < 1:
+                errors.append("INVALID_SANDIRAKSA_MAX_INPUT")
+            elif (
+                type(sr.timeout_seconds) not in (int, float)
+                or sr.timeout_seconds < 1
+                or not math.isfinite(sr.timeout_seconds)
+            ):
+                errors.append("INVALID_SANDIRAKSA_TIMEOUT")
         if (
             not isinstance(self.privacy.default_classification, str)
             or self.privacy.default_classification not in _VALID_CLASSIFICATIONS
