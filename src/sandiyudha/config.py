@@ -68,8 +68,19 @@ class AuditConfig:
 class ModelConfig:
     """Model gateway configuration."""
 
-    mode: str = "mock"
+    mode: str = "mock"  # "mock" or "litellm"
     default_alias: str = "mock"
+
+
+@dataclass(frozen=True)
+class LiteLLMConfig:
+    """LiteLLM Proxy configuration."""
+
+    base_url: str = "http://127.0.0.1:4000"
+    timeout_seconds: float = 30.0
+    api_key: str = ""  # Synthetic for F1-A, no real keys
+    external_fallback: bool = False  # Must be False in F1-A
+    max_response_size: int = 1_000_000  # 1MB
 
 
 @dataclass(frozen=True)
@@ -88,6 +99,7 @@ _KNOWN_SECTIONS: frozenset[str] = frozenset(
         "privacy",
         "audit",
         "model",
+        "model.litellm",  # F1-A: LiteLLM subsection
         "tools",
     }
 )
@@ -98,7 +110,16 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "policy": frozenset({"version", "deny_by_default"}),
     "privacy": frozenset({"mode", "default_classification"}),
     "audit": frozenset({"mode", "log_payloads", "max_events"}),
-    "model": frozenset({"mode", "default_alias"}),
+    "model": frozenset({"mode", "default_alias", "litellm"}),  # F1-A: allow litellm subsection
+    "model.litellm": frozenset(
+        {
+            "base_url",
+            "timeout_seconds",
+            "api_key",
+            "external_fallback",
+            "max_response_size",
+        }
+    ),
     "tools": frozenset({"mode"}),
 }
 
@@ -117,6 +138,8 @@ class Config:
     - Unknown sections and keys are rejected
     - Programmatically created Config objects are validated
     - Non-finite numeric values are rejected
+
+    F1-A: Extended for LiteLLM Proxy support.
     """
 
     mode: str = "mock"
@@ -126,6 +149,7 @@ class Config:
     privacy: PrivacyConfig = field(default_factory=PrivacyConfig)
     audit: AuditConfig = field(default_factory=AuditConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
+    litellm: LiteLLMConfig = field(default_factory=LiteLLMConfig)  # F1-A
     tools: ToolsConfig = field(default_factory=ToolsConfig)
 
     def __post_init__(self) -> None:
@@ -203,6 +227,7 @@ class Config:
         Validate all keys are known.
 
         F0-007: Reject unknown sections and keys.
+        F1-A: Handle nested sections like model.litellm.
 
         Raises:
             ConfigError: If unknown section or key found.
@@ -215,7 +240,16 @@ class Config:
             if isinstance(config_dict[section], dict):
                 known_keys = _KNOWN_KEYS.get(section, frozenset())
                 for key in config_dict[section]:
-                    if key not in known_keys:
+                    # Handle nested sections (e.g., model.litellm)
+                    nested_section = f"{section}.{key}"
+                    if nested_section in _KNOWN_SECTIONS:
+                        # This is a nested section, validate its keys
+                        if isinstance(config_dict[section][key], dict):
+                            nested_known = _KNOWN_KEYS.get(nested_section, frozenset())
+                            for nested_key in config_dict[section][key]:
+                                if nested_key not in nested_known:
+                                    raise ConfigError("UNKNOWN_KEY")
+                    elif key not in known_keys:
                         # F0-005: Do not echo the unknown key name
                         raise ConfigError("UNKNOWN_KEY")
 
@@ -282,10 +316,35 @@ class Config:
         if log_level not in valid_log_levels:
             raise ConfigError("INVALID_LOG_LEVEL")
 
-        # F0-007: Validate model mode
+        # F0-007: Validate model mode (F1-A: allow "mock" or "litellm")
         model_mode = model.get("mode", "mock")
-        if model_mode != "mock":
+        if model_mode not in ("mock", "litellm"):
             raise ConfigError("INVALID_MODEL_MODE")
+
+        # F1-A: Parse and validate LiteLLM config
+        litellm_dict = model.get("litellm", {})
+        litellm_base_url = litellm_dict.get("base_url", "http://127.0.0.1:4000")
+        litellm_timeout = litellm_dict.get("timeout_seconds", 30.0)
+        litellm_api_key = litellm_dict.get("api_key", "")
+        litellm_external_fallback = litellm_dict.get("external_fallback", False)
+        litellm_max_response = litellm_dict.get("max_response_size", 1_000_000)
+
+        # F1-A: external_fallback must be False
+        if litellm_external_fallback:
+            raise ConfigError("EXTERNAL_FALLBACK_FORBIDDEN")
+
+        # F1-A: Validate loopback-only URL
+        if model_mode == "litellm":
+            url_lower = litellm_base_url.lower()
+            safe_prefixes = ("http://127.0.0.1", "http://localhost", "http://[::1]")
+            if not any(url_lower.startswith(p) for p in safe_prefixes):
+                raise ConfigError("UNSAFE_ENDPOINT")
+
+        # F1-A: Validate litellm timeout
+        if not isinstance(litellm_timeout, (int, float)):
+            raise ConfigError("INVALID_LITELLM_TIMEOUT")
+        if not math.isfinite(litellm_timeout) or litellm_timeout < 1.0 or litellm_timeout > 300.0:
+            raise ConfigError("INVALID_LITELLM_TIMEOUT")
 
         # F0-007: Validate tools mode
         tools_mode = tools.get("mode", "mock")
@@ -318,6 +377,13 @@ class Config:
             model=ModelConfig(
                 mode=model_mode,
                 default_alias=model.get("default_alias", "mock"),
+            ),
+            litellm=LiteLLMConfig(
+                base_url=litellm_base_url,
+                timeout_seconds=float(litellm_timeout),
+                api_key=litellm_api_key,
+                external_fallback=False,  # Always false
+                max_response_size=litellm_max_response,
             ),
             tools=ToolsConfig(
                 mode=tools_mode,
@@ -365,9 +431,13 @@ class Config:
         ):
             errors.append("INVALID_TIMEOUT")
 
-        # F0-007: Check model mode
-        if self.model.mode != "mock":
+        # F0-007: Check model mode (F1-A: allow "mock" or "litellm")
+        if self.model.mode not in ("mock", "litellm"):
             errors.append("INVALID_MODEL_MODE")
+
+        # F1-A: Check external_fallback is False
+        if self.litellm.external_fallback:
+            errors.append("EXTERNAL_FALLBACK_FORBIDDEN")
 
         # F0-007: Check tools mode
         if self.tools.mode != "mock":

@@ -25,8 +25,7 @@ from sandiyudha.runtime.mission_service import MissionAdmissionError, MissionDen
 
 # Deferred integrations for doctor report
 DEFERRED_INTEGRATIONS = [
-    "LiteLLM Proxy (F1)",
-    "SandiRaksa Privacy SDK (F1)",
+    "SandiRaksa Privacy SDK (F1-B)",
     "SQLite State Store (F2)",
     "Local Credential Store (F2)",
     "Local HTTP API (F3)",
@@ -117,6 +116,113 @@ def cmd_agents_list(args: argparse.Namespace) -> int:
         # Format and print
         output = app.status_projector.format_agent_list(agent_tuples)
         print(output)
+        return 0
+
+    except ConfigError:
+        print(f"Error: {_safe_error_message('CONFIG_ERROR')}", file=sys.stderr)
+        return 1
+    except Exception:
+        print(f"Error: {_safe_error_message('INTERNAL_ERROR')}", file=sys.stderr)
+        return 1
+
+
+def cmd_models_list(args: argparse.Namespace) -> int:
+    """List available model aliases."""
+    try:
+        config = Config.load()
+        validation_errors = config.validate()
+
+        if validation_errors:
+            print(f"Error: {_safe_error_message('CONFIG_INVALID')}", file=sys.stderr)
+            return 1
+
+        app = compose(config)
+
+        print("Available Model Aliases")
+        print("=" * 50)
+        print()
+
+        for alias in app.model_gateway.available_models:
+            # Get registration details if available
+            if app.model_registry.is_registered(alias):
+                reg = app.model_registry.get(alias)
+                status = "[OK]" if reg.enabled else "[DISABLED]"
+                dest = reg.destination.value.upper()
+                backend = reg.backend.value
+                print(f"  {alias}")
+                print(f"    Status:      {status}")
+                print(f"    Destination: {dest}")
+                print(f"    Backend:     {backend}")
+                print()
+            else:
+                print(f"  {alias}")
+                print("    Status:      [OK]")
+                print()
+
+        return 0
+
+    except ConfigError:
+        print(f"Error: {_safe_error_message('CONFIG_ERROR')}", file=sys.stderr)
+        return 1
+    except Exception:
+        print(f"Error: {_safe_error_message('INTERNAL_ERROR')}", file=sys.stderr)
+        return 1
+
+
+def cmd_models_doctor(args: argparse.Namespace) -> int:
+    """Run model gateway diagnostics."""
+    try:
+        config = Config.load()
+        validation_errors = config.validate()
+
+        if validation_errors:
+            print(f"Error: {_safe_error_message('CONFIG_INVALID')}", file=sys.stderr)
+            return 1
+
+        app = compose(config)
+
+        print("Model Gateway Status")
+        print("=" * 50)
+        print()
+
+        # Gateway mode
+        mode = app.model_gateway.gateway_mode
+        mode_status = "[OK]" if mode in ("mock", "litellm") else "[WARN]"
+        print(f"Gateway Mode:     {mode_status} {mode}")
+
+        # Default alias
+        default_alias = config.model.default_alias
+        print(f"Default Alias:    {default_alias}")
+
+        # Model count
+        available = app.model_registry.available_count
+        total = app.model_registry.model_count
+        print(f"Models:           {available}/{total} available")
+
+        # Cloud status (always disabled in F1-A)
+        cloud_status = "[OK] DISABLED" if not app.model_registry.cloud_enabled else "[WARN] ENABLED"
+        print(f"Cloud Routing:    {cloud_status}")
+
+        # Privacy mode
+        privacy_mode = config.privacy.mode
+        privacy_status = "[MOCK]" if privacy_mode == "mock" else "[REAL]"
+        print(f"Privacy Mode:     {privacy_status} {privacy_mode}")
+
+        # LiteLLM Proxy status (if configured)
+        if mode == "litellm":
+            print()
+            print("LiteLLM Proxy")
+            print("-" * 30)
+            print(f"  Base URL:       {config.litellm.base_url}")
+            print(f"  Timeout:        {config.litellm.timeout_seconds}s")
+
+            # Check availability without making inference request
+            # Note: We don't actually check here to avoid network calls in doctor
+            print("  Status:         [UNCHECKED] (use --check to verify)")
+
+        print()
+        print("External Routing: [DISABLED] F1-A restricts to local only")
+
         return 0
 
     except ConfigError:
@@ -231,6 +337,16 @@ def main() -> None:
 
     mission_demo_parser = mission_subparsers.add_parser("demo", help="Run demo mission")
     mission_demo_parser.set_defaults(func=cmd_mission_demo)
+
+    # models command (F1-A)
+    models_parser = subparsers.add_parser("models", help="Model management")
+    models_subparsers = models_parser.add_subparsers(dest="models_command")
+
+    models_list_parser = models_subparsers.add_parser("list", help="List available models")
+    models_list_parser.set_defaults(func=cmd_models_list)
+
+    models_doctor_parser = models_subparsers.add_parser("doctor", help="Model gateway diagnostics")
+    models_doctor_parser.set_defaults(func=cmd_models_doctor)
 
     # Parse arguments
     args = parser.parse_args()
