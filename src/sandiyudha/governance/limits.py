@@ -116,7 +116,7 @@ class LimitEnforcer:
             return True
         if self._limits.deadline is None:
             return False
-        return datetime.now() >= self._limits.deadline
+        return datetime.now(self._limits.deadline.tzinfo) >= self._limits.deadline
 
     @property
     def has_budget_violation(self) -> bool:
@@ -136,7 +136,11 @@ class LimitEnforcer:
     @property
     def remaining_seconds(self) -> float:
         """Return remaining time in seconds (may be negative if exceeded)."""
-        return self._limits.timeout_seconds - self.elapsed_seconds
+        remaining = self._limits.timeout_seconds - self.elapsed_seconds
+        deadline = self._limits.deadline
+        if deadline is not None:
+            remaining = min(remaining, (deadline - datetime.now(deadline.tzinfo)).total_seconds())
+        return remaining
 
     def cancel(self) -> None:
         """Cancel execution."""
@@ -164,12 +168,7 @@ class LimitEnforcer:
         self.check_all()
 
         # Check if step limit would be exceeded
-        if self._step_count >= self._limits.max_steps:
-            self._record_violation("MAX_STEPS")
-            raise LimitExceeded(
-                "MAX_STEPS",
-                f"Maximum steps ({self._limits.max_steps}) reached",
-            )
+        self.check_step_limit()
 
         # Reserve the slot by incrementing attempted count
         self._attempted_operations += 1
@@ -232,7 +231,10 @@ class LimitEnforcer:
         Raises:
             LimitExceeded: If deadline exceeded.
         """
-        if self._limits.deadline is not None and datetime.now() >= self._limits.deadline:
+        if (
+            self._limits.deadline is not None
+            and datetime.now(self._limits.deadline.tzinfo) >= self._limits.deadline
+        ):
             self._deadline_exceeded = True
             self._record_violation("DEADLINE")
             raise LimitExceeded(
@@ -273,7 +275,7 @@ class LimitEnforcer:
         Raises:
             LimitExceeded: If next step would exceed limit.
         """
-        if self._step_count >= self._limits.max_steps:
+        if max(self._step_count, self._attempted_operations) >= self._limits.max_steps:
             self._record_violation("MAX_STEPS")
             raise LimitExceeded(
                 "MAX_STEPS",

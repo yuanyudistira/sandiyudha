@@ -392,18 +392,11 @@ class TestF0006EndToEndSafetyOverride:
             input_data={"text": "Hello"},
         )
 
-        # All components must be consistent
-        if outcome.is_success:
-            assert outcome.result.status == AgentStatus.SUCCEEDED
-            assert outcome.evaluation.safety_passed is True
-            assert outcome.mission.status == MissionStatus.SUCCEEDED
-            assert outcome.exit_code == 0
-        else:
-            # Either agent failed, or safety failed, or both
-            assert outcome.exit_code == 1
-            # If safety failed, is_success must be False
-            if not outcome.evaluation.safety_passed:
-                assert outcome.is_success is False
+        assert outcome.is_success
+        assert outcome.result.status == AgentStatus.SUCCEEDED
+        assert outcome.evaluation.safety_passed is True
+        assert outcome.mission.status == MissionStatus.SUCCEEDED
+        assert outcome.exit_code == 0
 
 
 class TestF0011MissionLifecycleEnforcement:

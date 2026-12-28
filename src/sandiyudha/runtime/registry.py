@@ -23,7 +23,7 @@ class AgentNotFound(Exception):
     """Raised when an agent is not found."""
 
     def __init__(self, agent_id: str):
-        super().__init__(f"Agent not found: {agent_id}")
+        super().__init__("AGENT_NOT_FOUND")
         self.agent_id = agent_id
 
 
@@ -54,7 +54,7 @@ class AgentRegistry:
         self._agents: dict[str, AgentProtocol] = {}
         self._manifests: dict[str, AgentManifest] = {}
 
-    def register(self, agent: AgentProtocol) -> None:
+    def register(self, agent: AgentProtocol, *, trust_level: TrustLevel | None = None) -> None:
         """
         Register an agent.
 
@@ -67,21 +67,21 @@ class AgentRegistry:
         manifest = agent.manifest
 
         # F0: Only BUILTIN agents allowed
-        if manifest.trust_level != TrustLevel.BUILTIN:
+        if trust_level != TrustLevel.BUILTIN:
             raise RegistrationDenied(
-                f"Only BUILTIN agents allowed in F0, got {manifest.trust_level.value}",
+                "TRUST_LEVEL_DENIED",
                 reason_code="TRUST_LEVEL_DENIED",
             )
 
         # Check for duplicate registration
         if manifest.id in self._agents:
             raise RegistrationDenied(
-                f"Agent already registered: {manifest.id}",
+                "DUPLICATE_REGISTRATION",
                 reason_code="DUPLICATE_REGISTRATION",
             )
 
         self._agents[manifest.id] = agent
-        self._manifests[manifest.id] = manifest
+        self._manifests[manifest.id] = manifest.model_copy(update={"trust_level": trust_level})
 
     def get(self, agent_id: str) -> AgentProtocol:
         """

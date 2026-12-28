@@ -133,7 +133,7 @@ class Policy:
         """
         if not self.is_agent_allowed(agent_id):
             raise PolicyDenied(
-                f"Agent not allowed: {agent_id}",
+                "AGENT_DENIED",
                 reason_code="AGENT_DENIED",
             )
 
@@ -150,7 +150,7 @@ class Policy:
         """
         if not self.is_capability_allowed(agent_id, capability_id):
             raise PolicyDenied(
-                f"Capability not allowed: {capability_id} for agent {agent_id}",
+                "CAPABILITY_DENIED",
                 reason_code="CAPABILITY_DENIED",
             )
 
@@ -166,7 +166,7 @@ class Policy:
         """
         if not self.is_model_allowed(model_alias):
             raise PolicyDenied(
-                f"Model not allowed: {model_alias}",
+                "MODEL_DENIED",
                 reason_code="MODEL_DENIED",
             )
 

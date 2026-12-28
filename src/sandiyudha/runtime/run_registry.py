@@ -17,6 +17,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from sandiyudha.governance.limits import LimitExceeded
+
 if TYPE_CHECKING:
     from sandiyudha.contracts.agent import TrustLevel
     from sandiyudha.contracts.mission import InteractionChannel, Principal
@@ -107,6 +109,9 @@ class ActiveRun:
 
     # Host-observed operation counts (not agent-reported)
     model_operations: int = field(default=0)
+    model_attempts: int = 0
+    model_completed: int = 0
+    model_failed: int = 0
     tool_operations: int = field(default=0)
     # F0-002: Track denied operations
     denied_operations: int = field(default=0)
@@ -256,19 +261,21 @@ class ActiveRunRegistry:
 
         # F0-002: Check for existing budget violation
         if run.has_budget_violation():
+            run.denied_operations += 1
             raise RunAuthorizationError(run_id, "BUDGET_VIOLATED")
 
         # F0-002: Reserve budget BEFORE returning authorization
         try:
             run.limit_enforcer.reserve_operation()
-        except Exception as err:
-            run.record_budget_violation("MAX_STEPS")
+        except LimitExceeded as err:
+            run.record_budget_violation(err.limit_type)
             run.denied_operations += 1
-            raise RunAuthorizationError(run_id, "BUDGET_EXHAUSTED") from err
+            reason = "BUDGET_EXHAUSTED" if err.limit_type == "MAX_STEPS" else err.limit_type
+            raise RunAuthorizationError(run_id, reason) from None
 
         return run
 
-    def record_model_operation(self, run_id: str) -> None:
+    def record_model_operation(self, run_id: str, *, attempted: bool = True) -> None:
         """
         Record a completed model operation.
 
@@ -279,7 +286,8 @@ class ActiveRunRegistry:
             run_id: The run identifier.
         """
         run = self.get(run_id)
-        run.model_operations += 1
+        if attempted:
+            run.model_operations += 1
         try:
             run.limit_enforcer.confirm_operation()
         except Exception:
@@ -314,6 +322,7 @@ class ActiveRunRegistry:
 
         # F0-002: Check for existing budget violation
         if run.has_budget_violation():
+            run.denied_operations += 1
             raise RunAuthorizationError(run_id, "BUDGET_VIOLATED")
 
         # F0-003: Verify capability is granted (from policy, not caller claims)
@@ -323,10 +332,11 @@ class ActiveRunRegistry:
         # F0-002: Reserve budget BEFORE returning authorization
         try:
             run.limit_enforcer.reserve_operation()
-        except Exception as err:
-            run.record_budget_violation("MAX_STEPS")
+        except LimitExceeded as err:
+            run.record_budget_violation(err.limit_type)
             run.denied_operations += 1
-            raise RunAuthorizationError(run_id, "BUDGET_EXHAUSTED") from err
+            reason = "BUDGET_EXHAUSTED" if err.limit_type == "MAX_STEPS" else err.limit_type
+            raise RunAuthorizationError(run_id, reason) from None
 
         return run
 

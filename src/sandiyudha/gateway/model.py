@@ -7,6 +7,7 @@ for all model requests.
 F0-002 remediation: Reserve budget BEFORE adapter invocation.
 F0-003 remediation: Mandatory run authorization via ActiveRunRegistry.
 F0-004 remediation: Prove denied request cannot invoke adapter.
+F1-A: Support for mock and LiteLLM adapters with model registry.
 """
 
 from __future__ import annotations
@@ -14,15 +15,38 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from sandiyudha.agents.demo.proxy import (
+    PROXY_AGENT_ID,
+    PROXY_MODEL_ALIAS,
+    PROXY_PROMPT,
+    PROXY_PURPOSE,
+)
+from sandiyudha.contracts.agent import TrustLevel
+from sandiyudha.contracts.model import MessageRole, ModelCapability
+from sandiyudha.contracts.privacy import Classification
+from sandiyudha.gateway.adapters import (
+    AdapterAuthError,
+    AdapterConnectionError,
+    AdapterResponseError,
+    AdapterTimeoutError,
+)
+from sandiyudha.gateway.model_registry import (
+    BackendType,
+    DestinationType,
+    ModelRegistry,
+    ModelRegistryError,
+)
 from sandiyudha.gateway.privacy import MockPrivacyGate, PrivacyDenied
+from sandiyudha.governance.limits import LimitExceeded
 from sandiyudha.governance.policy import Policy, PolicyDenied
 from sandiyudha.runtime.run_registry import RunAuthorizationError
 
 if TYPE_CHECKING:
     from sandiyudha.contracts.model import ModelRequest, ModelResponse
+    from sandiyudha.gateway.adapters import LiteLLMProxyAdapter
     from sandiyudha.gateway.mock import MockModelAdapter
     from sandiyudha.governance.audit import AuditLog
-    from sandiyudha.runtime.run_registry import ActiveRunRegistry
+    from sandiyudha.runtime.run_registry import ActiveRun, ActiveRunRegistry
 
 
 class ModelDenied(Exception):
@@ -44,16 +68,18 @@ class ModelGatewayFacade:
     F0-002: Reserves budget BEFORE adapter invocation.
     F0-003: Requires mandatory run authorization.
     F0-004: Denied requests never invoke adapter.
+    F1-A: Routes requests to mock or LiteLLM adapter based on model registry.
 
     Security invariants:
     - Run authorization required (not optional)
     - Budget reserved BEFORE any adapter call
     - Policy check before any model access
     - Privacy check before any model access
-    - Only mock model in F0
-    - External model requests denied
+    - Model registry controls routing
+    - External model requests denied (F1-A)
     - Operation recorded even on adapter failure
     - Audit logging for all requests
+    - No silent fallback between adapters
     """
 
     def __init__(
@@ -63,6 +89,9 @@ class ModelGatewayFacade:
         mock_adapter: MockModelAdapter,
         audit_log: AuditLog | None = None,
         run_registry: ActiveRunRegistry | None = None,
+        model_registry: ModelRegistry | None = None,
+        litellm_adapter: LiteLLMProxyAdapter | None = None,
+        default_mode: str = "mock",
     ):
         """
         Initialize the model gateway facade.
@@ -73,12 +102,18 @@ class ModelGatewayFacade:
             mock_adapter: Mock model adapter.
             audit_log: Audit log for recording events.
             run_registry: Active run registry for authorization.
+            model_registry: Model registry for alias resolution (F1-A).
+            litellm_adapter: LiteLLM Proxy adapter (F1-A).
+            default_mode: Default adapter mode ("mock" or "litellm").
         """
         self._policy = policy
         self._privacy_gate = privacy_gate
         self._mock_adapter = mock_adapter
         self._audit_log = audit_log
         self._run_registry = run_registry
+        self._model_registry = model_registry if model_registry is not None else ModelRegistry()
+        self._litellm_adapter = litellm_adapter
+        self._default_mode = default_mode
         # F0-004: Track if adapter was invoked (for testing)
         self._last_adapter_invoked = False
         # F0-002: Track invocation count (for testing)
@@ -103,124 +138,180 @@ class ModelGatewayFacade:
         """Return total adapter invocations (for testing F0-002)."""
         return self._adapter_invocation_count
 
-    def generate(
-        self,
-        request: ModelRequest,
-        run_id: str,
-    ) -> ModelResponse:
-        """
-        Generate a model response with policy and privacy checks.
+    @property
+    def gateway_mode(self) -> str:
+        """Return the current gateway mode."""
+        return self._default_mode
 
-        F0-002: Reserves budget BEFORE adapter invocation.
-        F0-003: Requires mandatory run authorization.
-        F0-004: Denied requests never invoke the adapter.
-
-        Args:
-            request: The model request.
-            run_id: The run identifier (must be registered in run_registry).
-
-        Returns:
-            Model response.
-
-        Raises:
-            ModelDenied: If request is denied by policy, privacy, or authorization.
-        """
-        start_time = time.monotonic()
+    def generate(self, request: ModelRequest, run_id: str) -> ModelResponse:
+        """Authorize, reserve budget and record a single governed invocation."""
         self._last_adapter_invoked = False
-        budget_reserved = False
-
-        # F0-003: Mandatory run authorization
-        if self._run_registry is None:
-            if self._audit_log:
-                self._audit_log.log_model_denied(
-                    run_id, "CONFIGURATION_ERROR", self._policy.version
-                )
+        registry = self._run_registry
+        if registry is None:
             raise ModelDenied("CONFIGURATION_ERROR")
-
-        # F0-002/F0-003: Authorize and RESERVE budget through run registry
+        started = time.monotonic()
+        run = None
+        attempted = False
         try:
-            active_run = self._run_registry.authorize_model_operation(run_id, request.model_alias)
-            budget_reserved = True
-        except RunAuthorizationError as e:
-            if self._audit_log:
-                self._audit_log.log_model_denied(run_id, e.reason_code, self._policy.version)
-            raise ModelDenied(e.reason_code) from e
-        except Exception as err:
-            if self._audit_log:
-                self._audit_log.log_model_denied(
-                    run_id, "RUN_AUTHORIZATION_FAILED", self._policy.version
-                )
-            raise ModelDenied("RUN_AUTHORIZATION_FAILED") from err
-
-        # F0-003: Verify policy version matches
-        if active_run.policy_version != self._policy.version:
-            # Budget was reserved, record operation even though it failed
-            self._run_registry.record_model_operation(run_id)
-            if self._audit_log:
-                self._audit_log.log_model_denied(
-                    run_id, "POLICY_VERSION_MISMATCH", self._policy.version
-                )
-            raise ModelDenied("POLICY_VERSION_MISMATCH")
-
-        try:
-            # 1. Check policy allows the model alias
             try:
-                self._policy.check_model(request.model_alias)
-            except PolicyDenied as err:
-                if self._audit_log:
-                    self._audit_log.log_model_denied(run_id, "POLICY_DENIED", self._policy.version)
-                raise ModelDenied("POLICY_DENIED") from err
+                run = registry.authorize_model_operation(run_id, request.model_alias)
+            except RunAuthorizationError as error:
+                raise ModelDenied(error.reason_code) from None
+            except Exception:
+                raise ModelDenied("RUN_AUTHORIZATION_FAILED") from None
 
-            # 2. Determine destination based on model alias
-            destination = "mock" if request.model_alias == "mock" else "external"
+            if run.policy_version != self._policy.version:
+                raise ModelDenied("POLICY_VERSION_MISMATCH")
+            if run.trust_level != TrustLevel.BUILTIN:
+                raise ModelDenied("POLICY_DENIED")
+            self._policy.check_agent(run.agent_id)
+            self._policy.check_model(request.model_alias)
 
-            # 3. Check privacy allows the data flow
-            try:
-                self._privacy_gate.check(
-                    classification=request.classification,
-                    purpose=request.purpose,
-                    destination=destination,
+            candidate = self._model_registry.get(request.model_alias)
+            classification = request.classification
+            if candidate.destination == DestinationType.CLOUD:
+                raise ModelDenied("EXTERNAL_DESTINATION_DENIED")
+            if candidate.destination == DestinationType.LOCAL:
+                self._validate_synthetic_workload(request, run)
+                classification = Classification.PUBLIC
+
+            self._privacy_gate.check(classification, request.purpose, candidate.destination.value)
+            registration = self._model_registry.check_access(
+                request.model_alias, classification, request.capability
+            )
+            if request.capability != ModelCapability.CHAT:
+                raise ModelDenied("CAPABILITY_DENIED")
+            max_bytes = registration.max_input_bytes
+            if (
+                sum(len(message.content) for message in request.messages) > max_bytes
+                or sum(len(message.content.encode("utf-8")) for message in request.messages)
+                > max_bytes
+            ):
+                raise ModelDenied("REQUEST_TOO_LARGE")
+            if request.max_tokens is not None and request.max_tokens > registration.max_tokens:
+                raise ModelDenied("OUTPUT_LIMIT_EXCEEDED")
+            if (
+                registration.backend == BackendType.MOCK
+                and registration.destination == DestinationType.MOCK
+            ):
+                backend_request = request
+                timeout = None
+            elif (
+                registration.backend == BackendType.LITELLM
+                and registration.destination == DestinationType.LOCAL
+                and registration.backend_model == "sandiyudha-synthetic"
+                and self._litellm_adapter is not None
+            ):
+                backend_request = request.model_copy(
+                    update={
+                        "model_alias": registration.backend_model,
+                        "request_id": "",
+                        "max_tokens": request.max_tokens or min(registration.max_tokens, 32),
+                    }
                 )
-            except PrivacyDenied as e:
-                if self._audit_log:
-                    self._audit_log.log_model_denied(run_id, "PRIVACY_DENIED", self._policy.version)
-                raise ModelDenied(e.reason_code) from e
-
-            # 4. F0: Only mock model is available
-            if request.model_alias != "mock":
-                if self._audit_log:
-                    self._audit_log.log_model_denied(
-                        run_id, "MODEL_NOT_AVAILABLE", self._policy.version
-                    )
+                timeout = min(registration.timeout_seconds, run.limit_enforcer.remaining_seconds)
+                if timeout <= 0:
+                    raise ModelDenied("TIMEOUT")
+            else:
                 raise ModelDenied("MODEL_NOT_AVAILABLE")
 
-            # 5. All checks passed - now invoke adapter
-            # F0-004: This is the ONLY path to adapter invocation
+            run.limit_enforcer.check_all()
+            attempted = True
+            run.model_attempts += 1
             self._last_adapter_invoked = True
             self._adapter_invocation_count += 1
-            response = self._mock_adapter.generate(request)
-
-            # 6. Audit the request
-            duration_ms = int((time.monotonic() - start_time) * 1000)
+            if self._audit_log:
+                self._audit_log.log_model_attempt(run.run_id, self._policy.version)
+            if timeout is None:
+                response = self._mock_adapter.generate(backend_request)
+            else:
+                response = self._litellm_adapter.generate(backend_request, timeout_seconds=timeout)
+            run.limit_enforcer.check_all()
+            output_limit = backend_request.max_tokens or registration.max_tokens
+            if response.usage.completion_tokens > output_limit:
+                raise ModelDenied("OUTPUT_LIMIT_EXCEEDED")
+            response = response.model_copy(
+                update={
+                    "model_alias": registration.alias,
+                    "request_id": request.request_id,
+                }
+            )
             if self._audit_log:
                 self._audit_log.log_model_request(
-                    run_id, request.model_alias, duration_ms, self._policy.version
+                    run.run_id,
+                    registration.alias,
+                    int((time.monotonic() - started) * 1000),
+                    self._policy.version,
                 )
-
+            run.model_completed += 1
             return response
 
+        except Exception as error:
+            reason = self._failure_code(error)
+            if attempted and run is not None:
+                run.model_failed += 1
+                if self._audit_log:
+                    self._audit_log.log_model_failed(run.run_id, reason, self._policy.version)
+            else:
+                if run is not None:
+                    registry.record_denied_operation(run.run_id, reason)
+                if self._audit_log:
+                    self._audit_log.log_model_denied(run_id, reason, self._policy.version)
+            raise ModelDenied(reason) from None
         finally:
-            # F0-002: Always record operation if budget was reserved
-            if budget_reserved:
-                self._run_registry.record_model_operation(run_id)
+            if run is not None:
+                registry.record_model_operation(run.run_id, attempted=attempted)
+
+    @staticmethod
+    def _failure_code(error: Exception) -> str:
+        if isinstance(error, (ModelDenied, PrivacyDenied)):
+            return error.reason_code
+        if isinstance(error, ModelRegistryError):
+            return error.error_code
+        if isinstance(error, LimitExceeded):
+            return error.limit_type
+        if isinstance(error, PolicyDenied):
+            return "POLICY_DENIED"
+        if isinstance(error, AdapterTimeoutError):
+            return "PROXY_TIMEOUT"
+        if isinstance(error, AdapterConnectionError):
+            return "PROXY_UNAVAILABLE"
+        if isinstance(error, AdapterAuthError):
+            return "PROXY_AUTH_FAILED"
+        if isinstance(error, AdapterResponseError):
+            return "PROXY_RESPONSE_ERROR"
+        return "ADAPTER_ERROR"
+
+    @staticmethod
+    def _validate_synthetic_workload(request: ModelRequest, run: ActiveRun) -> None:
+        if request.classification in (Classification.RESTRICTED, Classification.SECRET):
+            raise ModelDenied("CLASSIFICATION_DENIED")
+        if (
+            run.agent_id != PROXY_AGENT_ID
+            or request.model_alias != PROXY_MODEL_ALIAS
+            or request.purpose != PROXY_PURPOSE
+            or request.classification != Classification.PUBLIC
+            or len(request.messages) != 1
+            or request.messages[0].role != MessageRole.USER
+            or request.messages[0].content != PROXY_PROMPT
+        ):
+            raise ModelDenied("SYNTHETIC_WORKLOAD_REQUIRED")
 
     def is_model_available(self, model_alias: str) -> bool:
-        """Check if a model alias is available."""
-        # F0: Only mock is available
-        return model_alias == "mock" and self._policy.is_model_allowed(model_alias)
+        """Whether host policy and configuration enable this alias, without network I/O."""
+        return (
+            self._policy.is_model_allowed(model_alias)
+            and self._model_registry.is_available(model_alias)
+            and (
+                model_alias == "mock"
+                or (model_alias == PROXY_MODEL_ALIAS and self._litellm_adapter is not None)
+            )
+        )
 
     @property
     def available_models(self) -> list[str]:
-        """List available model aliases."""
-        # F0: Only mock
-        return ["mock"]
+        return [
+            reg.alias
+            for reg in self._model_registry.list_all()
+            if self.is_model_available(reg.alias)
+        ]

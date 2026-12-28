@@ -16,17 +16,22 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sandiyudha import __version__
+from sandiyudha.agents.demo.proxy import PROXY_AGENT_ID, PROXY_MODEL_ALIAS
 from sandiyudha.bootstrap import compose
 from sandiyudha.config import Config, ConfigError
 from sandiyudha.contracts.mission import ExecutionLimits
 from sandiyudha.runtime.mission_service import MissionAdmissionError, MissionDenied
 
+if TYPE_CHECKING:
+    from sandiyudha.bootstrap import Application
+
 # Deferred integrations for doctor report
 DEFERRED_INTEGRATIONS = [
-    "LiteLLM Proxy (F1)",
-    "SandiRaksa Privacy SDK (F1)",
+    "SandiRaksa Privacy SDK (F1-B)",
     "SQLite State Store (F2)",
     "Local Credential Store (F2)",
     "Local HTTP API (F3)",
@@ -127,6 +132,40 @@ def cmd_agents_list(args: argparse.Namespace) -> int:
         return 1
 
 
+def _print_model_status(app: Application) -> None:
+    for registration in app.model_registry.list_all():
+        alias = registration.alias
+        configured = alias == "mock" or (
+            alias == PROXY_MODEL_ALIAS and app.model_gateway.is_model_available(alias)
+        )
+        approved = app.policy.is_model_allowed(alias) and registration.enabled
+        reachable = "in-process" if alias == "mock" else "unchecked" if configured else "n/a"
+        ready = "yes" if alias == "mock" and approved else "unverified" if configured else "no"
+        print(f"  {alias}")
+        print(f"    Registered:         yes ({'enabled' if registration.enabled else 'disabled'})")
+        print(f"    Policy-approved:    {'yes' if approved else 'no'}")
+        print(f"    Backend configured: {'yes' if configured else 'no'}")
+        print(f"    Reachable:          {reachable}")
+        print(f"    Ready:              {ready}")
+
+
+def cmd_models_doctor(args: argparse.Namespace) -> int:
+    """Report gateway configuration without making network requests."""
+    try:
+        app = compose(Config.load(args.config))
+        print("Model Gateway Status")
+        print(f"Gateway mode: {app.model_gateway.gateway_mode}")
+        print("External routing: disabled")
+        _print_model_status(app)
+        return 0
+    except ConfigError:
+        print(f"Error: {_safe_error_message('CONFIG_ERROR')}", file=sys.stderr)
+        return 1
+    except Exception:
+        print(f"Error: {_safe_error_message('INTERNAL_ERROR')}", file=sys.stderr)
+        return 1
+
+
 def cmd_mission_demo(args: argparse.Namespace) -> int:
     """
     Run the demo mission.
@@ -135,14 +174,7 @@ def cmd_mission_demo(args: argparse.Namespace) -> int:
     F0-006: Exit code reflects safety evaluation.
     """
     try:
-        # Load config and bootstrap
-        config = Config.load()
-        validation_errors = config.validate()
-
-        if validation_errors:
-            print(f"Error: {_safe_error_message('CONFIG_INVALID')}", file=sys.stderr)
-            return 1
-
+        config = Config.load(args.config)
         app = compose(config)
 
         # Create execution limits from config
@@ -151,14 +183,13 @@ def cmd_mission_demo(args: argparse.Namespace) -> int:
             timeout_seconds=config.runtime.timeout_seconds,
         )
 
-        # F0-001: Execute through MissionService, not direct agent call
-        # Input data (synthetic only)
-        input_data = {"text": "Hello from SandiYudha F0! This is a synthetic test message."}
-
+        if args.local_proxy and not app.model_gateway.is_model_available(PROXY_MODEL_ALIAS):
+            print("Error: Synthetic local proxy is not configured", file=sys.stderr)
+            return 1
         outcome = app.mission_service.execute(
-            goal="Demo mission: echo synthetic input through mock model",
-            agent_id="demo.echo",
-            input_data=input_data,
+            goal="Synthetic local proxy demo" if args.local_proxy else "Offline mock demo",
+            agent_id=PROXY_AGENT_ID if args.local_proxy else "demo.echo",
+            input_data={} if args.local_proxy else {"text": "Hello from SandiYudha F0!"},
             limits=limits,
         )
 
@@ -230,7 +261,21 @@ def main() -> None:
     mission_subparsers = mission_parser.add_subparsers(dest="mission_command")
 
     mission_demo_parser = mission_subparsers.add_parser("demo", help="Run demo mission")
+    mission_demo_parser.add_argument("--config", type=Path)
+    mission_demo_parser.add_argument("--local-proxy", action="store_true")
     mission_demo_parser.set_defaults(func=cmd_mission_demo)
+
+    # models command (F1-A)
+    models_parser = subparsers.add_parser("models", help="Model management")
+    models_subparsers = models_parser.add_subparsers(dest="models_command")
+
+    models_list_parser = models_subparsers.add_parser("list", help="List available models")
+    models_list_parser.add_argument("--config", type=Path)
+    models_list_parser.set_defaults(func=cmd_models_doctor)
+
+    models_doctor_parser = models_subparsers.add_parser("doctor", help="Model gateway diagnostics")
+    models_doctor_parser.add_argument("--config", type=Path)
+    models_doctor_parser.set_defaults(func=cmd_models_doctor)
 
     # Parse arguments
     args = parser.parse_args()

@@ -1,0 +1,24 @@
+# Start LiteLLM with --host 127.0.0.1 --port 4100 and this file.
+# The only upstream is a synthetic OpenAI-compatible fixture on 127.0.0.1:4101.
+model_list:
+  - model_name: sandiyudha-synthetic
+    litellm_params:
+      model: openai/sandiyudha-fixture
+      api_base: http://127.0.0.1:4101/v1
+      # A literal placeholder required by the client library. It grants no access.
+      api_key: synthetic-fixture-placeholder
+
+router_settings:
+  num_retries: 0
+  fallbacks: []
+
+litellm_settings:
+  telemetry: false
+  turn_off_message_logging: true
+  set_verbose: false
+
+general_settings:
+  background_health_checks: false
+  disable_spend_logs: true
+  disable_error_logs: true
+  disable_master_key_return: true

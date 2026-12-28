@@ -16,9 +16,14 @@ import math
 
 # Use tomllib in Python 3.11+
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
+from pydantic import ValidationError
+
+from sandiyudha.gateway.adapters import LiteLLMConfig as AdapterConfig
+from sandiyudha.gateway.adapters import validate_proxy_config
 
 
 class ConfigError(Exception):
@@ -68,8 +73,29 @@ class AuditConfig:
 class ModelConfig:
     """Model gateway configuration."""
 
-    mode: str = "mock"
+    mode: str = "mock"  # "mock" or "litellm"
     default_alias: str = "mock"
+
+
+@dataclass(frozen=True)
+class LiteLLMConfig:
+    """LiteLLM Proxy configuration."""
+
+    base_url: str = "http://127.0.0.1:4000"
+    timeout_seconds: float = 30.0
+    api_key: str = field(default="", repr=False)
+    external_fallback: bool = False  # Must be False in F1-A
+    max_response_size: int = 1_000_000  # 1MB
+
+    def adapter_config(self) -> AdapterConfig:
+        try:
+            config = AdapterConfig(**asdict(self))
+            validate_proxy_config(config)
+        except ValidationError:
+            raise ConfigError("INVALID_PROXY_CONFIG") from None
+        except ValueError as error:
+            raise ConfigError(str(error)) from None
+        return config
 
 
 @dataclass(frozen=True)
@@ -80,25 +106,22 @@ class ToolsConfig:
 
 
 # F0-007: Explicitly list known configuration sections and keys
-_KNOWN_SECTIONS: frozenset[str] = frozenset(
-    {
-        "general",
-        "runtime",
-        "policy",
-        "privacy",
-        "audit",
-        "model",
-        "tools",
-    }
-)
-
 _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "general": frozenset({"mode", "log_level"}),
     "runtime": frozenset({"max_steps", "timeout_seconds", "cancellation_enabled"}),
     "policy": frozenset({"version", "deny_by_default"}),
     "privacy": frozenset({"mode", "default_classification"}),
     "audit": frozenset({"mode", "log_payloads", "max_events"}),
-    "model": frozenset({"mode", "default_alias"}),
+    "model": frozenset({"mode", "default_alias", "litellm"}),  # F1-A: allow litellm subsection
+    "model.litellm": frozenset(
+        {
+            "base_url",
+            "timeout_seconds",
+            "api_key",
+            "external_fallback",
+            "max_response_size",
+        }
+    ),
     "tools": frozenset({"mode"}),
 }
 
@@ -117,6 +140,8 @@ class Config:
     - Unknown sections and keys are rejected
     - Programmatically created Config objects are validated
     - Non-finite numeric values are rejected
+
+    F1-A: Extended for LiteLLM Proxy support.
     """
 
     mode: str = "mock"
@@ -126,6 +151,7 @@ class Config:
     privacy: PrivacyConfig = field(default_factory=PrivacyConfig)
     audit: AuditConfig = field(default_factory=AuditConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
+    litellm: LiteLLMConfig = field(default_factory=LiteLLMConfig)  # F1-A
     tools: ToolsConfig = field(default_factory=ToolsConfig)
 
     def __post_init__(self) -> None:
@@ -154,36 +180,19 @@ class Config:
         Raises:
             ConfigError: If configuration is invalid.
         """
-        # Start with defaults
-        config_dict: dict[str, Any] = {}
-
-        # Try to load from file
-        if config_path is not None:
-            if not config_path.exists():
-                raise ConfigError("CONFIG_FILE_NOT_FOUND")
-
-            try:
-                with open(config_path, "rb") as f:
-                    config_dict = tomllib.load(f)
-            except tomllib.TOMLDecodeError as err:
-                # F0-007: Fail closed on malformed TOML
-                raise ConfigError("TOML_PARSE_ERROR") from err
-
-        # Also try to load package default if no path specified
-        if config_path is None:
-            default_path = cls._find_default_config()
-            if default_path and default_path.exists():
-                try:
-                    with open(default_path, "rb") as f:
-                        config_dict = tomllib.load(f)
-                except tomllib.TOMLDecodeError as err:
-                    # F0-007: Fail closed on malformed default config
-                    raise ConfigError("DEFAULT_CONFIG_MALFORMED") from err
-
-        # F0-007: Validate config has no unknown sections/keys
-        cls._validate_known_keys(config_dict)
-
-        return cls._from_dict(config_dict)
+        path = cls._find_default_config() if config_path is None else config_path
+        if path is None:
+            return cls()
+        try:
+            with path.open("rb") as source:
+                return cls._from_dict(tomllib.load(source))
+        except FileNotFoundError:
+            raise ConfigError("CONFIG_FILE_NOT_FOUND") from None
+        except tomllib.TOMLDecodeError:
+            error = "DEFAULT_CONFIG_MALFORMED" if config_path is None else "TOML_PARSE_ERROR"
+            raise ConfigError(error) from None
+        except (OSError, UnicodeError):
+            raise ConfigError("CONFIG_READ_FAILED") from None
 
     @classmethod
     def _find_default_config(cls) -> Path | None:
@@ -198,179 +207,89 @@ class Config:
         return None
 
     @classmethod
-    def _validate_known_keys(cls, config_dict: dict[str, Any]) -> None:
-        """
-        Validate all keys are known.
-
-        F0-007: Reject unknown sections and keys.
-
-        Raises:
-            ConfigError: If unknown section or key found.
-        """
-        for section in config_dict:
-            if section not in _KNOWN_SECTIONS:
-                # F0-005: Do not echo the unknown section name
-                raise ConfigError("UNKNOWN_SECTION")
-
-            if isinstance(config_dict[section], dict):
-                known_keys = _KNOWN_KEYS.get(section, frozenset())
-                for key in config_dict[section]:
-                    if key not in known_keys:
-                        # F0-005: Do not echo the unknown key name
-                        raise ConfigError("UNKNOWN_KEY")
-
-    @classmethod
     def _from_dict(cls, config_dict: dict[str, Any]) -> Config:
-        """
-        Create configuration from dictionary.
-
-        F0-007: Validates and fails closed on invalid values.
-        Uses the same validation as __post_init__.
-        """
-        general = config_dict.get("general", {})
-        runtime = config_dict.get("runtime", {})
-        policy = config_dict.get("policy", {})
-        privacy = config_dict.get("privacy", {})
-        audit = config_dict.get("audit", {})
-        model = config_dict.get("model", {})
-        tools = config_dict.get("tools", {})
-
-        # Validate mode (F0 must be mock)
-        mode = general.get("mode", "mock")
-        if mode != "mock":
-            raise ConfigError("INVALID_MODE")
-
-        # Validate policy - deny_by_default must be True
-        deny_by_default = policy.get("deny_by_default", True)
-        if not deny_by_default:
-            raise ConfigError("DENY_BY_DEFAULT_REQUIRED")
-
-        # Validate audit - log_payloads must be False
-        log_payloads = audit.get("log_payloads", False)
-        if log_payloads:
-            raise ConfigError("LOG_PAYLOADS_FORBIDDEN")
-
-        # F0-007: Validate privacy mode (only "mock" supported)
-        privacy_mode = privacy.get("mode", "mock")
-        if privacy_mode != "mock":
-            raise ConfigError("INVALID_PRIVACY_MODE")
-
-        # F0-007: Validate default_classification
-        default_classification = privacy.get("default_classification", "INTERNAL")
-        if default_classification not in _VALID_CLASSIFICATIONS:
-            raise ConfigError("INVALID_CLASSIFICATION")
-
-        # F0-007: Validate runtime limits with strict type and range checks
-        max_steps = runtime.get("max_steps", 10)
-        timeout_seconds = runtime.get("timeout_seconds", 30.0)
-
-        if not isinstance(max_steps, int) or max_steps < 1 or max_steps > 10000:
-            raise ConfigError("INVALID_MAX_STEPS")
-        if not isinstance(timeout_seconds, (int, float)):
-            raise ConfigError("INVALID_TIMEOUT")
-        if not math.isfinite(timeout_seconds) or timeout_seconds < 1.0 or timeout_seconds > 86400:
-            raise ConfigError("INVALID_TIMEOUT")
-
-        # F0-007: Validate audit max_events
-        max_events = audit.get("max_events", 1000)
-        if not isinstance(max_events, int) or max_events < 1 or max_events > 100000:
-            raise ConfigError("INVALID_MAX_EVENTS")
-
-        # Validate log_level
-        log_level = general.get("log_level", "INFO")
-        valid_log_levels = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
-        if log_level not in valid_log_levels:
-            raise ConfigError("INVALID_LOG_LEVEL")
-
-        # F0-007: Validate model mode
-        model_mode = model.get("mode", "mock")
-        if model_mode != "mock":
-            raise ConfigError("INVALID_MODEL_MODE")
-
-        # F0-007: Validate tools mode
-        tools_mode = tools.get("mode", "mock")
-        if tools_mode != "mock":
-            raise ConfigError("INVALID_TOOLS_MODE")
-
-        # F0-007: Create config using normal constructor which runs __post_init__
-        # This ensures one authoritative validation path
+        """Parse known TOML tables and pass their values through Config validation."""
+        sections = dict(config_dict)
+        if any(section not in _KNOWN_KEYS or "." in section for section in sections):
+            raise ConfigError("UNKNOWN_SECTION")
+        if any(not isinstance(values, dict) for values in sections.values()):
+            raise ConfigError("INVALID_SECTION")
+        model = dict(sections.get("model", {}))
+        litellm = model.pop("litellm", {})
+        if not isinstance(litellm, dict):
+            raise ConfigError("INVALID_SECTION")
+        sections["model.litellm"] = litellm
+        for section, values in sections.items():
+            if not values.keys() <= _KNOWN_KEYS[section]:
+                raise ConfigError("UNKNOWN_KEY")
         return cls(
-            mode=mode,
-            log_level=log_level,
-            runtime=RuntimeConfig(
-                max_steps=max_steps,
-                timeout_seconds=float(timeout_seconds),
-                cancellation_enabled=runtime.get("cancellation_enabled", True),
-            ),
-            policy=PolicyConfig(
-                version=policy.get("version", "F0-2024-001"),
-                deny_by_default=True,  # Always true
-            ),
-            privacy=PrivacyConfig(
-                mode=privacy_mode,
-                default_classification=default_classification,
-            ),
-            audit=AuditConfig(
-                mode=audit.get("mode", "memory"),
-                log_payloads=False,  # Always false
-                max_events=max_events,
-            ),
-            model=ModelConfig(
-                mode=model_mode,
-                default_alias=model.get("default_alias", "mock"),
-            ),
-            tools=ToolsConfig(
-                mode=tools_mode,
-            ),
+            **sections.get("general", {}),
+            runtime=RuntimeConfig(**sections.get("runtime", {})),
+            policy=PolicyConfig(**sections.get("policy", {})),
+            privacy=PrivacyConfig(**sections.get("privacy", {})),
+            audit=AuditConfig(**sections.get("audit", {})),
+            model=ModelConfig(**model),
+            litellm=LiteLLMConfig(**litellm),
+            tools=ToolsConfig(**sections.get("tools", {})),
         )
 
     def validate(self) -> list[str]:
-        """
-        Validate configuration.
+        """Validate the complete configuration using safe error codes."""
+        section_types = (
+            (self.runtime, RuntimeConfig),
+            (self.policy, PolicyConfig),
+            (self.privacy, PrivacyConfig),
+            (self.audit, AuditConfig),
+            (self.model, ModelConfig),
+            (self.litellm, LiteLLMConfig),
+            (self.tools, ToolsConfig),
+        )
+        if any(type(value) is not expected for value, expected in section_types):
+            return ["INVALID_SECTION"]
 
-        F0-007: Returns all validation errors.
-
-        Returns:
-            List of validation error codes (empty if valid).
-        """
-        errors: list[str] = []
-
-        # Check mode
+        errors = []
         if self.mode != "mock":
             errors.append("INVALID_MODE")
-
-        # Check deny_by_default
-        if not self.policy.deny_by_default:
+        if self.log_level not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
+            errors.append("INVALID_LOG_LEVEL")
+        if self.policy.deny_by_default is not True:
             errors.append("DENY_BY_DEFAULT_REQUIRED")
-
-        # Check log_payloads
-        if self.audit.log_payloads:
+        if not isinstance(self.policy.version, str) or not self.policy.version.strip():
+            errors.append("INVALID_POLICY_VERSION")
+        if self.audit.log_payloads is not False:
             errors.append("LOG_PAYLOADS_FORBIDDEN")
-
-        # F0-007: Check privacy mode
+        if self.audit.mode != "memory":
+            errors.append("INVALID_AUDIT_MODE")
+        if type(self.audit.max_events) is not int or not 1 <= self.audit.max_events <= 100000:
+            errors.append("INVALID_MAX_EVENTS")
         if self.privacy.mode != "mock":
             errors.append("INVALID_PRIVACY_MODE")
-
-        # F0-007: Check classification
-        if self.privacy.default_classification not in _VALID_CLASSIFICATIONS:
-            errors.append("INVALID_CLASSIFICATION")
-
-        # F0-007: Check runtime limits with finite check
-        if not isinstance(self.runtime.max_steps, int) or self.runtime.max_steps < 1:
-            errors.append("INVALID_MAX_STEPS")
         if (
-            not isinstance(self.runtime.timeout_seconds, (int, float))
-            or not math.isfinite(self.runtime.timeout_seconds)
-            or self.runtime.timeout_seconds < 1.0
+            not isinstance(self.privacy.default_classification, str)
+            or self.privacy.default_classification not in _VALID_CLASSIFICATIONS
+        ):
+            errors.append("INVALID_CLASSIFICATION")
+        if type(self.runtime.max_steps) is not int or not 1 <= self.runtime.max_steps <= 10000:
+            errors.append("INVALID_MAX_STEPS")
+        timeout = self.runtime.timeout_seconds
+        if (
+            type(timeout) not in (int, float)
+            or not 1 <= timeout <= 86400
+            or not math.isfinite(timeout)
         ):
             errors.append("INVALID_TIMEOUT")
-
-        # F0-007: Check model mode
-        if self.model.mode != "mock":
+        if self.runtime.cancellation_enabled is not True:
+            errors.append("CANCELLATION_REQUIRED")
+        if self.model.mode not in ("mock", "litellm"):
             errors.append("INVALID_MODEL_MODE")
-
-        # F0-007: Check tools mode
+        if self.model.default_alias != "mock" and (
+            self.model.mode != "litellm" or self.model.default_alias != "local-fast"
+        ):
+            errors.append("INVALID_DEFAULT_ALIAS")
         if self.tools.mode != "mock":
             errors.append("INVALID_TOOLS_MODE")
-
+        try:
+            self.litellm.adapter_config()
+        except ConfigError as error:
+            errors.append(error.error_code)
         return errors
