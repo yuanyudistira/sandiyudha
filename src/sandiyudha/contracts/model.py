@@ -15,6 +15,18 @@ from pydantic import BaseModel, Field
 from sandiyudha.contracts.privacy import Classification  # noqa: TC001 - Pydantic needs at runtime
 
 
+class ModelCapability(StrEnum):
+    """
+    Model capabilities for feature detection.
+    """
+
+    CHAT = "chat"  # Basic chat completion
+    REASONING = "reasoning"  # Advanced reasoning
+    EMBEDDING = "embedding"  # Text embeddings
+    VISION = "vision"  # Image understanding
+    FUNCTION_CALL = "function_call"  # Function/tool calling
+
+
 class MessageRole(StrEnum):
     """
     Message role in a conversation.
@@ -58,6 +70,7 @@ class ModelRequest(BaseModel, frozen=True):
     """
 
     model_alias: str = Field(..., min_length=1, description="Model alias")
+    capability: ModelCapability = ModelCapability.CHAT
     messages: list[Message] = Field(..., min_length=1, description="Conversation messages")
     purpose: str = Field(..., min_length=1, description="Request purpose")
     classification: Classification = Field(..., description="Data classification")

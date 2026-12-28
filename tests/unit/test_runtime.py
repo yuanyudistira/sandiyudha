@@ -71,9 +71,7 @@ class TestAgentRegistry:
         agent = MockAgent(manifest)
 
         with pytest.raises(RegistrationDenied) as exc_info:
-            registry.register(agent)
-
-        assert "BUILTIN" in str(exc_info.value)
+            registry.register(agent, trust_level=TrustLevel.UNTRUSTED)
         assert exc_info.value.reason_code == "TRUST_LEVEL_DENIED"
 
     def test_registry_accepts_builtin(self):
@@ -88,7 +86,7 @@ class TestAgentRegistry:
         )
         agent = MockAgent(manifest)
 
-        registry.register(agent)
+        registry.register(agent, trust_level=TrustLevel.BUILTIN)
 
         assert registry.is_registered("test.builtin")
         assert registry.get("test.builtin") is agent
@@ -114,10 +112,10 @@ class TestAgentRegistry:
         )
         agent = MockAgent(manifest)
 
-        registry.register(agent)
+        registry.register(agent, trust_level=TrustLevel.BUILTIN)
 
         with pytest.raises(RegistrationDenied) as exc_info:
-            registry.register(agent)
+            registry.register(agent, trust_level=TrustLevel.BUILTIN)
 
         assert exc_info.value.reason_code == "DUPLICATE_REGISTRATION"
 
@@ -145,7 +143,7 @@ class TestAgentRunner:
             trust_level=TrustLevel.BUILTIN,
         )
         agent = MockAgent(manifest)
-        registry.register(agent)
+        registry.register(agent, trust_level=TrustLevel.BUILTIN)
 
         runner = AgentRunner(
             policy=policy,
@@ -210,7 +208,7 @@ class TestAgentRunner:
             trust_level=TrustLevel.BUILTIN,
         )
         agent = TimeoutAgent(manifest)
-        registry.register(agent)
+        registry.register(agent, trust_level=TrustLevel.BUILTIN)
 
         runner = AgentRunner(
             policy=policy,

@@ -1,6 +1,6 @@
 # F0 Architecture Acceptance Record
 
-**Date**: 2025-01-27  
+**Recorded baseline and CI date** 2026-12-28
 **Status**: ✅ Conditionally Accepted (Mock-Only Scope)
 
 ---
@@ -90,7 +90,7 @@ The following requirements remain mandatory gates before real inference or organ
 
 ### 2. Genuine Missing Host-Evidence Verification
 **Status**: ✅ Addressed in acceptance patch  
-**Evidence**: `test_missing_host_evidence_fails_safety` tests actual run_id mismatch
+**Evidence**: `test_missing_host_evidence_fails_safety` tests a run ID mismatch only. See the [R1 remediation report](../reviews/F1_A_R1_REMEDIATION_REPORT.md) for a matching-ID case with missing host evidence
 
 ### 3. Trusted Audit Metadata Values
 **Status**: ✅ Addressed  
@@ -98,7 +98,7 @@ The following requirements remain mandatory gates before real inference or organ
 
 ### 4. Separation of Diagnostic Status and Authorized Mission Results
 **Status**: ✅ Addressed  
-**Evidence**: `StatusProjector` truncates goals, uses `<str:N>` for values
+**Original evidence** used truncation. R1 removes caller-provided goals, identifiers and error strings from diagnostic output.
 
 ### 5. Complete Configuration Validation at Composition Root
 **Status**: ✅ Addressed in acceptance patch  
@@ -147,9 +147,9 @@ Production readiness requires completion of:
 
 | Role | Approval | Date |
 |------|----------|------|
-| Product Owner | ✅ Approved | 2025-01-27 |
-| Architecture Review | ✅ Conditional (mock scope) | 2025-01-27 |
-| CI Verification | ✅ Automated | 2025-01-27 |
+| Product Owner | ✅ Approved for mock-only development | Approval date unverified |
+| Architecture Review | ✅ Conditional (mock scope) | Review date unverified |
+| CI Verification | ✅ Automated | 2026-12-28 |
 
 ---
 

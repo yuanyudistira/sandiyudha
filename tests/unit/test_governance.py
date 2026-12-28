@@ -147,6 +147,7 @@ class TestAuditLog:
         audit = AuditLog()
 
         # Log some events
+        audit.bind_host_identity("mission-1", "run-1")
         audit.log_mission_created("mission-1", "v1")
         audit.log_mission_started("mission-1", "run-1", "v1")
 

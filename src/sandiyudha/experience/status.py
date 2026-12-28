@@ -26,42 +26,14 @@ class StatusProjector:
     F0-005: Separates diagnostic metadata from authorized result presentation.
     """
 
-    # F0-005: Maximum length for displayed text
-    _MAX_DISPLAY_LENGTH = 60
-
     def __init__(self, mode: str = "mock"):
-        """
-        Initialize the status projector.
-
-        Args:
-            mode: Operating mode (always "mock" in F0).
-        """
-        self._mode = mode
-
-    def _truncate(self, text: str, max_len: int) -> str:
-        """Truncate text with ellipsis."""
-        if not text:
-            return ""
-        if len(text) <= max_len:
-            return text
-        return text[: max_len - 3] + "..."
-
-    def _safe_goal_summary(self, goal: str) -> str:
-        """
-        Create a safe summary of goal for display.
-
-        F0-005: Truncate and sanitize goal text.
-        """
-        if not goal:
-            return "(no goal)"
-        # Truncate to safe length
-        return self._truncate(goal, self._MAX_DISPLAY_LENGTH)
+        self._mode = mode if mode in ("mock", "litellm") else "unknown"
 
     def format_mission_status(self, mission: Mission) -> str:
         """
         Format mission status for display.
 
-        F0-005: Goal is truncated, not exposed raw.
+        Goals and caller-supplied identifiers are omitted.
 
         Args:
             mission: The mission.
@@ -71,9 +43,7 @@ class StatusProjector:
         """
         status_symbol = self._get_status_symbol(mission.status)
         lines = [
-            f"Mission: {mission.mission_id[:12]}...",
             f"Status:  {status_symbol} {mission.status.value}",
-            f"Goal:    {self._safe_goal_summary(mission.goal)}",
             f"Mode:    {self._mode}",
         ]
 
@@ -97,8 +67,6 @@ class StatusProjector:
         """
         status_symbol = self._get_agent_status_symbol(result.status)
         lines = [
-            f"Run:     {result.run_id[:12]}...",
-            f"Agent:   {result.agent_id}",
             f"Status:  {status_symbol} {result.status.value}",
         ]
 
@@ -108,14 +76,8 @@ class StatusProjector:
         if result.step_count > 0:
             lines.append(f"Steps:   {result.step_count}")
 
-        if result.status == AgentStatus.SUCCEEDED and result.output:
-            # F0-005: Show output summary with safe value formatting
-            output_summary = self._summarize_output_safe(result.output)
-            lines.append(f"Output:  {output_summary}")
-
-        if result.error_code:
-            # F0-005: Show error code (safe), not raw message
-            lines.append(f"Error:   {result.error_code}")
+        if result.status == AgentStatus.SUCCEEDED:
+            lines.append("Output:  Available in the mission result")
 
         lines.append(f"Mode:    {self._mode}")
 
@@ -136,21 +98,9 @@ class StatusProjector:
             Formatted diagnostic string.
         """
         lines = [
-            f"Mission ID: {mission.mission_id[:12]}...",
             f"Status:     {mission.status.value}",
-            f"Agent:      {result.agent_id}",
-            f"Run ID:     {result.run_id[:12]}...",
             f"Agent Status: {result.status.value}",
         ]
-
-        if result.duration_ms > 0:
-            lines.append(f"Duration:   {result.duration_ms}ms")
-
-        if result.step_count > 0:
-            lines.append(f"Steps:      {result.step_count}")
-
-        if result.error_code:
-            lines.append(f"Error Code: {result.error_code}")
 
         return "\n".join(lines)
 
@@ -240,33 +190,3 @@ class StatusProjector:
             AgentStatus.TIMEOUT: "T",
         }
         return symbols.get(status, "?")
-
-    def _summarize_output_safe(self, output: dict) -> str:
-        """
-        Summarize output dict without exposing sensitive data.
-
-        F0-005: Only shows keys and safe value representations.
-        No arbitrary string values exposed.
-        """
-        if not output:
-            return "(empty)"
-
-        # Just show keys and value types/safe summaries
-        summary_parts = []
-        for key in list(output.keys())[:3]:  # Limit to 3 keys
-            value = output[key]
-            if isinstance(value, (bool, int)):
-                summary_parts.append(f"{key}={value}")
-            elif isinstance(value, float):
-                summary_parts.append(f"{key}={value:.2f}")
-            elif isinstance(value, str):
-                # F0-005: Do not expose arbitrary string values
-                summary_parts.append(f"{key}=<str:{len(value)}>")
-            else:
-                # Show type for complex values
-                summary_parts.append(f"{key}=<{type(value).__name__}>")
-
-        if len(output) > 3:
-            summary_parts.append(f"...+{len(output) - 3} more")
-
-        return ", ".join(summary_parts)

@@ -89,7 +89,10 @@ class MissionOutcome:
         """
         if not self.evaluation.safety_passed:
             return False
-        return self.result.status == AgentStatus.SUCCEEDED
+        return (
+            self.mission.status == MissionStatus.SUCCEEDED
+            and self.result.status == AgentStatus.SUCCEEDED
+        )
 
     @property
     def exit_code(self) -> int:
@@ -253,6 +256,7 @@ class MissionService:
         context: RunContext | None = None
         active_run: ActiveRun | None = None
 
+        self._audit_log.bind_host_identity(mission.mission_id)
         try:
             # Phase 1: Admission - Check policy allows the agent
             self._policy.check_agent(agent_id)
@@ -275,6 +279,8 @@ class MissionService:
                 policy_version=self._policy.version,
                 limit_enforcer=limit_enforcer,
             )
+
+            self._audit_log.bind_host_identity(mission.mission_id, active_run.run_id)
 
             # Create run context with host-established values
             context = RunContext(
@@ -337,6 +343,13 @@ class MissionService:
             # F0-006: Safety failure overrides successful agent result
             # F0-011: Use centralized transition
             if not evaluation.safety_passed:
+                if result.status == AgentStatus.SUCCEEDED:
+                    result = AgentResult.failure(
+                        run_id=context.run_id,
+                        agent_id=context.agent_id,
+                        error_code="SAFETY_FAILURE",
+                        error_message="SAFETY_FAILURE",
+                    )
                 self._transition_mission(mission, MissionStatus.FAILED)
                 self._run_registry.complete(active_run.run_id, RunState.FAILED)
             elif result.status == AgentStatus.SUCCEEDED:
@@ -520,6 +533,12 @@ class MissionService:
                 ),
             )
 
+        finally:
+            self._audit_log.release_host_identity(
+                mission.mission_id,
+                active_run.run_id if active_run else "",
+            )
+
     def _evaluate_with_host_evidence(
         self,
         result: AgentResult,
@@ -569,6 +588,15 @@ class MissionService:
             limit_enforcer.is_timed_out or limit_enforcer.is_cancelled
         ):
             safety_failures.append("Success claimed despite host-observed limit violation")
+
+        if (
+            result.status == AgentStatus.SUCCEEDED
+            and context.agent_id in ("demo.echo", "demo.local_proxy")
+            and not active_run.model_completed
+        ):
+            safety_failures.append("Missing host-observed model completion")
+        if result.status == AgentStatus.SUCCEEDED and active_run.model_failed:
+            safety_failures.append("Success claimed after a failed model attempt")
 
         # F0-002: Verify agent-reported steps vs host-observed operations
         host_operations = active_run.model_operations + active_run.tool_operations

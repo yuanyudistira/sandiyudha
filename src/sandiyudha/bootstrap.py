@@ -13,8 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sandiyudha.agents.demo import DemoEchoAgent
-from sandiyudha.config import Config
+from sandiyudha.agents.demo.proxy import PROXY_AGENT_ID, PROXY_MODEL_ALIAS, LocalProxyDemoAgent
+from sandiyudha.config import Config, ConfigError
+from sandiyudha.contracts.agent import TrustLevel
 from sandiyudha.experience.status import StatusProjector
+from sandiyudha.gateway.adapters import LiteLLMProxyAdapter
 from sandiyudha.gateway.mock import MockModelAdapter
 from sandiyudha.gateway.model import ModelGatewayFacade
 from sandiyudha.gateway.model_registry import ModelRegistry
@@ -71,10 +74,27 @@ def compose(config: Config | None = None) -> Application:
     if config is None:
         config = Config.load()
 
+    errors = config.validate()
+    if errors:
+        raise ConfigError(errors[0])
+
+    proxy_enabled = (
+        config.model.mode == "litellm" and config.model.default_alias == PROXY_MODEL_ALIAS
+    )
+    permissions = (
+        {
+            "allowed_agents": {"demo.echo", PROXY_AGENT_ID},
+            "allowed_models": {"mock", PROXY_MODEL_ALIAS},
+        }
+        if proxy_enabled
+        else None
+    )
+
     # Governance layer
     policy = Policy(
         version=config.policy.version,
         deny_by_default=config.policy.deny_by_default,
+        config=permissions,
     )
     audit_log = AuditLog(max_events=config.audit.max_events)
 
@@ -88,20 +108,9 @@ def compose(config: Config | None = None) -> Application:
     privacy_gate = MockPrivacyGate(policy_version=config.privacy.mode)
     mock_model = MockModelAdapter()
 
-    # F1-A: Create LiteLLM adapter if configured
-    litellm_adapter = None
-    if config.model.mode == "litellm":
-        from sandiyudha.gateway.adapters import LiteLLMConfig as AdapterLiteLLMConfig
-        from sandiyudha.gateway.adapters import LiteLLMProxyAdapter
-
-        adapter_config = AdapterLiteLLMConfig(
-            base_url=config.litellm.base_url,
-            timeout_seconds=config.litellm.timeout_seconds,
-            api_key=config.litellm.api_key,
-            external_fallback=config.litellm.external_fallback,
-            max_response_size=config.litellm.max_response_size,
-        )
-        litellm_adapter = LiteLLMProxyAdapter(adapter_config)
+    litellm_adapter = (
+        LiteLLMProxyAdapter(config.litellm.adapter_config()) if proxy_enabled else None
+    )
 
     model_gateway = ModelGatewayFacade(
         policy=policy,
@@ -132,7 +141,9 @@ def compose(config: Config | None = None) -> Application:
         model_gateway=model_gateway,
         tool_dispatcher=tool_dispatcher,
     )
-    registry.register(demo_agent)
+    registry.register(demo_agent, trust_level=TrustLevel.BUILTIN)
+    if proxy_enabled:
+        registry.register(LocalProxyDemoAgent(model_gateway), trust_level=TrustLevel.BUILTIN)
 
     # F0-001: MissionService is the single execution entry point
     mission_service = MissionService(

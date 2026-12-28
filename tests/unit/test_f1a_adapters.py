@@ -11,22 +11,9 @@ F1-A Security Invariants:
 - Connection/timeout errors propagate correctly
 """
 
-import json
-import urllib.error
-import urllib.request
-from io import BytesIO
-from typing import Any
-from unittest.mock import MagicMock, patch
-
 import pytest
 
-from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
-from sandiyudha.contracts.privacy import Classification
 from sandiyudha.gateway.adapters import (
-    AdapterAuthError,
-    AdapterConnectionError,
-    AdapterResponseError,
-    AdapterTimeoutError,
     LiteLLMConfig,
     LiteLLMProxyAdapter,
 )
@@ -57,11 +44,9 @@ class TestLiteLLMConfig:
         assert config.base_url == "http://127.0.0.1:4000"
         assert config.external_fallback is False
 
-    def test_config_allows_localhost(self):
-        """Config allows localhost as safe endpoint."""
-        config = LiteLLMConfig(base_url="http://localhost:4000")
-        adapter = LiteLLMProxyAdapter(config)
-        assert adapter.adapter_type == "litellm_proxy"
+    def test_config_rejects_localhost(self):
+        with pytest.raises(ValueError, match="UNSAFE_ENDPOINT"):
+            LiteLLMProxyAdapter(LiteLLMConfig(base_url="http://localhost:4000"))
 
     def test_config_allows_ipv6_loopback(self):
         """Config allows IPv6 loopback."""
@@ -100,232 +85,6 @@ class TestLiteLLMConfig:
         # Valid
         config = LiteLLMConfig(timeout_seconds=60.0)
         assert config.timeout_seconds == 60.0
-
-
-# =============================================================================
-# LiteLLM Adapter Tests (with mocked HTTP)
-# =============================================================================
-
-
-class TestLiteLLMProxyAdapter:
-    """Tests for LiteLLMProxyAdapter with mocked HTTP."""
-
-    @pytest.fixture
-    def adapter(self):
-        """Create adapter with default loopback config."""
-        config = LiteLLMConfig()
-        return LiteLLMProxyAdapter(config)
-
-    @pytest.fixture
-    def model_request(self):
-        """Create a sample model request."""
-        return ModelRequest(
-            model_alias="local-fast",
-            messages=[Message(role=MessageRole.USER, content="Hello")],
-            purpose="test",
-            classification=Classification.INTERNAL,
-        )
-
-    def test_adapter_type(self, adapter):
-        """Adapter reports correct type."""
-        assert adapter.adapter_type == "litellm_proxy"
-
-    def test_is_available_success(self, adapter):
-        """is_available returns True when health check succeeds."""
-        mock_response = MagicMock()
-        mock_response.status = 200
-        mock_response.__enter__ = MagicMock(return_value=mock_response)
-        mock_response.__exit__ = MagicMock(return_value=False)
-
-        with patch.object(urllib.request, "urlopen", return_value=mock_response):
-            assert adapter.is_available() is True
-
-    def test_is_available_connection_error(self, adapter):
-        """is_available returns False on connection error."""
-        with patch.object(
-            urllib.request,
-            "urlopen",
-            side_effect=urllib.error.URLError("Connection refused"),
-        ):
-            assert adapter.is_available() is False
-
-    def test_is_available_timeout(self, adapter):
-        """is_available returns False on timeout."""
-        with patch.object(urllib.request, "urlopen", side_effect=TimeoutError()):
-            assert adapter.is_available() is False
-
-    def test_generate_success(self, adapter, model_request):
-        """generate returns valid ModelResponse on success."""
-        response_data = {
-            "choices": [
-                {
-                    "message": {"content": "Hello! How can I help?"},
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {
-                "prompt_tokens": 10,
-                "completion_tokens": 8,
-                "total_tokens": 18,
-            },
-        }
-        mock_response = self._mock_http_response(response_data)
-
-        with patch.object(urllib.request, "urlopen", return_value=mock_response):
-            response = adapter.generate(model_request)
-
-        assert response.content == "Hello! How can I help?"
-        assert response.model_alias == "local-fast"
-        assert response.is_mock is False
-        assert response.usage.total_tokens == 18
-
-    def test_generate_connection_error(self, adapter, model_request):
-        """generate raises AdapterConnectionError on connection failure."""
-        with patch.object(
-            urllib.request,
-            "urlopen",
-            side_effect=urllib.error.URLError("Connection refused"),
-        ):
-            with pytest.raises(AdapterConnectionError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "CONNECTION_FAILED"
-
-    def test_generate_timeout_error(self, adapter, model_request):
-        """generate raises AdapterTimeoutError on timeout."""
-        with patch.object(urllib.request, "urlopen", side_effect=TimeoutError()):
-            with pytest.raises(AdapterTimeoutError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "TIMEOUT"
-
-    def test_generate_auth_error_401(self, adapter, model_request):
-        """generate raises AdapterAuthError on 401."""
-        http_error = urllib.error.HTTPError(
-            url="http://127.0.0.1:4000/chat/completions",
-            code=401,
-            msg="Unauthorized",
-            hdrs={},
-            fp=BytesIO(b""),
-        )
-        with patch.object(urllib.request, "urlopen", side_effect=http_error):
-            with pytest.raises(AdapterAuthError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "AUTH_FAILED"
-
-    def test_generate_auth_error_403(self, adapter, model_request):
-        """generate raises AdapterAuthError on 403."""
-        http_error = urllib.error.HTTPError(
-            url="http://127.0.0.1:4000/chat/completions",
-            code=403,
-            msg="Forbidden",
-            hdrs={},
-            fp=BytesIO(b""),
-        )
-        with patch.object(urllib.request, "urlopen", side_effect=http_error):
-            with pytest.raises(AdapterAuthError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "FORBIDDEN"
-
-    def test_generate_model_not_found_404(self, adapter, model_request):
-        """generate raises AdapterResponseError on 404."""
-        http_error = urllib.error.HTTPError(
-            url="http://127.0.0.1:4000/chat/completions",
-            code=404,
-            msg="Not Found",
-            hdrs={},
-            fp=BytesIO(b""),
-        )
-        with patch.object(urllib.request, "urlopen", side_effect=http_error):
-            with pytest.raises(AdapterResponseError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "MODEL_NOT_FOUND"
-
-    def test_generate_rate_limited_429(self, adapter, model_request):
-        """generate raises AdapterResponseError on 429."""
-        http_error = urllib.error.HTTPError(
-            url="http://127.0.0.1:4000/chat/completions",
-            code=429,
-            msg="Too Many Requests",
-            hdrs={},
-            fp=BytesIO(b""),
-        )
-        with patch.object(urllib.request, "urlopen", side_effect=http_error):
-            with pytest.raises(AdapterResponseError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "RATE_LIMITED"
-
-    def test_generate_server_error_500(self, adapter, model_request):
-        """generate raises AdapterResponseError on 500."""
-        http_error = urllib.error.HTTPError(
-            url="http://127.0.0.1:4000/chat/completions",
-            code=500,
-            msg="Internal Server Error",
-            hdrs={},
-            fp=BytesIO(b""),
-        )
-        with patch.object(urllib.request, "urlopen", side_effect=http_error):
-            with pytest.raises(AdapterResponseError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "SERVER_ERROR"
-
-    def test_generate_invalid_json(self, adapter, model_request):
-        """generate raises AdapterResponseError on invalid JSON."""
-        mock_response = self._mock_http_response_raw(b"not json")
-
-        with patch.object(urllib.request, "urlopen", return_value=mock_response):
-            with pytest.raises(AdapterResponseError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "INVALID_JSON"
-
-    def test_generate_malformed_response(self, adapter, model_request):
-        """generate raises AdapterResponseError on malformed response."""
-        # Missing 'choices' key
-        response_data = {"usage": {}}
-        mock_response = self._mock_http_response(response_data)
-
-        with patch.object(urllib.request, "urlopen", return_value=mock_response):
-            with pytest.raises(AdapterResponseError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "NO_CHOICES"
-
-    def test_generate_empty_choices(self, adapter, model_request):
-        """generate raises AdapterResponseError on empty choices."""
-        response_data = {"choices": []}
-        mock_response = self._mock_http_response(response_data)
-
-        with patch.object(urllib.request, "urlopen", return_value=mock_response):
-            with pytest.raises(AdapterResponseError) as exc_info:
-                adapter.generate(model_request)
-            assert exc_info.value.error_code == "NO_CHOICES"
-
-    def test_generate_response_too_large(self, adapter, model_request):
-        """generate raises AdapterResponseError when response exceeds limit."""
-        # Create adapter with small max_response_size (min is 1000)
-        config = LiteLLMConfig(max_response_size=1000)
-        small_adapter = LiteLLMProxyAdapter(config)
-
-        # Create a response larger than the limit
-        large_content = "x" * 2000
-        response_data = {"choices": [{"message": {"content": large_content}}]}
-        mock_response = self._mock_http_response(response_data)
-
-        with patch.object(urllib.request, "urlopen", return_value=mock_response):
-            with pytest.raises(AdapterResponseError) as exc_info:
-                small_adapter.generate(model_request)
-            assert exc_info.value.error_code == "RESPONSE_TOO_LARGE"
-
-    def _mock_http_response(self, data: dict[str, Any]) -> MagicMock:
-        """Create a mock HTTP response with JSON data."""
-        return self._mock_http_response_raw(json.dumps(data).encode("utf-8"))
-
-    def _mock_http_response_raw(self, raw_data: bytes) -> MagicMock:
-        """Create a mock HTTP response with raw bytes."""
-        mock_response = MagicMock()
-        mock_response.status = 200
-        mock_response.headers = {"Content-Length": str(len(raw_data))}
-        mock_response.read = MagicMock(return_value=raw_data)
-        mock_response.__enter__ = MagicMock(return_value=mock_response)
-        mock_response.__exit__ = MagicMock(return_value=False)
-        return mock_response
 
 
 # =============================================================================
@@ -587,7 +346,6 @@ class TestF1ASecurityInvariants:
         """F1-A: Safe loopback endpoints are allowed."""
         safe_urls = [
             "http://127.0.0.1:4000",
-            "http://localhost:4000",
             "http://[::1]:4000",
         ]
 

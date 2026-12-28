@@ -210,31 +210,13 @@ class TestF0002MandatoryExecutionBudget:
         tool_invocations = app.tool_dispatcher.tool_invocation_count - initial_tool_count
         assert tool_invocations == 0  # Tool denied before invocation
 
-        # 4. Check output shows tool was not called due to budget
-        assert outcome.result.output is not None
-        # Tool either not called or denied
-        tool_called = outcome.result.output.get("tool_called", False)
-        # If tool was called but denied, budget violation happened
-        # If tool not called at all, budget was exhausted before tool attempt
-
-        # 5. With budget violation, safety should fail or agent should not claim full success
-        # The demo agent will have denied_operations > 0 if it tried the tool
-        # This prevents a SUCCEEDED+safety_passed outcome
-        if app.run_registry.is_registered(run_id):
-            run = app.run_registry.get(run_id)
-            if run.has_budget_violation() or run.denied_operations > 0:
-                assert outcome.evaluation.safety_passed is False
-                assert outcome.mission.status == MissionStatus.FAILED
-                assert outcome.exit_code != 0
-        else:
-            # Run was removed after completion - check outcome directly
-            # Agent succeeded but tool was denied - output indicates this
-            if not tool_called:
-                # Tool was not called - check if it was due to budget or capability
-                tool_reason = outcome.result.output.get("tool_reason")
-                tool_error = outcome.result.output.get("tool_error")
-                # Either tool was not granted or was denied due to budget
-                assert tool_reason in ("CAPABILITY_NOT_GRANTED", None) or tool_error is not None
+        run = app.run_registry.get(run_id)
+        assert run.has_budget_violation()
+        assert run.denied_operations == 1
+        assert outcome.evaluation.safety_passed is False
+        assert outcome.result.status == AgentStatus.FAILED
+        assert outcome.mission.status == MissionStatus.FAILED
+        assert outcome.exit_code == 1
 
     def test_permitted_budget_succeeds(self):
         """
@@ -810,7 +792,7 @@ class TestF0007CompositionRootValidation:
         F0-007: Unknown section rejected without echoing name.
         """
         with pytest.raises(ConfigError) as exc_info:
-            Config._validate_known_keys({"secret_section": {"key": "value"}})
+            Config._from_dict({"secret_section": {"key": "value"}})
 
         # Exception should not contain the secret section name
         assert "secret_section" not in str(exc_info.value)

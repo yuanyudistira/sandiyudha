@@ -17,6 +17,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from sandiyudha.contracts.model import ModelCapability as ModelCapability
+
 
 class DestinationType(StrEnum):
     """
@@ -39,18 +41,6 @@ class BackendType(StrEnum):
     LITELLM = "litellm"  # LiteLLMProxyAdapter
 
 
-class ModelCapability(StrEnum):
-    """
-    Model capabilities for feature detection.
-    """
-
-    CHAT = "chat"  # Basic chat completion
-    REASONING = "reasoning"  # Advanced reasoning
-    EMBEDDING = "embedding"  # Text embeddings
-    VISION = "vision"  # Image understanding
-    FUNCTION_CALL = "function_call"  # Function/tool calling
-
-
 @dataclass(frozen=True)
 class ModelRegistration:
     """
@@ -60,7 +50,7 @@ class ModelRegistration:
         alias: User-facing alias (e.g., "local-fast").
         destination: Destination classification.
         backend: Backend adapter type.
-        backend_model: Actual model name for the backend.
+        backend_model: Served model alias accepted by the backend.
         capabilities: Supported capabilities.
         allowed_classifications: Data classifications allowed.
         max_tokens: Maximum tokens per request.
@@ -81,6 +71,7 @@ class ModelRegistration:
     max_tokens: int = 4096
     timeout_seconds: float = 30.0
     enabled: bool = True
+    max_input_bytes: int = 8192
 
 
 class ModelRegistryError(Exception):
@@ -154,7 +145,7 @@ class ModelRegistry:
             alias="local-fast",
             destination=DestinationType.LOCAL,
             backend=BackendType.LITELLM,
-            backend_model="ollama/llama3.2",  # Example - configurable
+            backend_model="sandiyudha-synthetic",  # LiteLLM served alias, not a provider model
             capabilities=frozenset({ModelCapability.CHAT}),
             allowed_classifications=frozenset({"PUBLIC", "INTERNAL"}),
             timeout_seconds=30.0,
@@ -332,9 +323,7 @@ class ModelRegistry:
             return False
         if not reg.enabled:
             return False
-        if reg.destination == DestinationType.CLOUD and not self._allow_cloud:
-            return False
-        return True
+        return not (reg.destination == DestinationType.CLOUD and not self._allow_cloud)
 
     @property
     def cloud_enabled(self) -> bool:

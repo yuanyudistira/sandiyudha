@@ -13,6 +13,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
+from sandiyudha.contracts.agent import TrustLevel
 from sandiyudha.contracts.tool import ToolRequest, ToolResult
 from sandiyudha.runtime.run_registry import RunAuthorizationError
 
@@ -190,6 +191,25 @@ class MockToolDispatcher:
             )
 
         try:
+            if (
+                active_run.trust_level != TrustLevel.BUILTIN
+                or not self._policy.is_capability_allowed(
+                    active_run.agent_id, request.capability_id
+                )
+            ):
+                self._run_registry.record_denied_operation(run_id, "CAPABILITY_NOT_GRANTED")
+                if self._audit_log:
+                    self._audit_log.log_tool_denied(
+                        run_id,
+                        request.capability_id,
+                        "CAPABILITY_NOT_GRANTED",
+                        self._policy.version,
+                    )
+                return ToolResult.denied(
+                    request.request_id,
+                    request.capability_id,
+                    "CAPABILITY_NOT_GRANTED",
+                )
             # 2. Check if tool exists
             tool_func = self._tools.get(request.capability_id)
             if tool_func is None:

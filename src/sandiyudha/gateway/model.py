@@ -15,7 +15,29 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from sandiyudha.agents.demo.proxy import (
+    PROXY_AGENT_ID,
+    PROXY_MODEL_ALIAS,
+    PROXY_PROMPT,
+    PROXY_PURPOSE,
+)
+from sandiyudha.contracts.agent import TrustLevel
+from sandiyudha.contracts.model import MessageRole, ModelCapability
+from sandiyudha.contracts.privacy import Classification
+from sandiyudha.gateway.adapters import (
+    AdapterAuthError,
+    AdapterConnectionError,
+    AdapterResponseError,
+    AdapterTimeoutError,
+)
+from sandiyudha.gateway.model_registry import (
+    BackendType,
+    DestinationType,
+    ModelRegistry,
+    ModelRegistryError,
+)
 from sandiyudha.gateway.privacy import MockPrivacyGate, PrivacyDenied
+from sandiyudha.governance.limits import LimitExceeded
 from sandiyudha.governance.policy import Policy, PolicyDenied
 from sandiyudha.runtime.run_registry import RunAuthorizationError
 
@@ -23,9 +45,8 @@ if TYPE_CHECKING:
     from sandiyudha.contracts.model import ModelRequest, ModelResponse
     from sandiyudha.gateway.adapters import LiteLLMProxyAdapter
     from sandiyudha.gateway.mock import MockModelAdapter
-    from sandiyudha.gateway.model_registry import ModelRegistry
     from sandiyudha.governance.audit import AuditLog
-    from sandiyudha.runtime.run_registry import ActiveRunRegistry
+    from sandiyudha.runtime.run_registry import ActiveRun, ActiveRunRegistry
 
 
 class ModelDenied(Exception):
@@ -90,7 +111,7 @@ class ModelGatewayFacade:
         self._mock_adapter = mock_adapter
         self._audit_log = audit_log
         self._run_registry = run_registry
-        self._model_registry = model_registry
+        self._model_registry = model_registry if model_registry is not None else ModelRegistry()
         self._litellm_adapter = litellm_adapter
         self._default_mode = default_mode
         # F0-004: Track if adapter was invoked (for testing)
@@ -122,264 +143,175 @@ class ModelGatewayFacade:
         """Return the current gateway mode."""
         return self._default_mode
 
-    def generate(
-        self,
-        request: ModelRequest,
-        run_id: str,
-    ) -> ModelResponse:
-        """
-        Generate a model response with policy and privacy checks.
-
-        F0-002: Reserves budget BEFORE adapter invocation.
-        F0-003: Requires mandatory run authorization.
-        F0-004: Denied requests never invoke the adapter.
-        F1-A: Routes to appropriate adapter based on model registry.
-
-        Args:
-            request: The model request.
-            run_id: The run identifier (must be registered in run_registry).
-
-        Returns:
-            Model response.
-
-        Raises:
-            ModelDenied: If request is denied by policy, privacy, or authorization.
-        """
-        start_time = time.monotonic()
+    def generate(self, request: ModelRequest, run_id: str) -> ModelResponse:
+        """Authorize, reserve budget and record a single governed invocation."""
         self._last_adapter_invoked = False
-        budget_reserved = False
-
-        # F0-003: Mandatory run authorization
-        if self._run_registry is None:
-            if self._audit_log:
-                self._audit_log.log_model_denied(
-                    run_id, "CONFIGURATION_ERROR", self._policy.version
-                )
+        registry = self._run_registry
+        if registry is None:
             raise ModelDenied("CONFIGURATION_ERROR")
-
-        # F0-002/F0-003: Authorize and RESERVE budget through run registry
+        started = time.monotonic()
+        run = None
+        attempted = False
         try:
-            active_run = self._run_registry.authorize_model_operation(run_id, request.model_alias)
-            budget_reserved = True
-        except RunAuthorizationError as e:
-            if self._audit_log:
-                self._audit_log.log_model_denied(run_id, e.reason_code, self._policy.version)
-            raise ModelDenied(e.reason_code) from e
-        except Exception as err:
-            if self._audit_log:
-                self._audit_log.log_model_denied(
-                    run_id, "RUN_AUTHORIZATION_FAILED", self._policy.version
-                )
-            raise ModelDenied("RUN_AUTHORIZATION_FAILED") from err
-
-        # F0-003: Verify policy version matches
-        if active_run.policy_version != self._policy.version:
-            # Budget was reserved, record operation even though it failed
-            self._run_registry.record_model_operation(run_id)
-            if self._audit_log:
-                self._audit_log.log_model_denied(
-                    run_id, "POLICY_VERSION_MISMATCH", self._policy.version
-                )
-            raise ModelDenied("POLICY_VERSION_MISMATCH")
-
-        try:
-            # 1. Check policy allows the model alias
             try:
-                self._policy.check_model(request.model_alias)
-            except PolicyDenied as err:
-                if self._audit_log:
-                    self._audit_log.log_model_denied(run_id, "POLICY_DENIED", self._policy.version)
-                raise ModelDenied("POLICY_DENIED") from err
+                run = registry.authorize_model_operation(run_id, request.model_alias)
+            except RunAuthorizationError as error:
+                raise ModelDenied(error.reason_code) from None
+            except Exception:
+                raise ModelDenied("RUN_AUTHORIZATION_FAILED") from None
 
-            # 2. F1-A: Resolve model through registry if available
-            destination = self._resolve_destination(request.model_alias)
+            if run.policy_version != self._policy.version:
+                raise ModelDenied("POLICY_VERSION_MISMATCH")
+            if run.trust_level != TrustLevel.BUILTIN:
+                raise ModelDenied("POLICY_DENIED")
+            self._policy.check_agent(run.agent_id)
+            self._policy.check_model(request.model_alias)
 
-            # 3. Check privacy allows the data flow
-            try:
-                self._privacy_gate.check(
-                    classification=request.classification,
-                    purpose=request.purpose,
-                    destination=destination,
+            candidate = self._model_registry.get(request.model_alias)
+            classification = request.classification
+            if candidate.destination == DestinationType.CLOUD:
+                raise ModelDenied("EXTERNAL_DESTINATION_DENIED")
+            if candidate.destination == DestinationType.LOCAL:
+                self._validate_synthetic_workload(request, run)
+                classification = Classification.PUBLIC
+
+            self._privacy_gate.check(classification, request.purpose, candidate.destination.value)
+            registration = self._model_registry.check_access(
+                request.model_alias, classification, request.capability
+            )
+            if request.capability != ModelCapability.CHAT:
+                raise ModelDenied("CAPABILITY_DENIED")
+            max_bytes = registration.max_input_bytes
+            if (
+                sum(len(message.content) for message in request.messages) > max_bytes
+                or sum(len(message.content.encode("utf-8")) for message in request.messages)
+                > max_bytes
+            ):
+                raise ModelDenied("REQUEST_TOO_LARGE")
+            if request.max_tokens is not None and request.max_tokens > registration.max_tokens:
+                raise ModelDenied("OUTPUT_LIMIT_EXCEEDED")
+            if (
+                registration.backend == BackendType.MOCK
+                and registration.destination == DestinationType.MOCK
+            ):
+                backend_request = request
+                timeout = None
+            elif (
+                registration.backend == BackendType.LITELLM
+                and registration.destination == DestinationType.LOCAL
+                and registration.backend_model == "sandiyudha-synthetic"
+                and self._litellm_adapter is not None
+            ):
+                backend_request = request.model_copy(
+                    update={
+                        "model_alias": registration.backend_model,
+                        "request_id": "",
+                        "max_tokens": request.max_tokens or min(registration.max_tokens, 32),
+                    }
                 )
-            except PrivacyDenied as e:
-                if self._audit_log:
-                    self._audit_log.log_model_denied(run_id, "PRIVACY_DENIED", self._policy.version)
-                raise ModelDenied(e.reason_code) from e
+                timeout = min(registration.timeout_seconds, run.limit_enforcer.remaining_seconds)
+                if timeout <= 0:
+                    raise ModelDenied("TIMEOUT")
+            else:
+                raise ModelDenied("MODEL_NOT_AVAILABLE")
 
-            # 4. Select and invoke the appropriate adapter
-            # F0-004: This is the ONLY path to adapter invocation
-            response = self._invoke_adapter(request, destination)
+            run.limit_enforcer.check_all()
+            attempted = True
+            run.model_attempts += 1
             self._last_adapter_invoked = True
             self._adapter_invocation_count += 1
-
-            # 5. Audit the request
-            duration_ms = int((time.monotonic() - start_time) * 1000)
+            if self._audit_log:
+                self._audit_log.log_model_attempt(run.run_id, self._policy.version)
+            if timeout is None:
+                response = self._mock_adapter.generate(backend_request)
+            else:
+                response = self._litellm_adapter.generate(backend_request, timeout_seconds=timeout)
+            run.limit_enforcer.check_all()
+            output_limit = backend_request.max_tokens or registration.max_tokens
+            if response.usage.completion_tokens > output_limit:
+                raise ModelDenied("OUTPUT_LIMIT_EXCEEDED")
+            response = response.model_copy(
+                update={
+                    "model_alias": registration.alias,
+                    "request_id": request.request_id,
+                }
+            )
             if self._audit_log:
                 self._audit_log.log_model_request(
-                    run_id, request.model_alias, duration_ms, self._policy.version
+                    run.run_id,
+                    registration.alias,
+                    int((time.monotonic() - started) * 1000),
+                    self._policy.version,
                 )
-
+            run.model_completed += 1
             return response
 
-        except ModelDenied:
-            # Re-raise ModelDenied without wrapping
-            raise
-
-        except Exception as e:
-            # F1-A: Handle adapter errors with safe error codes
-            if self._audit_log:
-                self._audit_log.log_model_denied(run_id, "ADAPTER_ERROR", self._policy.version)
-            raise ModelDenied("ADAPTER_ERROR") from e
-
+        except Exception as error:
+            reason = self._failure_code(error)
+            if attempted and run is not None:
+                run.model_failed += 1
+                if self._audit_log:
+                    self._audit_log.log_model_failed(run.run_id, reason, self._policy.version)
+            else:
+                if run is not None:
+                    registry.record_denied_operation(run.run_id, reason)
+                if self._audit_log:
+                    self._audit_log.log_model_denied(run_id, reason, self._policy.version)
+            raise ModelDenied(reason) from None
         finally:
-            # F0-002: Always record operation if budget was reserved
-            if budget_reserved:
-                self._run_registry.record_model_operation(run_id)
+            if run is not None:
+                registry.record_model_operation(run.run_id, attempted=attempted)
 
-    def _resolve_destination(self, model_alias: str) -> str:
-        """
-        Resolve the destination for a model alias.
+    @staticmethod
+    def _failure_code(error: Exception) -> str:
+        if isinstance(error, (ModelDenied, PrivacyDenied)):
+            return error.reason_code
+        if isinstance(error, ModelRegistryError):
+            return error.error_code
+        if isinstance(error, LimitExceeded):
+            return error.limit_type
+        if isinstance(error, PolicyDenied):
+            return "POLICY_DENIED"
+        if isinstance(error, AdapterTimeoutError):
+            return "PROXY_TIMEOUT"
+        if isinstance(error, AdapterConnectionError):
+            return "PROXY_UNAVAILABLE"
+        if isinstance(error, AdapterAuthError):
+            return "PROXY_AUTH_FAILED"
+        if isinstance(error, AdapterResponseError):
+            return "PROXY_RESPONSE_ERROR"
+        return "ADAPTER_ERROR"
 
-        F1-A: Uses model registry if available.
-
-        Args:
-            model_alias: The requested model alias.
-
-        Returns:
-            Destination string ("mock", "local", or "external").
-
-        Raises:
-            ModelDenied: If model is not available.
-        """
-        # If model registry is configured, use it
-        if self._model_registry is not None:
-            from sandiyudha.gateway.model_registry import (
-                DestinationType,
-                ModelDisabledError,
-                ModelNotFoundError,
-            )
-
-            try:
-                reg = self._model_registry.get(model_alias)
-                if reg.destination == DestinationType.MOCK:
-                    return "mock"
-                elif reg.destination == DestinationType.LOCAL:
-                    return "local"
-                else:
-                    return "external"
-            except ModelNotFoundError as e:
-                raise ModelDenied("MODEL_NOT_FOUND") from e
-            except ModelDisabledError as e:
-                raise ModelDenied("MODEL_DISABLED") from e
-
-        # Fallback for F0 compatibility: only mock is available
-        if model_alias == "mock":
-            return "mock"
-        else:
-            raise ModelDenied("MODEL_NOT_AVAILABLE")
-
-    def _invoke_adapter(self, request: ModelRequest, destination: str) -> ModelResponse:
-        """
-        Invoke the appropriate adapter for the destination.
-
-        F1-A: Routes to mock or LiteLLM adapter.
-
-        Args:
-            request: The model request.
-            destination: The resolved destination.
-
-        Returns:
-            Model response from the adapter.
-
-        Raises:
-            ModelDenied: If adapter invocation fails.
-        """
-
-        # Mock destination always uses mock adapter
-        if destination == "mock" or request.model_alias == "mock":
-            return self._mock_adapter.generate(request)
-
-        # Local destination uses LiteLLM if available
-        if destination == "local":
-            if self._litellm_adapter is None:
-                raise ModelDenied("LITELLM_NOT_CONFIGURED")
-
-            # F1-A: Transform request to use backend model from registry
-            backend_request = self._transform_request_for_backend(request)
-
-            try:
-                return self._litellm_adapter.generate(backend_request)
-            except Exception as e:
-                # F1-A: Map adapter errors to safe codes
-                from sandiyudha.gateway.adapters import (
-                    AdapterAuthError,
-                    AdapterConnectionError,
-                    AdapterResponseError,
-                    AdapterTimeoutError,
-                )
-
-                if isinstance(e, AdapterConnectionError):
-                    raise ModelDenied("PROXY_UNAVAILABLE") from e
-                elif isinstance(e, AdapterTimeoutError):
-                    raise ModelDenied("PROXY_TIMEOUT") from e
-                elif isinstance(e, AdapterAuthError):
-                    raise ModelDenied("PROXY_AUTH_FAILED") from e
-                elif isinstance(e, AdapterResponseError):
-                    raise ModelDenied("PROXY_RESPONSE_ERROR") from e
-                else:
-                    raise ModelDenied("ADAPTER_ERROR") from e
-
-        # External destination is denied in F1-A
-        raise ModelDenied("EXTERNAL_DESTINATION_DENIED")
-
-    def _transform_request_for_backend(self, request: ModelRequest) -> ModelRequest:
-        """
-        Transform request to use the backend model name.
-
-        F1-A: Looks up the backend model name from the registry.
-
-        Args:
-            request: The original request with user-facing alias.
-
-        Returns:
-            Request with backend model name.
-        """
-        from sandiyudha.contracts.model import ModelRequest as MR
-
-        if self._model_registry is None:
-            return request
-
-        try:
-            reg = self._model_registry.get(request.model_alias)
-            # Create new request with backend model name
-            return MR(
-                model_alias=reg.backend_model,
-                messages=request.messages,
-                purpose=request.purpose,
-                classification=request.classification,
-                request_id=request.request_id,
-                max_tokens=request.max_tokens,
-                temperature=request.temperature,
-            )
-        except Exception:
-            # If lookup fails, use original alias
-            return request
+    @staticmethod
+    def _validate_synthetic_workload(request: ModelRequest, run: ActiveRun) -> None:
+        if request.classification in (Classification.RESTRICTED, Classification.SECRET):
+            raise ModelDenied("CLASSIFICATION_DENIED")
+        if (
+            run.agent_id != PROXY_AGENT_ID
+            or request.model_alias != PROXY_MODEL_ALIAS
+            or request.purpose != PROXY_PURPOSE
+            or request.classification != Classification.PUBLIC
+            or len(request.messages) != 1
+            or request.messages[0].role != MessageRole.USER
+            or request.messages[0].content != PROXY_PROMPT
+        ):
+            raise ModelDenied("SYNTHETIC_WORKLOAD_REQUIRED")
 
     def is_model_available(self, model_alias: str) -> bool:
-        """Check if a model alias is available."""
-        # F1-A: Check registry if available
-        if self._model_registry is not None:
-            return self._model_registry.is_available(model_alias)
-
-        # F0 compatibility: only mock is available
-        return model_alias == "mock" and self._policy.is_model_allowed(model_alias)
+        """Whether host policy and configuration enable this alias, without network I/O."""
+        return (
+            self._policy.is_model_allowed(model_alias)
+            and self._model_registry.is_available(model_alias)
+            and (
+                model_alias == "mock"
+                or (model_alias == PROXY_MODEL_ALIAS and self._litellm_adapter is not None)
+            )
+        )
 
     @property
     def available_models(self) -> list[str]:
-        """List available model aliases."""
-        # F1-A: List from registry if available
-        if self._model_registry is not None:
-            return [reg.alias for reg in self._model_registry.list_available()]
-
-        # F0 compatibility: only mock
-        return ["mock"]
+        return [
+            reg.alias
+            for reg in self._model_registry.list_all()
+            if self.is_model_available(reg.alias)
+        ]

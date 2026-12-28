@@ -2,7 +2,12 @@
 
 **Version**: 1.0  
 **Author**: SandiYudha Team  
-**Date**: 2025-01-20  
+**Reviewed baseline** 2026-12-28 (commit `7c61e19`)
+
+This original specification is retained for historical context. The
+[R1 milestone](../milestones/F1_A.md) and
+[ADR-0009](../adr/0009-local-model-gateway-and-routing.md) supersede its
+routing, endpoint validation, diagnostics, and verification requirements.
 
 ## 1. Overview
 

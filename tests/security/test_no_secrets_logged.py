@@ -6,6 +6,8 @@ Verifies that sensitive data does not appear in logs, audit events, or status ou
 F0-005: Tests verify metadata-only audit and safe error handling.
 """
 
+import pytest
+
 from sandiyudha.bootstrap import compose
 from sandiyudha.config import Config
 from sandiyudha.contracts.mission import ExecutionLimits
@@ -144,12 +146,9 @@ class TestNoSecretsInErrors:
 
         policy = Policy()
 
-        try:
+        with pytest.raises(PolicyDenied, match="AGENT_DENIED") as caught:
             policy.check_agent(f"agent.with.{SECRET_CANARY}")
-        except PolicyDenied as e:
-            # The agent ID appears in the message, but that's the denied value
-            # not an internal secret
-            assert "CANARY_SECRET" in str(e)  # This is expected - it's the input
+        assert SECRET_CANARY not in str(caught.value)
 
     def test_model_denied_no_internal_secrets(self):
         """ModelDenied exceptions don't expose internal secrets."""

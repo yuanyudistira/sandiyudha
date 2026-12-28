@@ -430,13 +430,13 @@ class TestF0007Configuration:
         # _validate_known_keys is called during load
         # Test the validation directly
         with pytest.raises(ConfigError) as exc_info:
-            Config._validate_known_keys({"unknown_section": {"key": "value"}})
+            Config._from_dict({"unknown_section": {"key": "value"}})
         assert "UNKNOWN_SECTION" in str(exc_info.value)
 
     def test_unknown_key_rejected(self):
         """F0-007: Unknown configuration key is rejected."""
         with pytest.raises(ConfigError) as exc_info:
-            Config._validate_known_keys({"general": {"unknown_key": "value"}})
+            Config._from_dict({"general": {"unknown_key": "value"}})
         assert "UNKNOWN_KEY" in str(exc_info.value)
 
     def test_validation_errors_returned(self):

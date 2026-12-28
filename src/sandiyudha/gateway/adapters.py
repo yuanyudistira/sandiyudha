@@ -10,15 +10,19 @@ All adapters must implement the ModelAdapter protocol.
 
 from __future__ import annotations
 
+import http.client
 import json
-import urllib.error
-import urllib.request
+import socket
+import time
 from abc import abstractmethod
+from contextlib import suppress
 from enum import StrEnum
+from threading import Timer
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
-from urllib.parse import urljoin
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
+
+from sandiyudha.gateway.endpoint import validate_loopback_endpoint
 
 if TYPE_CHECKING:
     from sandiyudha.contracts.model import ModelRequest, ModelResponse
@@ -126,7 +130,7 @@ class ModelAdapter(Protocol):
         ...
 
 
-class LiteLLMConfig(BaseModel, frozen=True):
+class LiteLLMConfig(BaseModel, frozen=True, strict=True, hide_input_in_errors=True):
     """
     Configuration for LiteLLM Proxy adapter.
 
@@ -149,6 +153,7 @@ class LiteLLMConfig(BaseModel, frozen=True):
     )
     api_key: str = Field(
         default="",
+        repr=False,
         description="API key (empty for local proxy)",
     )
     external_fallback: bool = Field(
@@ -163,218 +168,201 @@ class LiteLLMConfig(BaseModel, frozen=True):
     )
 
 
+def validate_proxy_config(config: LiteLLMConfig) -> tuple[str, int]:
+    """Validate even instances constructed or copied without Pydantic checks."""
+    try:
+        config = LiteLLMConfig.model_validate(config.model_dump())
+    except ValidationError:
+        raise ValueError("INVALID_PROXY_CONFIG") from None
+    if config.external_fallback:
+        raise ValueError("EXTERNAL_FALLBACK_FORBIDDEN")
+    if config.api_key and any(not 33 <= ord(char) <= 126 for char in config.api_key):
+        raise ValueError("INVALID_PROXY_CREDENTIAL")
+    if len(config.api_key) > 256:
+        raise ValueError("INVALID_PROXY_CREDENTIAL")
+    return validate_loopback_endpoint(config.base_url)
+
+
 class LiteLLMProxyAdapter:
-    """
-    Adapter for local LiteLLM Proxy.
+    """Bounded, direct HTTP to the configured literal loopback origin."""
 
-    Communicates with a local LiteLLM Proxy instance using HTTP.
-    Uses stdlib urllib for lightweight HTTP without heavy dependencies.
-
-    Security invariants:
-    - Loopback endpoint only by default
-    - No credential exposure in logs/errors
-    - No external fallback
-    - No arbitrary redirect following
-    - Response size limits
-    - Timeout enforcement
-    """
+    MAX_REQUEST_BYTES = 16_384
 
     def __init__(self, config: LiteLLMConfig):
-        """
-        Initialize the LiteLLM Proxy adapter.
-
-        Args:
-            config: Adapter configuration.
-
-        Raises:
-            ValueError: If configuration is invalid.
-        """
-        self._config = config
-        self._validate_config()
-
-    def _validate_config(self) -> None:
-        """Validate configuration security constraints."""
-        # F1-A: external_fallback must be False
-        if self._config.external_fallback:
-            raise ValueError("EXTERNAL_FALLBACK_FORBIDDEN")
-
-        # Validate URL is loopback or explicitly approved local
-        url = self._config.base_url.lower()
-        if not self._is_safe_endpoint(url):
-            raise ValueError("UNSAFE_ENDPOINT")
-
-    def _is_safe_endpoint(self, url: str) -> bool:
-        """
-        Check if endpoint is safe (loopback or approved local).
-
-        Args:
-            url: The endpoint URL to check.
-
-        Returns:
-            True if endpoint is considered safe.
-        """
-        # Allow loopback addresses
-        safe_prefixes = [
-            "http://127.0.0.1",
-            "http://localhost",
-            "http://[::1]",
-        ]
-        return any(url.startswith(prefix) for prefix in safe_prefixes)
+        self._host, self._port = validate_proxy_config(config)
+        self._timeout = config.timeout_seconds
+        self._max_response_size = config.max_response_size
+        self._api_key = config.api_key
 
     @property
     def adapter_type(self) -> str:
-        """Return the adapter type identifier."""
         return "litellm_proxy"
 
     def is_available(self) -> bool:
-        """
-        Check if the LiteLLM Proxy is available.
-
-        Performs a lightweight health check without making inference requests.
-        """
+        """Probe the liveness route, which does not request model inference."""
         try:
-            health_url = urljoin(self._config.base_url, "/health")
-            request = urllib.request.Request(
-                health_url,
-                method="GET",
-                headers={"User-Agent": "SandiYudha/0.1.0"},
-            )
-
-            with urllib.request.urlopen(request, timeout=5.0) as response:
-                return response.status == 200
-
-        except (urllib.error.URLError, TimeoutError, OSError):
+            self._exchange("GET", "/health/liveliness", min(5.0, self._timeout))
+        except AdapterError:
             return False
+        return True
 
-    def generate(self, request: ModelRequest) -> ModelResponse:
-        """
-        Generate a model response via LiteLLM Proxy.
-
-        Args:
-            request: The model request.
-
-        Returns:
-            ModelResponse with generated content.
-
-        Raises:
-            AdapterConnectionError: If proxy is unreachable.
-            AdapterTimeoutError: If request times out.
-            AdapterAuthError: If authentication fails.
-            AdapterResponseError: If response is invalid.
-        """
-
-        # Build OpenAI-compatible request payload
-        payload = self._build_payload(request)
-
-        # Build HTTP request
-        chat_url = urljoin(self._config.base_url, "/chat/completions")
-        headers = {
-            "Content-Type": "application/json",
-            "User-Agent": "SandiYudha/0.1.0",
-        }
-
-        # Add API key if configured (synthetic for F1-A)
-        if self._config.api_key:
-            headers["Authorization"] = f"Bearer {self._config.api_key}"
-
-        try:
-            http_request = urllib.request.Request(
-                chat_url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers=headers,
-                method="POST",
-            )
-
-            with urllib.request.urlopen(
-                http_request,
-                timeout=self._config.timeout_seconds,
-            ) as response:
-                # Check response size
-                content_length = response.headers.get("Content-Length")
-                if content_length and int(content_length) > self._config.max_response_size:
-                    raise AdapterResponseError("RESPONSE_TOO_LARGE")
-
-                # Read response with size limit
-                raw_data = response.read(self._config.max_response_size + 1)
-                if len(raw_data) > self._config.max_response_size:
-                    raise AdapterResponseError("RESPONSE_TOO_LARGE")
-
-                # Parse JSON response
-                try:
-                    data = json.loads(raw_data.decode("utf-8"))
-                except json.JSONDecodeError as err:
-                    raise AdapterResponseError("INVALID_JSON") from err
-
-                # Extract response content
-                return self._parse_response(data, request)
-
-        except urllib.error.HTTPError as e:
-            if e.code == 401:
-                raise AdapterAuthError("AUTH_FAILED") from e
-            if e.code == 403:
-                raise AdapterAuthError("FORBIDDEN") from e
-            if e.code == 404:
-                raise AdapterResponseError("MODEL_NOT_FOUND") from e
-            if e.code == 429:
-                raise AdapterResponseError("RATE_LIMITED") from e
-            if e.code >= 500:
-                raise AdapterResponseError("SERVER_ERROR") from e
-            raise AdapterResponseError(f"HTTP_{e.code}") from e
-
-        except urllib.error.URLError as e:
-            raise AdapterConnectionError("CONNECTION_FAILED") from e
-
-        except TimeoutError as e:
-            raise AdapterTimeoutError("TIMEOUT") from e
-
-        except OSError as e:
-            raise AdapterConnectionError("CONNECTION_FAILED") from e
-
-    def _build_payload(self, request: ModelRequest) -> dict:
-        """Build OpenAI-compatible chat completion payload."""
-        messages = [{"role": msg.role.value, "content": msg.content} for msg in request.messages]
-
-        payload: dict = {
+    def generate(
+        self, request: ModelRequest, *, timeout_seconds: float | None = None
+    ) -> ModelResponse:
+        if sum(len(message.content) for message in request.messages) > self.MAX_REQUEST_BYTES:
+            raise AdapterResponseError("REQUEST_TOO_LARGE")
+        payload = {
             "model": request.model_alias,
-            "messages": messages,
+            "messages": [
+                {"role": msg.role.value, "content": msg.content} for msg in request.messages
+            ],
         }
-
         if request.max_tokens is not None:
             payload["max_tokens"] = request.max_tokens
-
         if request.temperature is not None:
             payload["temperature"] = request.temperature
+        try:
+            body = json.dumps(payload, allow_nan=False).encode("utf-8")
+        except (TypeError, ValueError):
+            raise AdapterResponseError("INVALID_REQUEST") from None
+        if len(body) > self.MAX_REQUEST_BYTES:
+            raise AdapterResponseError("REQUEST_TOO_LARGE")
 
-        return payload
+        timeout = self._timeout if timeout_seconds is None else min(self._timeout, timeout_seconds)
+        raw = self._exchange("POST", "/chat/completions", timeout, body)
+        try:
+            data = json.loads(
+                raw.decode("utf-8"),
+                object_pairs_hook=self._unique_fields,
+                parse_constant=self._invalid_constant,
+            )
+        except (UnicodeError, ValueError, RecursionError):
+            raise AdapterResponseError("INVALID_JSON") from None
+        return self._parse_response(data, request)
 
-    def _parse_response(self, data: dict, request: ModelRequest) -> ModelResponse:
-        """Parse LiteLLM/OpenAI response into ModelResponse."""
+    def _exchange(self, method: str, path: str, timeout: float, body: bytes | None = None) -> bytes:
+        # http.client performs one exchange and has no proxy or redirect discovery.
+        if timeout <= 0:
+            raise AdapterTimeoutError()
+        deadline = time.monotonic() + timeout
+        headers = {"Connection": "close", "Accept-Encoding": "identity"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+
+        connection = http.client.HTTPConnection(self._host, self._port, timeout=timeout)
+        connection.auto_open = (
+            0  # The already connected, address-family-pinned socket is mandatory.
+        )
+        family = socket.AF_INET6 if self._host == "::1" else socket.AF_INET
+        with socket.socket(family, socket.SOCK_STREAM) as transport:
+            transport.settimeout(timeout)
+            timer = Timer(timeout, self._interrupt, args=(transport,))
+            timer.daemon = True
+            timer.start()
+            try:
+                transport.connect((self._host, self._port))
+                connection.sock = transport
+                connection.request(method, path, body=body, headers=headers)
+                with connection.getresponse() as response:
+                    result = self._read_response(response)
+                if time.monotonic() >= deadline:
+                    raise AdapterTimeoutError()
+                return result
+            except TimeoutError:
+                raise AdapterTimeoutError() from None
+            except (http.client.HTTPException, OSError) as error:
+                if time.monotonic() >= deadline:
+                    raise AdapterTimeoutError() from None
+                if isinstance(error, http.client.RemoteDisconnected):
+                    raise AdapterConnectionError() from None
+                if isinstance(error, http.client.HTTPException):
+                    raise AdapterResponseError("MALFORMED_HTTP") from None
+                raise AdapterConnectionError() from None
+            finally:
+                timer.cancel()
+                connection.close()
+
+    @staticmethod
+    def _interrupt(transport: socket.socket) -> None:
+        with suppress(OSError):
+            transport.shutdown(socket.SHUT_RDWR)
+
+    def _read_response(self, response: http.client.HTTPResponse) -> bytes:
+        if response.status in (401, 403):
+            raise AdapterAuthError()
+        if 300 <= response.status < 400:
+            raise AdapterResponseError("REDIRECT_DENIED")
+        if response.status != 200:
+            raise AdapterResponseError("HTTP_ERROR")
+        if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+            raise AdapterResponseError("UNSUPPORTED_CONTENT_ENCODING")
+        lengths = response.headers.get_all("Content-Length", [])
+        transfer = response.headers.get_all("Transfer-Encoding", [])
+        if len(lengths) > 1 or (transfer and (lengths or transfer != ["chunked"])):
+            raise AdapterResponseError("INVALID_LENGTH")
+        if lengths:
+            length = lengths[0]
+            if not length.isascii() or not length.isdecimal() or len(length) > 12:
+                raise AdapterResponseError("INVALID_LENGTH")
+            if int(length) > self._max_response_size:
+                raise AdapterResponseError("RESPONSE_TOO_LARGE")
+        raw = response.read(self._max_response_size + 1)
+        if len(raw) > self._max_response_size:
+            raise AdapterResponseError("RESPONSE_TOO_LARGE")
+        if lengths and len(raw) != int(lengths[0]):
+            raise AdapterResponseError("INCOMPLETE_RESPONSE")
+        return raw
+
+    @staticmethod
+    def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("DUPLICATE_JSON_FIELD")
+        return fields
+
+    @staticmethod
+    def _invalid_constant(value: str) -> None:
+        raise ValueError("NONFINITE_JSON_VALUE")
+
+    def _parse_response(self, data: object, request: ModelRequest) -> ModelResponse:
         from sandiyudha.contracts.model import ModelResponse, ModelUsage
 
+        if not isinstance(data, dict) or not isinstance(data.get("choices"), list):
+            raise AdapterResponseError("MALFORMED_RESPONSE")
+        choices = data["choices"]
+        if len(choices) != 1 or not isinstance(choices[0], dict):
+            raise AdapterResponseError("MALFORMED_RESPONSE")
+        choice = choices[0]
+        if choice.get("finish_reason") != FinishReason.STOP:
+            raise AdapterResponseError("UNSUPPORTED_FINISH_REASON")
+        message = choice.get("message")
+        if (
+            not isinstance(message, dict)
+            or message.get("role") != "assistant"
+            or not isinstance(message.get("content"), str)
+            or not message["content"].strip()
+            or any(
+                message.get(key) is not None for key in ("tool_calls", "function_call", "refusal")
+            )
+        ):
+            raise AdapterResponseError("MALFORMED_RESPONSE")
         try:
-            choices = data.get("choices", [])
-            if not choices:
-                raise AdapterResponseError("NO_CHOICES")
-
-            first_choice = choices[0]
-            message = first_choice.get("message", {})
-            content = message.get("content", "")
-
-            # Extract usage (finish_reason available but unused in F1-A)
-            usage_data = data.get("usage", {})
-            usage = ModelUsage(
-                prompt_tokens=usage_data.get("prompt_tokens", 0),
-                completion_tokens=usage_data.get("completion_tokens", 0),
-                total_tokens=usage_data.get("total_tokens", 0),
-            )
-
-            return ModelResponse(
-                content=content,
-                model_alias=request.model_alias,
-                usage=usage,
-                request_id=request.request_id,
-                is_mock=False,
-            )
-
-        except (KeyError, TypeError, IndexError) as e:
-            raise AdapterResponseError("MALFORMED_RESPONSE") from e
+            raw_usage = data["usage"]
+            usage = ModelUsage.model_validate(raw_usage, strict=True)
+            if (
+                not {"prompt_tokens", "completion_tokens", "total_tokens"} <= raw_usage.keys()
+                or usage.total_tokens != usage.prompt_tokens + usage.completion_tokens
+                or (request.max_tokens is not None and usage.completion_tokens > request.max_tokens)
+            ):
+                raise AdapterResponseError("INVALID_USAGE")
+        except (KeyError, ValidationError):
+            raise AdapterResponseError("INVALID_USAGE") from None
+        return ModelResponse(
+            content=message["content"],
+            model_alias=request.model_alias,
+            usage=usage,
+            request_id=request.request_id,
+            is_mock=False,
+        )
