@@ -147,13 +147,13 @@ class SandiRaksaTextPrivacyAdapter:
 
         # Try to import SandiRaksa SDK components
         try:
+            from sandiraksa.clipboard.models import Finding
+            from sandiraksa.clipboard.treatment import protect_text
             from sandiraksa.detection.shared_scan import (
                 build_context,
                 build_engine,
                 detect,
             )
-            from sandiraksa.clipboard.treatment import protect_text
-            from sandiraksa.clipboard.models import Finding
             from sandiraksa.protection.rescan import create_rescan_engine
 
             self._build_engine = build_engine
@@ -225,9 +225,7 @@ class SandiRaksaTextPrivacyAdapter:
         # Count entities by type
         entity_counts: dict[str, int] = {}
         for finding in findings:
-            entity_counts[finding.entity_type] = (
-                entity_counts.get(finding.entity_type, 0) + 1
-            )
+            entity_counts[finding.entity_type] = entity_counts.get(finding.entity_type, 0) + 1
 
         # Apply treatment (redaction)
         protected_text = self._protect_text(text, findings)
@@ -237,10 +235,7 @@ class SandiRaksaTextPrivacyAdapter:
         residual_findings = self._rescan_engine.rescan_text(protected_text)
 
         # Check for critical residual leakage
-        critical_residuals = [
-            f for f in residual_findings
-            if f.severity.value == "critical"
-        ]
+        critical_residuals = [f for f in residual_findings if f.severity.value == "critical"]
 
         if critical_residuals:
             return PrivacyBlocked(reason_code="RESIDUAL_LEAKAGE_DETECTED")
@@ -266,10 +261,10 @@ class SandiRaksaTextPrivacyAdapter:
 
 
 __all__ = [
-    "PrivacyAdapter",
-    "PrivacyResult",
-    "PrivacyBlocked",
     "MockPrivacyAdapter",
-    "SandiRaksaTextPrivacyAdapter",
+    "PrivacyAdapter",
     "PrivacyAdapterConfigError",
+    "PrivacyBlocked",
+    "PrivacyResult",
+    "SandiRaksaTextPrivacyAdapter",
 ]

@@ -171,9 +171,7 @@ class ProtectedDemoAgent:
             # the response should not contain canaries in protected_text
             # This is for future F1-B2+ testing with real SandiRaksa
             if verify_redaction and hasattr(response, "protected_text"):
-                output["canaries_in_protected"] = self._check_canaries(
-                    response.protected_text
-                )
+                output["canaries_in_protected"] = self._check_canaries(response.protected_text)
 
             return AgentResult.success(
                 run_id=context.run_id,
@@ -255,11 +253,11 @@ def verify_redaction_assertions(
 
 
 __all__ = [
-    "ProtectedDemoAgent",
-    "PROTECTED_AGENT_ID",
-    "PROTECTED_PURPOSE",
-    "PROTECTED_MANIFEST",
-    "CANARY_NIK",
     "CANARY_EMAIL",
+    "CANARY_NIK",
+    "PROTECTED_AGENT_ID",
+    "PROTECTED_MANIFEST",
+    "PROTECTED_PURPOSE",
+    "ProtectedDemoAgent",
     "verify_redaction_assertions",
 ]

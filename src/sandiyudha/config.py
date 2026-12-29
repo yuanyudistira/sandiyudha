@@ -121,7 +121,8 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "general": frozenset({"mode", "log_level"}),
     "runtime": frozenset({"max_steps", "timeout_seconds", "cancellation_enabled"}),
     "policy": frozenset({"version", "deny_by_default"}),
-    "privacy": frozenset({"mode", "default_classification", "sandiraksa"}),  # F1-B: allow sandiraksa subsection
+    "privacy": frozenset({"mode", "default_classification", "sandiraksa"}),
+    # F1-B: allow sandiraksa subsection
     "privacy.sandiraksa": frozenset(
         {
             "policy_id",

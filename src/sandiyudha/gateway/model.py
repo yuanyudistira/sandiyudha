@@ -41,7 +41,6 @@ from sandiyudha.gateway.privacy_adapter import (
     MockPrivacyAdapter,
     PrivacyAdapter,
     PrivacyBlocked,
-    PrivacyResult,
 )
 from sandiyudha.governance.limits import LimitExceeded
 from sandiyudha.governance.policy import Policy, PolicyDenied

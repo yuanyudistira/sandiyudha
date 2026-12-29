@@ -19,8 +19,8 @@ import pytest
 
 from sandiyudha.bootstrap import compose
 from sandiyudha.config import Config
-from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
 from sandiyudha.contracts.mission import ExecutionLimits
+from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
 from sandiyudha.contracts.privacy import Classification
 from sandiyudha.gateway.mock import MockModelAdapter
 from sandiyudha.gateway.model import ModelDenied, ModelGatewayFacade
@@ -96,10 +96,7 @@ class ResidualLeakageAdapter:
         self.protect_called = True
 
         # Check for canary values
-        has_canary = any(
-            canary in text
-            for canary in [CANARY_NIK, CANARY_EMAIL, CANARY_PHONE]
-        )
+        has_canary = any(canary in text for canary in [CANARY_NIK, CANARY_EMAIL, CANARY_PHONE])
 
         if has_canary and self._detect_residual:
             # Simulate: detected sensitive data, rescan found residual
@@ -187,7 +184,7 @@ class TestZeroHTTPOnPrivacyBlock:
 
         initial_count = gateway.adapter_invocation_count
 
-        with pytest.raises(ModelDenied) as exc_info:
+        with pytest.raises(ModelDenied):
             gateway.generate(request, run_id)
 
         # Zero additional adapter invocations
@@ -286,9 +283,7 @@ class TestCanaryNeverLeaked:
 
         request = ModelRequest(
             model_alias="mock",
-            messages=[
-                Message(role=MessageRole.USER, content=f"NIK: {CANARY_NIK}")
-            ],
+            messages=[Message(role=MessageRole.USER, content=f"NIK: {CANARY_NIK}")],
             purpose="test",
             classification=Classification.INTERNAL,
         )
@@ -379,15 +374,13 @@ class TestPrivacyAdapterIntegration:
 
         request = ModelRequest(
             model_alias="mock",
-            messages=[
-                Message(role=MessageRole.USER, content="Test content")
-            ],
+            messages=[Message(role=MessageRole.USER, content="Test content")],
             purpose="test",
             classification=Classification.INTERNAL,
         )
 
         # This should succeed with passthrough adapter
-        response = gateway.generate(request, run_id)
+        gateway.generate(request, run_id)
 
         # Verify adapter was called
         assert tracking_adapter.protect_called is True
