@@ -4,7 +4,8 @@ on:
   push:
     branches: ['feat/*privacy*', 'feat/*sdk*']
     paths:
-      - 'src/sandiyudha/gateway/**'
+      - 'src/sandiyudha/**'
+      - 'tests/**'
       - 'src/sandiyudha/bootstrap.py'
       - 'src/sandiyudha/config.py'
       - 'src/sandiyudha/agents/demo/protected_proxy.py'
@@ -17,7 +18,8 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'src/sandiyudha/gateway/**'
+      - 'src/sandiyudha/**'
+      - 'tests/**'
       - 'src/sandiyudha/bootstrap.py'
       - 'src/sandiyudha/config.py'
       - 'tests/integration/test_protected_http_mission.py'
@@ -28,8 +30,8 @@ permissions:
   contents: read
 
 env:
-  SDK_VERSION: "1.1.0.dev3"
-  SDK_SOURCE_COMMIT: "f6c051b3d37e541717b855e70597177713a1d517"
+  SDK_VERSION: "1.1.0.dev6"
+  SDK_SOURCE_COMMIT: "fb141e1c8e06ad3f216135ec763acc8e86fb743a"
   SPACY_VERSION: "3.8.21"
   NLP_WHEEL_URL: "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
   NLP_WHEEL_SHA256: "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
@@ -76,6 +78,7 @@ jobs:
               metadata, = (name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
               assert message_from_bytes(archive.read(metadata))["Version"] == environ["SDK_VERSION"]
           digest = sha256(wheel.read_bytes()).hexdigest()
+          assert digest=="fccabb79e49496d3d93a1dd9f10bfb95d40cd96db5d38ab7cf6243e9fad8027b"
           with open(environ["GITHUB_OUTPUT"], "a") as output:
               print(f"sha256={digest}", file=output)
           print(f"SDK wheel SHA-256 {digest}")
@@ -164,11 +167,15 @@ jobs:
           uv run --no-sync pytest -v --tb=short --junitxml=sdk-results.xml \
             tests/integration/test_protected_http_mission.py \
             tests/security/test_canary_surfaces.py \
+            tests/integration/test_reversible_mission.py \
+            tests/security/test_reversible_privacy_gateway.py \
+            tests/unit/test_privacy_adapter.py tests/unit/test_restoration_gate.py tests/unit/test_privacy_scope.py \
             tests/unit/test_privacy_evidence.py
           uv run --no-sync python - <<'PY'
           from xml.etree.ElementTree import parse
 
           cases = parse("sdk-results.xml").findall(".//testcase")
+          assert any(case.attrib["name"]=="test_governed_http[success]" for case in cases)
           assert cases, "No SDK integration tests executed"
           skipped = [case.attrib["name"] for case in cases if case.find("skipped") is not None]
           assert not skipped, f"Mandatory SDK integration cases were skipped: {skipped}"

@@ -139,9 +139,10 @@ class ModelGatewayFacade:
         self._privacy_adapter: PrivacyAdapter = (
             privacy_adapter if privacy_adapter is not None else MockPrivacyAdapter()
         )
-        if privacy_mode not in ("mock", "sandiraksa"):
+        if privacy_mode not in ("mock", "sandiraksa", "reversible"):
             raise ValueError("INVALID_PRIVACY_MODE")
-        self._is_protected_profile = privacy_mode == "sandiraksa"
+        self._reversible = privacy_mode == "reversible"
+        self._is_protected_profile = privacy_mode != "mock"
         if self._is_protected_profile and (
             privacy_adapter is None
             or isinstance(privacy_adapter, MockPrivacyAdapter)
@@ -262,6 +263,44 @@ class ModelGatewayFacade:
             # F1-B: Apply privacy protection to all message content before adapter invocation
             # F1B1-003: Validate protection evidence before model dispatch
             # F1B1-R1 Fix #5: Check limits between messages for multi-message requests
+            adapter = self._privacy_adapter
+            if self._reversible:
+                from sandiraksa.sdk import (
+                    REVERSIBLE_TOKEN_PATTERN,
+                    TokenizationEvidence,
+                    validate_issued_tokens,
+                )
+
+                from sandiyudha.gateway.privacy_adapter import SandiRaksaReversiblePrivacyAdapter
+                from sandiyudha.gateway.privacy_scope import ReversiblePrivacyScope
+
+                if (
+                    timeout is None
+                    or request.model_alias != PROTECTED_PROXY_MODEL_ALIAS
+                    or run.privacy_scope is not None
+                ):
+                    raise ModelDenied("SYNTHETIC_WORKLOAD_REQUIRED")
+                expected = self._expected_privacy_policy
+                scope = ReversiblePrivacyScope.create_scope(
+                    principal=run.principal,
+                    mission_id=run.mission_id,
+                    run_id=run_id,
+                    policy_id=expected.policy_id,
+                    policy_version=expected.policy_version,
+                    expires_in_seconds=min(timeout, 86400),
+                )
+                run.privacy_scope = scope
+                adapter = SandiRaksaReversiblePrivacyAdapter(
+                    policy_id=scope.policy_id,
+                    policy_version=scope.policy_version,
+                    scope=scope,
+                    required_recognizers=expected.required_detectors,
+                    max_input_bytes=expected.max_input_bytes,
+                    timeout_seconds=min(timeout, expected.timeout_seconds),
+                    cancellation_token=lambda: (
+                        run.limit_enforcer.is_cancelled or run.limit_enforcer.remaining_seconds <= 0
+                    ),
+                )
             protected_messages = []
             original_classification = request.classification  # Retain original classification
 
@@ -269,7 +308,7 @@ class ModelGatewayFacade:
                 # F1B1-R1 Fix #5: Check cancellation and deadline between messages
                 run.limit_enforcer.check_all()
 
-                result = self._privacy_adapter.protect(message.content)
+                result = adapter.protect(message.content)
                 if isinstance(result, PrivacyBlocked):
                     raise ModelDenied(result.reason_code)
 
@@ -288,6 +327,19 @@ class ModelGatewayFacade:
                     if not evidence_validation.is_valid:
                         raise ModelDenied(evidence_validation.errors[0].value)
 
+                if self._reversible:
+                    ev = result.sdk_evidence
+                    tokens = list(REVERSIBLE_TOKEN_PATTERN.finditer(result.protected_text))
+                    if (
+                        type(ev) is not TokenizationEvidence
+                        or ev.scope_id != scope.scope_id
+                        or ev.protection_mode != "reversible"
+                        or not tokens
+                        or not scope.is_usable()
+                        or run.privacy_scope is not scope
+                        or not validate_issued_tokens(result.protected_text, scope.mapping_store)
+                    ):
+                        raise ModelDenied("INVALID_TOKEN_EVIDENCE")
                 protected_messages.append(
                     message.model_copy(update={"content": result.protected_text})
                 )
@@ -315,6 +367,20 @@ class ModelGatewayFacade:
                     raise ModelDenied("TIMEOUT")
 
             run.limit_enforcer.check_all()
+            if self._reversible:
+                if (
+                    registry.get_active(run_id) is not run
+                    or not scope.is_usable()
+                    or sum(len(m.content.encode()) for m in protected_messages) > max_bytes
+                ):
+                    raise ModelDenied("INVALID_SCOPE")
+                approved = {
+                    m[0]
+                    for m in REVERSIBLE_TOKEN_PATTERN.finditer(protected_messages[0].content)
+                    if "EMAIL" in m["type"]
+                }
+                if len(approved) != 1:
+                    raise ModelDenied("INVALID_TOKEN_EVIDENCE")
             attempted = True
             run.model_attempts += 1
             self._last_adapter_invoked = True
@@ -329,6 +395,11 @@ class ModelGatewayFacade:
             output_limit = backend_request.max_tokens or registration.max_tokens
             if response.usage.completion_tokens > output_limit:
                 raise ModelDenied("OUTPUT_LIMIT_EXCEEDED")
+            if self._reversible:
+                if response.content not in approved or not scope.is_usable():
+                    raise ModelDenied("INVALID_MODEL_OUTPUT")
+                run.pending_output = response.content
+                response = response.model_copy(update={"content": "Synthetic response validated."})
             response = response.model_copy(
                 update={
                     "model_alias": registration.alias,

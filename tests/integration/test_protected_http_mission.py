@@ -114,7 +114,9 @@ def http_endpoint(*, status=200, headers=None, body=None, delay=0, port=0):
                 self.send_header(key, value)
             self.end_headers()
             with suppress(OSError):
-                self.wfile.write(response_body)
+                self.wfile.write(
+                    response_body(incoming) if callable(response_body) else response_body
+                )
 
         do_POST = respond
         do_GET = respond

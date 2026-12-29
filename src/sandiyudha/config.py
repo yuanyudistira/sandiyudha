@@ -298,9 +298,15 @@ class Config:
         if type(self.audit.max_events) is not int or not 1 <= self.audit.max_events <= 100000:
             errors.append("INVALID_MAX_EVENTS")
         # F1-B: Allow privacy.mode='sandiraksa' when sandiraksa config is valid
-        if self.privacy.mode not in ("mock", "sandiraksa"):
+        if self.privacy.mode not in ("mock", "sandiraksa", "reversible"):
             errors.append("INVALID_PRIVACY_MODE")
-        if self.privacy.mode == "sandiraksa":
+        if self.privacy.mode == "reversible" and (
+            self.model.mode != "litellm"
+            or type(self.privacy.sandiraksa) is not SandiRaksaPrivacyConfig
+            or not self.privacy.sandiraksa.required_detectors
+        ):
+            errors.append("INVALID_REVERSIBLE_PROFILE")
+        if self.privacy.mode in ("sandiraksa", "reversible"):
             # Validate sandiraksa config
             sr = self.privacy.sandiraksa
             if type(sr) is not SandiRaksaPrivacyConfig:

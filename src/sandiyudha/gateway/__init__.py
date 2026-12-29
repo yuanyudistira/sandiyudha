@@ -3,6 +3,8 @@ SandiYudha Gateway Package.
 
 AI Model Gateway pillar implementing policy-aware model access
 and privacy gate integration.
+
+F1B2: Adds reversible privacy scope lifecycle and restoration authorization.
 """
 
 from sandiyudha.gateway.mock import MockModelAdapter
