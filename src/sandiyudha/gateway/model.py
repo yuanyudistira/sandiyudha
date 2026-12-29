@@ -137,11 +137,16 @@ class ModelGatewayFacade:
             privacy_adapter if privacy_adapter is not None else MockPrivacyAdapter()
         )
         # F1B1-R1: Host execution profile for privacy enforcement
-        # This is determined at construction time based on whether a protected
-        # privacy adapter was provided - NOT by inspecting class names at runtime.
-        # Mock profile: privacy_adapter is None or explicitly MockPrivacyAdapter
-        # Protected profile: any other privacy adapter instance was provided
-        self._is_protected_profile = privacy_adapter is not None
+        # Protected profile is determined by configuration passed to the gateway,
+        # NOT by inspecting class names at runtime.
+        # - Protected profile: privacy_adapter is provided and is not MockPrivacyAdapter
+        # - Mock profile: privacy_adapter is None OR is MockPrivacyAdapter
+        # We use isinstance() to detect MockPrivacyAdapter since it's our own type,
+        # but this check is at construction time only, not on each request.
+        self._is_protected_profile = (
+            privacy_adapter is not None
+            and not isinstance(privacy_adapter, MockPrivacyAdapter)
+        )
         # F0-004: Track if adapter was invoked (for testing)
         self._last_adapter_invoked = False
         # F0-002: Track invocation count (for testing)

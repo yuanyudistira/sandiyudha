@@ -44,6 +44,20 @@ CANARY_EMAIL = "canary@test.example"  # Email canary
 CANARY_PHONE = "+62812CANARY9999"  # Phone canary
 
 
+def _make_test_evidence(policy_id: str, policy_version: str):
+    """Create a mock SDK evidence object for testing."""
+    class MockProtectionEvidence:
+        def __init__(self, pid: str, pv: str):
+            self.policy_id = pid
+            self.policy_version = pv
+            self.detector_completion = True
+            self.recognizers_completed = frozenset()
+            self.residual_verified = True
+            self.payload_format = "text"
+            self.protected_at = "2024-01-01T00:00:00Z"
+    return MockProtectionEvidence(policy_id, policy_version)
+
+
 class FailingPrivacyAdapter:
     """
     Privacy adapter that simulates various failure modes.
@@ -370,8 +384,29 @@ class TestPrivacyAdapterIntegration:
 
     def test_privacy_applied_before_adapter(self):
         """Privacy protection is applied before model adapter invocation."""
-        # Use a tracking adapter
-        tracking_adapter = FailingPrivacyAdapter(failure_mode="passthrough")
+        # Use a tracking adapter that returns valid protected-profile evidence
+        class TrackingAdapter:
+            _policy_id = "TEST-001"  # Match expected policy ID
+
+            def __init__(self):
+                self.protect_called = False
+                self.last_input: str | None = None
+
+            def protect(self, text: str) -> PrivacyResult | PrivacyBlocked:
+                self.protect_called = True
+                self.last_input = text
+                # Return clean status with valid evidence for protected profile
+                return PrivacyResult(
+                    protected_text=text,
+                    status="clean",
+                    policy_id="TEST-001",
+                    residual_verified=True,
+                    detector_completion=True,
+                    policy_version="1.0.0",
+                    sdk_evidence=_make_test_evidence("TEST-001", "1.0.0"),
+                )
+
+        tracking_adapter = TrackingAdapter()
         gateway, run_registry = _create_gateway_with_adapter(tracking_adapter)
         run_id = _create_active_run(run_registry)
 
@@ -382,7 +417,7 @@ class TestPrivacyAdapterIntegration:
             classification=Classification.INTERNAL,
         )
 
-        # This should succeed with passthrough adapter
+        # This should succeed with valid evidence
         gateway.generate(request, run_id)
 
         # Verify adapter was called
@@ -404,14 +439,21 @@ class TestMultipleMessagesPrivacy:
         original_texts: list[str] = []
 
         class CountingAdapter:
+            _policy_id = "TEST-001"  # Match expected policy ID
+
             def protect(self, text: str) -> PrivacyResult | PrivacyBlocked:
                 nonlocal call_count, original_texts
                 call_count += 1
                 original_texts.append(text)
+                # Return valid evidence for protected profile
                 return PrivacyResult(
                     protected_text=text,
-                    status="mock",
+                    status="clean",
                     policy_id="TEST-001",
+                    residual_verified=True,
+                    detector_completion=True,
+                    policy_version="1.0.0",
+                    sdk_evidence=_make_test_evidence("TEST-001", "1.0.0"),
                 )
 
         adapter = CountingAdapter()

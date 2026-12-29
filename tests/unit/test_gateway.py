@@ -274,23 +274,32 @@ class TestGatewayExecutionProfile:
         assert gateway.is_protected_profile is False
 
     def test_gateway_with_privacy_adapter_is_protected_profile(self):
-        """Gateway with privacy adapter uses protected profile."""
+        """Gateway with real privacy adapter uses protected profile."""
         from sandiyudha.gateway.privacy_adapter import MockPrivacyAdapter
 
         policy = Policy()
         privacy_gate = MockPrivacyGate()
         mock_adapter = MockModelAdapter()
 
-        # Explicitly provide a privacy adapter - even MockPrivacyAdapter
-        # counts as "protected profile" if explicitly provided
+        # Create a custom adapter - anything that's not MockPrivacyAdapter
+        # counts as protected profile
+        class CustomPrivacyAdapter:
+            def protect(self, text: str):
+                from sandiyudha.gateway.privacy_adapter import PrivacyResult
+                return PrivacyResult(
+                    protected_text=text, status="clean", policy_id="TEST",
+                    entity_counts={}, residual_verified=True, detector_completion=True,
+                    policy_version="1.0.0", sdk_evidence=None,
+                )
+
         gateway = ModelGatewayFacade(
             policy=policy,
             privacy_gate=privacy_gate,
             mock_adapter=mock_adapter,
-            privacy_adapter=MockPrivacyAdapter(),  # Explicitly provided
+            privacy_adapter=CustomPrivacyAdapter(),  # Not MockPrivacyAdapter
         )
 
-        # When privacy_adapter is explicitly provided, it's protected profile
+        # Non-mock adapter means protected profile
         assert gateway.is_protected_profile is True
 
     def test_gateway_without_privacy_adapter_accepts_mock_status(self):
@@ -337,26 +346,41 @@ class TestGatewayExecutionProfile:
         assert gateway.is_protected_profile is False
 
     def test_execution_profile_not_class_name_based(self):
-        """Execution profile is NOT determined by adapter class name inspection."""
+        """Execution profile is determined by adapter type at construction time only."""
         from sandiyudha.gateway.privacy_adapter import MockPrivacyAdapter
 
         policy = Policy()
         privacy_gate = MockPrivacyGate()
         mock_adapter = MockModelAdapter()
 
-        # Create a custom adapter by subclassing MockPrivacyAdapter
-        class MyCustomPrivacyAdapter(MockPrivacyAdapter):
+        # Subclassing MockPrivacyAdapter makes it a mock profile still
+        class MyMockPrivacyAdapter(MockPrivacyAdapter):
             pass
 
-        # Even though this is a subclass of MockPrivacyAdapter,
-        # providing it explicitly makes it a protected profile
         gateway = ModelGatewayFacade(
             policy=policy,
             privacy_gate=privacy_gate,
             mock_adapter=mock_adapter,
-            privacy_adapter=MyCustomPrivacyAdapter(),
+            privacy_adapter=MyMockPrivacyAdapter(),
         )
 
-        # The gateway should use protected profile because an adapter was provided
-        # It should NOT check class names like "SandiRaksaTextPrivacyAdapter"
-        assert gateway.is_protected_profile is True
+        # Subclass of MockPrivacyAdapter is still mock profile
+        assert gateway.is_protected_profile is False
+
+    def test_explicit_mock_adapter_is_mock_profile(self):
+        """Explicitly providing MockPrivacyAdapter uses mock profile."""
+        from sandiyudha.gateway.privacy_adapter import MockPrivacyAdapter
+
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            privacy_adapter=MockPrivacyAdapter(),  # Explicitly provided
+        )
+
+        # MockPrivacyAdapter means mock profile, even when explicitly provided
+        assert gateway.is_protected_profile is False
