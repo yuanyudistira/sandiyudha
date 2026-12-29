@@ -7,6 +7,8 @@ and SandiRaksaReversiblePrivacyAdapter.
 
 from __future__ import annotations
 
+from importlib.util import find_spec
+
 import pytest
 
 from sandiyudha.gateway.privacy_adapter import (
@@ -64,6 +66,7 @@ class TestSandiRaksaTextPrivacyAdapterUnit:
         assert SandiRaksaTextPrivacyAdapter is not None
 
 
+@pytest.mark.skipif(find_spec("sandiraksa") is None, reason="SDK profile")
 class TestSandiRaksaReversiblePrivacyAdapterUnit:
     """Unit tests for SandiRaksaReversiblePrivacyAdapter."""
 
@@ -276,6 +279,7 @@ class TestSandiRaksaReversiblePrivacyAdapterUnit:
         assert exc_info.value.error_code == "INVALID_SCOPE_TYPE"
 
 
+@pytest.mark.skipif(find_spec("sandiraksa") is None, reason="SDK profile")
 class TestTokenizationBlockedPropagation:
     """Tests for TokenizationBlocked propagation."""
 

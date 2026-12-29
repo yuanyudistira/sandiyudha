@@ -25,9 +25,6 @@ from __future__ import annotations
 
 import time
 
-import pytest
-
-from sandiraksa.sdk import PrivacyScopeState
 from sandiyudha.contracts.mission import InteractionChannel, Principal, RunContext
 from sandiyudha.contracts.restoration import (
     RESTORATION_CAPABILITY,
@@ -36,7 +33,6 @@ from sandiyudha.contracts.restoration import (
 )
 from sandiyudha.gateway.privacy_scope import ReversiblePrivacyScope
 from sandiyudha.gateway.restoration_gate import RestorationGate
-
 
 # Canary values representing sensitive Indonesian PII
 # These MUST NEVER appear in test output, errors, or logs

@@ -107,6 +107,10 @@ class ActiveRun:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = field(default=None)
 
+    privacy_scope: object | None = field(default=None, repr=False)
+    pending_output: str | None = field(default=None, repr=False)
+    local_sink: object | None = field(default=None, repr=False)
+
     # Host-observed operation counts (not agent-reported)
     model_operations: int = field(default=0)
     model_attempts: int = 0

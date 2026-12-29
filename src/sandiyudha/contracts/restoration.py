@@ -10,9 +10,8 @@ SandiRaksa owns: token parsing, mapping lookup, decryption.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
-
 
 # Restoration capability identifier
 # Agents must have this capability granted to perform restoration
@@ -36,8 +35,8 @@ class RestorationDenialReason(StrEnum):
     SCOPE_REVOKED = "SCOPE_REVOKED"
     SCOPE_CLOSED = "SCOPE_CLOSED"
     SCOPE_INVALID = "SCOPE_INVALID"
-    TOKEN_NOT_FOUND = "TOKEN_NOT_FOUND"
-    TOKEN_MALFORMED = "TOKEN_MALFORMED"
+    TOKEN_NOT_FOUND = "TOKEN_NOT_FOUND"  # noqa: S105
+    TOKEN_MALFORMED = "TOKEN_MALFORMED"  # noqa: S105
     DECRYPTION_FAILED = "DECRYPTION_FAILED"
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
@@ -53,9 +52,11 @@ class RestorationRequest:
         run_id: Run identifier (must match current run).
     """
 
-    tokenized_text: str
+    tokenized_text: str = field(repr=False)
     scope_id: str
     run_id: str
+    purpose: str = ""
+    recipient: object = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)

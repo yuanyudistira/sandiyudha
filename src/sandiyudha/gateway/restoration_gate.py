@@ -44,13 +44,22 @@ class RestorationGate:
     - Safe error codes only (no sensitive data)
     """
 
-    def __init__(self, run_registry: ActiveRunRegistry | None = None) -> None:
+    def __init__(
+        self,
+        run_registry: ActiveRunRegistry | None = None,
+        policy=None,
+        privacy_policy=None,
+        local_sink=None,
+    ) -> None:
         """
         Initialize the restoration gate.
 
         Args:
             run_registry: Active run registry for run validation.
         """
+        self._policy = policy
+        self._privacy = privacy_policy
+        self._sink = local_sink
         self._run_registry = run_registry
 
     def set_run_registry(self, run_registry: ActiveRunRegistry) -> None:
@@ -145,6 +154,34 @@ class RestorationGate:
                 scope_id=scope_id,
             )
 
+        denied = RestorationDenied(RestorationDenialReason.SCOPE_INVALID, scope_id)
+        try:
+            run = self._run_registry.get_active(request.run_id)
+            run.limit_enforcer.check_all()
+            if (
+                run.run_id != scope.run_id
+                or run.mission_id != scope.mission_id
+                or run.privacy_scope is not scope
+                or request.scope_id != scope_id
+                or run.principal != run_context.principal
+                or not run.principal.authenticated
+                or run.agent_id != run_context.agent_id
+                or run.policy_version != self._policy.version
+                or run_context.policy_version != run.policy_version
+                or scope.policy_id != self._privacy.policy_id
+                or scope.policy_version != self._privacy.policy_version
+                or RESTORATION_CAPABILITY not in run.granted_capabilities
+                or RESTORATION_CAPABILITY not in self._policy.get_granted_capabilities(run.agent_id)
+                or request.purpose != "local-synthetic-result"
+                or not callable(self._sink)
+                or request.recipient is not self._sink
+                or run.local_sink is not self._sink
+                or request.tokenized_text != run.pending_output
+                or not scope.is_usable()
+            ):
+                return denied
+        except Exception:
+            return denied
         # All checks passed
         return None
 

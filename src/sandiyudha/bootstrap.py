@@ -67,7 +67,7 @@ class Application:
     status_projector: StatusProjector
 
 
-def compose(config: Config | None = None) -> Application:
+def compose(config: Config | None = None, *, local_sink=None) -> Application:
     """
     Wire all dependencies and return the application.
 
@@ -95,7 +95,7 @@ def compose(config: Config | None = None) -> Application:
     # F1B1-004: Protected proxy enabled when privacy mode is sandiraksa and litellm is configured
     protected_proxy_enabled = (
         config.model.mode == "litellm"
-        and config.privacy.mode == "sandiraksa"
+        and config.privacy.mode in ("sandiraksa", "reversible")
         and config.model.default_alias == PROXY_MODEL_ALIAS
     )
     permissions = (
@@ -109,6 +109,14 @@ def compose(config: Config | None = None) -> Application:
         else None
     )
 
+    reversible = config.privacy.mode == "reversible"
+    if reversible:
+        if not protected_proxy_enabled:
+            raise ConfigError("INVALID_REVERSIBLE_PROFILE")
+        permissions["allowed_capabilities"] = {
+            "demo.echo": {"tool:char_count"},
+            PROTECTED_PROXY_AGENT_ID: {"privacy:restore"},
+        }
     # Governance layer
     policy = Policy(
         version=config.policy.version,
@@ -129,7 +137,7 @@ def compose(config: Config | None = None) -> Application:
 
     # F1-B: Create privacy adapter based on config
     privacy_adapter: PrivacyAdapter
-    if config.privacy.mode == "sandiraksa":
+    if config.privacy.mode in ("sandiraksa", "reversible"):
         try:
             privacy_adapter = SandiRaksaTextPrivacyAdapter(
                 policy_id=config.privacy.sandiraksa.policy_id,
@@ -160,7 +168,7 @@ def compose(config: Config | None = None) -> Application:
         privacy_adapter=privacy_adapter,
         privacy_mode=config.privacy.mode,
         expected_privacy_policy=config.privacy.sandiraksa
-        if config.privacy.mode == "sandiraksa"
+        if config.privacy.mode in ("sandiraksa", "reversible")
         else None,
     )
 
@@ -196,6 +204,8 @@ def compose(config: Config | None = None) -> Application:
         policy=policy,
         registry=registry,
         evaluator=evaluator,
+        local_sink=local_sink if reversible else None,
+        reversible_policy=config.privacy.sandiraksa if reversible else None,
         audit_log=audit_log,
         run_registry=run_registry,
     )

@@ -113,7 +113,7 @@ class ReversiblePrivacyScope:
             raise ScopeLifecycleError("INVALID_POLICY_ID")
         if not policy_version:
             raise ScopeLifecycleError("INVALID_POLICY_VERSION")
-        if expires_in_seconds <= 0:
+        if not 0 < expires_in_seconds <= 86400:
             raise ScopeLifecycleError("INVALID_EXPIRY")
 
         # Create underlying SDK scope
@@ -133,6 +133,7 @@ class ReversiblePrivacyScope:
         )
 
         # Use monotonic clock for expiry enforcement
+        mapping_store.bind(sdk_scope)
         now = time.monotonic()
 
         return cls(
@@ -171,102 +172,20 @@ class ReversiblePrivacyScope:
 
         A scope is usable if it is ACTIVE and not expired.
         """
-        return self.sdk_scope.is_active() and not self.is_expired()
+        return self.sdk_scope.is_usable() and not self.is_expired()
 
-    def close(self) -> ReversiblePrivacyScope:
-        """
-        Close the scope and clear mappings.
-
-        Called on mission completion, failure, cancellation, or timeout.
-
-        Returns:
-            New ReversiblePrivacyScope with CLOSED status.
-
-        Raises:
-            ScopeLifecycleError: If transition is invalid.
-        """
+    def _transition(self, status):
         try:
-            new_sdk_scope = self.sdk_scope.close()
-        except InvalidScopeTransitionError as e:
-            raise ScopeLifecycleError(f"INVALID_TRANSITION_{e.from_state.value}") from None
+            self.sdk_scope.transition_to(status)
+        except InvalidScopeTransitionError:
+            raise ScopeLifecycleError("INVALID_TRANSITION") from None
+        return self
 
-        # Clear mappings on close
-        self.mapping_store.clear()
+    def close(self):
+        return self._transition(PrivacyScopeState.CLOSED)
 
-        return ReversiblePrivacyScope(
-            sdk_scope=new_sdk_scope,
-            mapping_store=self.mapping_store,
-            principal_id=self.principal_id,
-            mission_id=self.mission_id,
-            run_id=self.run_id,
-            policy_id=self.policy_id,
-            policy_version=self.policy_version,
-            created_monotonic=self.created_monotonic,
-            expires_monotonic=self.expires_monotonic,
-        )
+    def revoke(self):
+        return self._transition(PrivacyScopeState.REVOKED)
 
-    def revoke(self) -> ReversiblePrivacyScope:
-        """
-        Revoke the scope (administrative action).
-
-        Returns:
-            New ReversiblePrivacyScope with REVOKED status.
-
-        Raises:
-            ScopeLifecycleError: If transition is invalid.
-        """
-        try:
-            new_sdk_scope = self.sdk_scope.revoke()
-        except InvalidScopeTransitionError as e:
-            raise ScopeLifecycleError(f"INVALID_TRANSITION_{e.from_state.value}") from None
-
-        # Clear mappings on revoke
-        self.mapping_store.clear()
-
-        return ReversiblePrivacyScope(
-            sdk_scope=new_sdk_scope,
-            mapping_store=self.mapping_store,
-            principal_id=self.principal_id,
-            mission_id=self.mission_id,
-            run_id=self.run_id,
-            policy_id=self.policy_id,
-            policy_version=self.policy_version,
-            created_monotonic=self.created_monotonic,
-            expires_monotonic=self.expires_monotonic,
-        )
-
-    def expire(self) -> ReversiblePrivacyScope:
-        """
-        Mark the scope as expired.
-
-        Returns:
-            New ReversiblePrivacyScope with EXPIRED status.
-
-        Raises:
-            ScopeLifecycleError: If transition is invalid.
-        """
-        try:
-            new_sdk_scope = self.sdk_scope.expire()
-        except InvalidScopeTransitionError as e:
-            raise ScopeLifecycleError(f"INVALID_TRANSITION_{e.from_state.value}") from None
-
-        # Clear mappings on expire
-        self.mapping_store.clear()
-
-        return ReversiblePrivacyScope(
-            sdk_scope=new_sdk_scope,
-            mapping_store=self.mapping_store,
-            principal_id=self.principal_id,
-            mission_id=self.mission_id,
-            run_id=self.run_id,
-            policy_id=self.policy_id,
-            policy_version=self.policy_version,
-            created_monotonic=self.created_monotonic,
-            expires_monotonic=self.expires_monotonic,
-        )
-
-
-__all__ = [
-    "ReversiblePrivacyScope",
-    "ScopeLifecycleError",
-]
+    def expire(self):
+        return self._transition(PrivacyScopeState.EXPIRED)

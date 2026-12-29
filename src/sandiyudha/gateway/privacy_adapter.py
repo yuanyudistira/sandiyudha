@@ -42,7 +42,7 @@ class PrivacyResult:
     F1B1-003: Includes SDK evidence fields for gateway verification.
     """
 
-    protected_text: str
+    protected_text: str = field(repr=False)
     status: str  # "mock", "protected", "clean"
     policy_id: str
     entity_counts: dict[str, int] = field(default_factory=dict)
@@ -51,7 +51,7 @@ class PrivacyResult:
     detector_completion: bool = False
     policy_version: str = ""
     # SDK evidence object for binding to exact protected payload
-    sdk_evidence: ProtectionEvidence | None = None
+    sdk_evidence: ProtectionEvidence | TokenizationEvidence | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -252,12 +252,13 @@ class SandiRaksaReversiblePrivacyAdapter:
     def __init__(
         self,
         policy_id: str,
-        scope: "ReversiblePrivacyScope",
+        scope: ReversiblePrivacyScope,
         policy_version: str = "1.0.0",
         required_recognizers: frozenset[str] | None = None,
         max_input_bytes: int = 1_000_000,
         timeout_seconds: float = 30.0,
         strict_mode: bool = True,
+        cancellation_token=None,
     ) -> None:
         """
         Initialize SandiRaksa reversible privacy adapter.
@@ -312,6 +313,7 @@ class SandiRaksaReversiblePrivacyAdapter:
                 max_output_bytes=max_input_bytes * 2,
                 deadline_seconds=timeout_seconds,
                 strict_mode=strict_mode,
+                cancellation_token=cancellation_token,
             )
             self._engine = ReversibleTextPrivacyEngine(
                 policy=policy,
@@ -358,19 +360,22 @@ class SandiRaksaReversiblePrivacyAdapter:
         if evidence is not None and type(evidence) is not self._TokenizationEvidence:
             return PrivacyBlocked(reason_code="MALFORMED_EVIDENCE")
 
-        # Create a mock SDK evidence object for gateway validation
-        # This wraps TokenizationEvidence to match the PrivacyResult contract
-        sdk_evidence = _TokenizationEvidenceWrapper(evidence) if evidence else None
-
+        if (
+            evidence is None
+            or result.scope_id != self._scope.scope_id
+            or evidence.scope_id != self._scope.scope_id
+            or evidence.protection_mode != "reversible"
+        ):
+            return PrivacyBlocked(reason_code="INVALID_SCOPE_EVIDENCE")
         return PrivacyResult(
             protected_text=result.tokenized_text,
             status="protected" if result.entity_counts else "clean",
             policy_id=result.policy_id,
             entity_counts=dict(result.entity_counts),
-            residual_verified=True,  # Tokenization includes residual verification
-            detector_completion=True,
+            residual_verified=evidence.residual_verified,
+            detector_completion=evidence.detector_completion,
             policy_version=self._policy_version,
-            sdk_evidence=sdk_evidence,
+            sdk_evidence=evidence,
         )
 
     def protect(self, text: str) -> PrivacyResult | PrivacyBlocked:
@@ -380,59 +385,6 @@ class SandiRaksaReversiblePrivacyAdapter:
         This is an alias for protect_reversible() to maintain protocol compatibility.
         """
         return self.protect_reversible(text)
-
-
-class _TokenizationEvidenceWrapper:
-    """
-    Wrapper to adapt TokenizationEvidence to ProtectionEvidence interface.
-
-    This allows the gateway's evidence validation to work with tokenization results.
-    """
-
-    def __init__(self, evidence: "TokenizationEvidence") -> None:
-        self._evidence = evidence
-
-    @property
-    def policy_id(self) -> str:
-        return self._evidence.policy_id
-
-    @property
-    def policy_version(self) -> str:
-        return self._evidence.policy_version
-
-    @property
-    def detector_completion(self) -> bool:
-        return True  # Tokenization always requires detector completion
-
-    @property
-    def required_recognizers(self) -> frozenset[str]:
-        # TokenizationEvidence doesn't track required_recognizers directly
-        # Return empty set - gateway should validate via policy config
-        return frozenset()
-
-    @property
-    def recognizers_completed(self) -> frozenset[str]:
-        return self._evidence.recognizers_completed
-
-    @property
-    def residual_recognizers_completed(self) -> frozenset[str]:
-        return self._evidence.recognizers_completed  # Same as initial scan
-
-    @property
-    def residual_verified(self) -> bool:
-        return self._evidence.residual_verified
-
-    @property
-    def payload_format(self) -> str:
-        return "text"
-
-    @property
-    def payload_sha256(self) -> str:
-        return self._evidence.payload_sha256
-
-    @property
-    def protected_at(self) -> str:
-        return self._evidence.tokenized_at
 
 
 # Type hint import for docstrings

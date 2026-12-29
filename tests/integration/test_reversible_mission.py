@@ -23,8 +23,8 @@ from __future__ import annotations
 import re
 
 import pytest
-
 from sandiraksa.sdk import PrivacyScopeState, restore
+
 from sandiyudha.contracts.mission import InteractionChannel, Principal, RunContext
 from sandiyudha.contracts.restoration import RESTORATION_CAPABILITY, RestorationRequest
 from sandiyudha.gateway.privacy_adapter import (
@@ -33,7 +33,6 @@ from sandiyudha.gateway.privacy_adapter import (
 )
 from sandiyudha.gateway.privacy_scope import ReversiblePrivacyScope
 from sandiyudha.gateway.restoration_gate import RestorationGate
-
 
 # Token pattern for verification
 TOKEN_PATTERN = re.compile(r"\[\[SR_[A-Z][A-Z0-9_]{1,31}_[a-f0-9]{32}\]\]")
@@ -85,9 +84,7 @@ class TestReversibleMissionEndToEnd:
         """
         # Test data with various PII types
         original_text = (
-            "Contact: john.doe@example.com, "
-            "Phone: +62812345678901, "
-            "ID: 3171231505950001"
+            "Contact: john.doe@example.com, Phone: +62812345678901, ID: 3171231505950001"
         )
         email_pii = "john.doe@example.com"
         phone_pii = "+62812345678901"
@@ -146,8 +143,26 @@ class TestReversibleMissionEndToEnd:
         )
 
         authorization = gate.authorize_restoration(request, context, scope)
-        assert authorization is None, f"Authorization failed: {authorization}"
+        assert authorization is not None  # Unregistered caller
 
+        # Standalone SDK roundtrip is covered separately. No restoration on denial.
+        scope.close()
+        assert not scope.is_usable() and not scope.mapping_store.count
+
+    def test_sdk_roundtrip(self):
+        scope = ReversiblePrivacyScope.create_scope(
+            principal=_make_principal(),
+            mission_id="m",
+            run_id="r",
+            policy_id="TEST",
+            policy_version="1.0.0",
+        )
+        original_text = (
+            "Contact: john.doe@example.com, Phone: +62812345678901, ID: 3171231505950001"
+        )
+        tokenized_text = (
+            SandiRaksaReversiblePrivacyAdapter("TEST", scope).protect(original_text).protected_text
+        )
         # 6. Restore output
         restoration_result = restore(
             tokenized_text=tokenized_text,
@@ -460,3 +475,227 @@ class TestScopeIsolation:
 
         # Should fail - token not found in scope 2's store
         assert isinstance(restore_result, RestorationDenied)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "success",
+        "residual",
+        "malformed",
+        "capability",
+        "tamper",
+        "cancel",
+        "scope",
+        "sink",
+        "recheck",
+        "wrong_purpose",
+        "wrong_recipient",
+        "wrong_binding",
+        "policy",
+        "capacity",
+        "forged_mode",
+        "forged_scope",
+        "incomplete",
+        "unknown",
+        "mixed",
+        "internal",
+        "oversize",
+        "cancel_partial",
+    ],
+)
+def test_governed_http(fault, monkeypatch, caplog):
+    import json
+    from dataclasses import replace
+
+    from sandiraksa.sdk import ReversibleTextPrivacyEngine
+
+    from sandiyudha.agents.demo.protected_proxy import PROTECTED_PROXY_AGENT_ID
+    from sandiyudha.bootstrap import compose
+    from tests.integration.test_protected_http_mission import (
+        completion,
+        http_endpoint,
+        protected_proxy_config,
+    )
+
+    delivered = []
+    scopes = []
+    create = ReversiblePrivacyScope.create_scope
+
+    def capture(**kw):
+        if fault == "capacity":
+            kw["max_mappings"] = 1
+        scope = create(**kw)
+        if fault in ("internal", "cancel_partial"):
+            put = scope.mapping_store.store_or_get
+
+            def after(*args):
+                result = put(*args)
+                if fault == "internal":
+                    raise RuntimeError("private_detector_error")
+                app.run_registry.get_active(scope.run_id).limit_enforcer.cancel()
+                return result
+
+            monkeypatch.setattr(scope.mapping_store, "store_or_get", after)
+        scopes.append(scope)
+        return scope
+
+    monkeypatch.setattr(ReversiblePrivacyScope, "create_scope", capture)
+    scans = []
+    if fault == "residual":
+        initialize = ReversibleTextPrivacyEngine.__init__
+
+        def setup(self, *args, **kwargs):
+            initialize(self, *args, **kwargs)
+            rec = next(
+                r
+                for r in self._detection_engine.registry.get_for_entities(["EMAIL_ADDRESS"])
+                if r.name == "regex"
+            )
+            analyze = rec.analyze
+
+            def fail_second(*a, **kw):
+                scans.append(1)
+                if len(scans) == 2:
+                    raise RuntimeError("private_detector_error")
+                return analyze(*a, **kw)
+
+            monkeypatch.setattr(rec, "analyze", fail_second)
+
+        monkeypatch.setattr(ReversibleTextPrivacyEngine, "__init__", setup)
+    if fault in ("wrong_purpose", "wrong_recipient", "wrong_binding", "recheck"):
+        authorize = RestorationGate.authorize_restoration
+
+        def check(self, request, context, scope):
+            if fault == "wrong_purpose":
+                request = replace(request, purpose="history")
+            if fault == "wrong_recipient":
+                request = replace(request, recipient=print)
+            if fault == "wrong_binding":
+                request = replace(request, scope_id="foreign")
+            if fault == "recheck":
+                scans.append(1)
+                if len(scans) == 2:
+                    app.run_registry.get_active(scope.run_id).limit_enforcer.cancel()
+            return authorize(self, request, context, scope)
+
+        monkeypatch.setattr(RestorationGate, "authorize_restoration", check)
+    if fault in ("forged_mode", "forged_scope", "incomplete", "unknown", "mixed"):
+        from hashlib import sha256
+
+        protect = SandiRaksaReversiblePrivacyAdapter.protect
+
+        def forge(self, text):
+            r = protect(self, text)
+            payload = r.protected_text
+            ev = r.sdk_evidence
+            if fault == "forged_mode":
+                ev = replace(ev, protection_mode="irreversible")
+            if fault == "forged_scope":
+                ev = replace(ev, scope_id="other")
+            if fault == "incomplete":
+                ev = replace(ev, residual_recognizers_completed=frozenset())
+            if fault == "unknown":
+                payload += " [[SR_EMAIL_" + "0" * 32 + "]]"
+            if fault == "mixed":
+                payload += " [[SR_BAD]]"
+            return replace(
+                r,
+                protected_text=payload,
+                sdk_evidence=replace(ev, payload_sha256=sha256(payload.encode()).hexdigest()),
+            )
+
+        monkeypatch.setattr(SandiRaksaReversiblePrivacyAdapter, "protect", forge)
+    if fault == "tamper":
+        protect = SandiRaksaReversiblePrivacyAdapter.protect
+        monkeypatch.setattr(
+            SandiRaksaReversiblePrivacyAdapter,
+            "protect",
+            lambda self, text: replace(protect(self, text), protected_text="forged"),
+        )
+
+    def reply(raw):
+        msg = json.loads(raw)["messages"][0]["content"]
+        token = next(t for t in TOKEN_PATTERN.findall(msg) if "EMAIL" in t)
+        run = app.run_registry.get_active(scopes[0].run_id)
+        if fault == "policy":
+            run.policy_version = "stale"
+        if fault == "cancel":
+            run.limit_enforcer.cancel()
+        if fault == "capability":
+            run.granted_capabilities = frozenset()
+        if fault == "scope":
+            scopes[0].revoke()
+        if fault == "malformed":
+            token += " [[SR_BAD]]"
+        return json.dumps(completion(content=token)).encode()
+
+    with http_endpoint(body=reply) as (url, calls):
+        cfg = protected_proxy_config(url, api_key="synthetic-test-key")
+        cfg = replace(cfg, privacy=replace(cfg.privacy, mode="reversible"))
+        if fault == "oversize":
+            cfg = replace(
+                cfg,
+                privacy=replace(
+                    cfg.privacy, sandiraksa=replace(cfg.privacy.sandiraksa, max_input_bytes=5)
+                ),
+            )
+        app = compose(cfg, local_sink=None if fault == "sink" else delivered.append)
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
+    assert len(scopes) == 1
+    assert not scopes[0].is_usable() and scopes[0].mapping_store.count == 0
+    if fault in ("residual", "recheck"):
+        assert len(scans) == 2
+    assert len(calls) == (
+        0
+        if fault
+        in (
+            "residual",
+            "tamper",
+            "capacity",
+            "forged_mode",
+            "forged_scope",
+            "incomplete",
+            "unknown",
+            "mixed",
+            "internal",
+            "oversize",
+            "cancel_partial",
+        )
+        else 1
+    )
+    assert outcome.is_success == (fault == "success")
+    assert delivered == (["synthetic.person@test.local"] if fault == "success" else [])
+    surfaces = repr((calls, outcome, app.audit_log.get_all_events())) + caplog.text
+    surfaces += app.status_projector.format_diagnostic_status(outcome.mission, outcome.result)
+    surfaces += app.status_projector.format_run_result(outcome.result)
+    assert app.run_registry.active_count == 0
+    for value in (
+        "synthetic.person@test.local",
+        "3171231505950001",
+        "+628123456789",
+        "private_detector_error",
+    ):
+        assert value not in surfaces
+    if calls:
+        messages = json.loads(calls[0]["body"])["messages"]
+        assert [m["role"] for m in messages] == ["system", "user", "assistant"]
+        assert all(TOKEN_PATTERN.search(m["content"]) for m in messages)
+
+
+@pytest.mark.parametrize(("goal", "data"), [("other", {}), ("synthetic", {"text": "other"})])
+def test_reversible_admission(goal, data):
+    from dataclasses import replace
+
+    from sandiyudha.agents.demo.protected_proxy import PROTECTED_PROXY_AGENT_ID
+    from sandiyudha.bootstrap import compose
+    from sandiyudha.runtime.mission_service import MissionDenied
+    from tests.integration.test_protected_http_mission import http_endpoint, protected_proxy_config
+
+    with http_endpoint() as (url, calls):
+        cfg = protected_proxy_config(url, api_key="synthetic-test-key")
+        cfg = replace(cfg, privacy=replace(cfg.privacy, mode="reversible"))
+        app = compose(cfg)
+        with pytest.raises(MissionDenied, match="SYNTHETIC_WORKLOAD_REQUIRED"):
+            app.mission_service.execute(goal, PROTECTED_PROXY_AGENT_ID, data)
+        assert not calls and not app.run_registry.active_count

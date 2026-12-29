@@ -13,9 +13,6 @@ from __future__ import annotations
 
 import time
 
-import pytest
-
-from sandiraksa.sdk import PrivacyScopeState
 from sandiyudha.contracts.mission import InteractionChannel, Principal, RunContext
 from sandiyudha.contracts.restoration import (
     RESTORATION_CAPABILITY,
@@ -99,7 +96,7 @@ class TestCapabilityCheck:
         assert result is not None
         assert result.reason_code == RestorationDenialReason.MISSING_CAPABILITY
 
-    def test_with_capability_passes_check(self):
+    def test_with_capability_without_registry_denied(self):
         """Having privacy:restore capability passes this check."""
         gate = RestorationGate()
         scope = _make_scope()
@@ -109,7 +106,7 @@ class TestCapabilityCheck:
         result = gate.authorize_restoration(request, context, scope)
 
         # Should pass (None means authorized)
-        assert result is None
+        assert result.reason_code == RestorationDenialReason.SCOPE_INVALID
 
 
 class TestPrincipalMatch:
@@ -127,7 +124,7 @@ class TestPrincipalMatch:
         assert result is not None
         assert result.reason_code == RestorationDenialReason.PRINCIPAL_MISMATCH
 
-    def test_principal_match_passes(self):
+    def test_principal_match_without_registry_denied(self):
         """Matching principal passes this check."""
         gate = RestorationGate()
         scope = _make_scope(principal_id="same-user")
@@ -136,7 +133,7 @@ class TestPrincipalMatch:
 
         result = gate.authorize_restoration(request, context, scope)
 
-        assert result is None
+        assert result.reason_code == RestorationDenialReason.SCOPE_INVALID
 
 
 class TestMissionMatch:
@@ -154,7 +151,7 @@ class TestMissionMatch:
         assert result is not None
         assert result.reason_code == RestorationDenialReason.MISSION_MISMATCH
 
-    def test_mission_match_passes(self):
+    def test_mission_match_without_registry_denied(self):
         """Matching mission passes this check."""
         gate = RestorationGate()
         scope = _make_scope(mission_id="same-mission")
@@ -163,7 +160,7 @@ class TestMissionMatch:
 
         result = gate.authorize_restoration(request, context, scope)
 
-        assert result is None
+        assert result.reason_code == RestorationDenialReason.SCOPE_INVALID
 
 
 class TestSessionMatch:
@@ -181,7 +178,7 @@ class TestSessionMatch:
         assert result is not None
         assert result.reason_code == RestorationDenialReason.SESSION_MISMATCH
 
-    def test_session_match_passes(self):
+    def test_session_match_without_registry_denied(self):
         """Matching session passes this check."""
         gate = RestorationGate()
         scope = _make_scope(run_id="same-run")
@@ -190,7 +187,7 @@ class TestSessionMatch:
 
         result = gate.authorize_restoration(request, context, scope)
 
-        assert result is None
+        assert result.reason_code == RestorationDenialReason.SCOPE_INVALID
 
 
 class TestScopeStateCheck:
@@ -253,7 +250,7 @@ class TestScopeStateCheck:
         assert result is not None
         assert result.reason_code == RestorationDenialReason.SCOPE_EXPIRED
 
-    def test_active_scope_passes(self):
+    def test_active_scope_without_registry_denied(self):
         """Active, non-expired scope passes this check."""
         gate = RestorationGate()
         scope = _make_scope(expires_in_seconds=3600.0)
@@ -263,13 +260,13 @@ class TestScopeStateCheck:
 
         result = gate.authorize_restoration(request, context, scope)
 
-        assert result is None
+        assert result.reason_code == RestorationDenialReason.SCOPE_INVALID
 
 
 class TestCombinedAuthorization:
     """Tests for complete authorization flow."""
 
-    def test_all_checks_pass_returns_none(self):
+    def test_context_without_registry_denied(self):
         """When all checks pass, returns None (authorized)."""
         gate = RestorationGate()
         scope = _make_scope(
@@ -287,7 +284,7 @@ class TestCombinedAuthorization:
 
         result = gate.authorize_restoration(request, context, scope)
 
-        assert result is None
+        assert result.reason_code == RestorationDenialReason.SCOPE_INVALID
 
     def test_first_failure_stops_checks(self):
         """Authorization stops at first failure."""

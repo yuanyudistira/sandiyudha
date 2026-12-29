@@ -8,11 +8,10 @@ state transitions, and monotonic clock usage.
 from __future__ import annotations
 
 import time
-from unittest.mock import patch
 
 import pytest
-
 from sandiraksa.sdk import PrivacyScopeState
+
 from sandiyudha.contracts.mission import InteractionChannel, Principal
 from sandiyudha.gateway.privacy_scope import ReversiblePrivacyScope, ScopeLifecycleError
 
@@ -296,8 +295,7 @@ class TestScopeExpiry:
 
         assert scope.is_expired() is True
         assert scope.is_usable() is False
-        # Status remains ACTIVE until explicitly transitioned
-        assert scope.status == PrivacyScopeState.ACTIVE
+        assert scope.status == PrivacyScopeState.EXPIRED
 
 
 class TestScopeStateTransitions:
@@ -494,8 +492,8 @@ class TestScopeImmutability:
         with pytest.raises(AttributeError):
             scope.mission_id = "hacked"  # type: ignore
 
-    def test_state_transition_returns_new_scope(self):
-        """State transitions return new scope instances."""
+    def test_state_transition_invalidates_retained_scope(self):
+        """All references see the terminal state."""
         principal = _make_principal()
 
         scope = ReversiblePrivacyScope.create_scope(
@@ -508,12 +506,10 @@ class TestScopeImmutability:
 
         closed_scope = scope.close()
 
-        # Original scope is unchanged
-        assert scope.status == PrivacyScopeState.ACTIVE
+        assert scope.status == PrivacyScopeState.CLOSED
         assert closed_scope.status == PrivacyScopeState.CLOSED
 
-        # Different objects
-        assert scope is not closed_scope
+        assert scope is closed_scope
 
     def test_scope_preserves_attributes_on_transition(self):
         """State transitions preserve all scope attributes."""

@@ -130,6 +130,8 @@ class MissionService:
         evaluator: Evaluator,
         audit_log: AuditLog,
         run_registry: ActiveRunRegistry | None = None,
+        local_sink=None,
+        reversible_policy=None,
     ):
         """
         Initialize the mission service.
@@ -141,6 +143,8 @@ class MissionService:
             audit_log: Audit log for recording events.
             run_registry: Active run registry (creates default if None).
         """
+        self._local_sink = local_sink
+        self._reversible_policy = reversible_policy
         self._policy = policy
         self._registry = registry
         self._evaluator = evaluator
@@ -237,6 +241,8 @@ class MissionService:
         self._validate_principal(principal)
 
         # Create mission
+        if self._reversible_policy is not None and (goal != "synthetic" or input_data != {}):
+            raise MissionDenied("SYNTHETIC_WORKLOAD_REQUIRED")
         mission = Mission(goal=goal)
 
         # Use default limits if not provided
@@ -280,6 +286,7 @@ class MissionService:
                 limit_enforcer=limit_enforcer,
             )
 
+            active_run.local_sink = self._local_sink
             self._audit_log.bind_host_identity(mission.mission_id, active_run.run_id)
 
             # Create run context with host-established values
@@ -353,6 +360,8 @@ class MissionService:
                 self._transition_mission(mission, MissionStatus.FAILED)
                 self._run_registry.complete(active_run.run_id, RunState.FAILED)
             elif result.status == AgentStatus.SUCCEEDED:
+                if self._reversible_policy is not None:
+                    self._deliver(active_run, context)
                 self._transition_mission(mission, MissionStatus.SUCCEEDED)
                 self._run_registry.complete(active_run.run_id, RunState.COMPLETED)
             elif result.status == AgentStatus.DENIED:
@@ -534,10 +543,45 @@ class MissionService:
             )
 
         finally:
+            if active_run:
+                scope = active_run.privacy_scope
+                active_run.local_sink = active_run.pending_output = active_run.privacy_scope = None
+                if scope and scope.sdk_scope.is_active():
+                    scope.close()
             self._audit_log.release_host_identity(
                 mission.mission_id,
                 active_run.run_id if active_run else "",
             )
+
+    def _deliver(self, run, context):
+        from sandiraksa.sdk import RestorationResult, restore
+
+        from sandiyudha.contracts.restoration import RestorationRequest
+        from sandiyudha.gateway.restoration_gate import RestorationGate
+
+        scope = run.privacy_scope
+        if scope is None or not run.pending_output:
+            raise MissionDenied("RESTORATION_DENIED")
+        request = RestorationRequest(
+            run.pending_output,
+            scope.scope_id,
+            run.run_id,
+            "local-synthetic-result",
+            self._local_sink,
+        )
+        gate = RestorationGate(
+            self._run_registry, self._policy, self._reversible_policy, self._local_sink
+        )
+        if gate.authorize_restoration(request, context, scope):
+            raise MissionDenied("RESTORATION_DENIED")
+        restored = restore(request.tokenized_text, scope.sdk_scope, scope.mapping_store)
+        if (
+            not isinstance(restored, RestorationResult)
+            or restored.tokens_restored != 1
+            or gate.authorize_restoration(request, context, scope)
+        ):
+            raise MissionDenied("RESTORATION_DENIED")
+        self._local_sink(str(restored.restored_text))
 
     def _evaluate_with_host_evidence(
         self,
