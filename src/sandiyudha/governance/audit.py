@@ -2,7 +2,7 @@
 Audit logging for SandiYudha.
 
 Implements append-only metadata logging. NEVER logs payloads or secrets.
-In-memory adapter for F0 - durable storage in later milestones.
+Bounded in-memory observations and optional durable host event projection.
 
 F0-005 remediation: Allowlisted metadata keys and reason codes only.
 Invalid values are replaced with safe placeholders, never echoed.
@@ -30,8 +30,7 @@ class AuditLog:
     - F0-005: Only allowlisted metadata keys accepted
     - F0-005: Invalid values replaced, never echoed in exceptions
 
-    F0 uses in-memory storage. Not tamper-resistant.
-    Future milestones implement durable, tamper-evident storage.
+    Durable metadata is written synchronously for registered runs.
     """
 
     # F0-005: Allowlisted metadata keys
@@ -119,6 +118,7 @@ class AuditLog:
         if max_events < 1:
             raise ValueError("max_events must be >= 1")
 
+        self.repository = None
         self._max_events = max_events
         self._events: deque[AuditEvent] = deque(maxlen=max_events)
         self._event_count = 0
@@ -160,6 +160,29 @@ class AuditLog:
             for key, value in event.metadata.items()
             if value in self._METADATA_VALUES.get(key, ())
         }
+        if (
+            self.repository is not None
+            and event.run_id in self._run_ids
+            and event.event_type
+            in {
+                EventType.MODEL_REQUEST,
+                EventType.MODEL_RESPONSE,
+                EventType.MODEL_DENIED,
+                EventType.MODEL_FAILED,
+                EventType.TOOL_COMPLETED,
+                EventType.TOOL_DENIED,
+                EventType.PRIVACY_CHECKED,
+                EventType.PRIVACY_DENIED,
+                EventType.RESTORATION_AUTHORIZED,
+                EventType.RESTORATION_COMPLETED,
+                EventType.LOCAL_DELIVERY_STARTED,
+                EventType.LOCAL_DELIVERY_COMPLETED,
+                EventType.LOCAL_DELIVERY_FAILED,
+                EventType.PRIVACY_CLEANED,
+                EventType.PRIVACY_CLEANUP_FAILED,
+            }
+        ):
+            self.repository.record(event.run_id, event.event_type)
         self._events.append(
             AuditEvent(
                 event_type=event.event_type,
@@ -354,7 +377,29 @@ class AuditLog:
             )
         )
 
+    def log_privacy_denied(self, run_id: str, policy_version: str) -> None:
+        if self.repository is not None:
+            self.append(
+                AuditEvent(
+                    event_type=EventType.PRIVACY_DENIED,
+                    run_id=run_id,
+                    policy_version=policy_version,
+                    decision="denied",
+                )
+            )
+
     def log_model_attempt(self, run_id: str, policy_version: str) -> None:
+        if self.repository is not None:
+            if run_id not in self._run_ids:
+                raise ValueError("AUDIT_IDENTITY_UNBOUND")
+            self.append(
+                AuditEvent(
+                    event_type=EventType.PRIVACY_CHECKED,
+                    run_id=run_id,
+                    decision="completed",
+                    policy_version=policy_version,
+                )
+            )
         self.append(
             AuditEvent(
                 event_type=EventType.MODEL_REQUEST,

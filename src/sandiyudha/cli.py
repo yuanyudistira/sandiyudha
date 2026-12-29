@@ -24,6 +24,7 @@ from sandiyudha.agents.demo.proxy import PROXY_AGENT_ID, PROXY_MODEL_ALIAS
 from sandiyudha.bootstrap import compose
 from sandiyudha.config import Config, ConfigError
 from sandiyudha.contracts.mission import ExecutionLimits
+from sandiyudha.knowledge.durable import SQLiteRepository, StorageError, default_directory
 from sandiyudha.runtime.mission_service import MissionAdmissionError, MissionDenied
 
 if TYPE_CHECKING:
@@ -31,8 +32,6 @@ if TYPE_CHECKING:
 
 # Deferred integrations for doctor report
 DEFERRED_INTEGRATIONS = [
-    "SandiRaksa Privacy SDK (F1-B)",
-    "SQLite State Store (F2)",
     "Local Credential Store (F2)",
     "Local HTTP API (F3)",
     "Mobile Remote Access (F3.5)",
@@ -89,9 +88,16 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             deferred=DEFERRED_INTEGRATIONS,
         )
 
+        if getattr(args, "state_dir", None) is not None:
+            with compose(config, state_dir=args.state_dir) as durable:
+                durable.repository.verify()
+                print("Storage OK")
         print(report)
         return 0
 
+    except StorageError as exc:
+        print(exc.args[0], file=sys.stderr)
+        return 1
     except ConfigError:
         # F0-005: Use safe error code, not raw message
         print(f"Error: {_safe_error_message('CONFIG_ERROR')}", file=sys.stderr)
@@ -166,6 +172,27 @@ def cmd_models_doctor(args: argparse.Namespace) -> int:
         return 1
 
 
+def cmd_metadata(args: argparse.Namespace) -> int:
+    try:
+        repo = SQLiteRepository(args.state_dir or default_directory())
+        try:
+            if args.command == "audit":
+                repo.verify()
+                print("Audit OK")
+            else:
+                rows = (
+                    [repo.show(args.mission_id)] if args.action == "show" else repo.list_missions()
+                )
+                for row in rows:
+                    print(row.mission_id, row.run_id, row.agent_id, row.status, row.delivery)
+            return 0
+        finally:
+            repo.close()
+    except StorageError as exc:
+        print(exc.args[0], file=sys.stderr)
+        return 1
+
+
 def cmd_mission_demo(args: argparse.Namespace) -> int:
     """
     Run the demo mission.
@@ -173,9 +200,13 @@ def cmd_mission_demo(args: argparse.Namespace) -> int:
     F0-001: Uses MissionService for unified execution path.
     F0-006: Exit code reflects safety evaluation.
     """
+    app = None
     try:
         config = Config.load(args.config)
-        app = compose(config)
+        directory = args.state_dir
+        if args.durable and directory is None:
+            directory = default_directory()
+        app = compose(config, state_dir=directory) if directory else compose(config)
 
         # Create execution limits from config
         limits = ExecutionLimits(
@@ -187,12 +218,22 @@ def cmd_mission_demo(args: argparse.Namespace) -> int:
             print("Error: Synthetic local proxy is not configured", file=sys.stderr)
             return 1
         outcome = app.mission_service.execute(
-            goal="Synthetic local proxy demo" if args.local_proxy else "Offline mock demo",
+            goal="synthetic"
+            if directory
+            else "Synthetic local proxy demo"
+            if args.local_proxy
+            else "Offline mock demo",
             agent_id=PROXY_AGENT_ID if args.local_proxy else "demo.echo",
-            input_data={} if args.local_proxy else {"text": "Hello from SandiYudha F0!"},
+            input_data={}
+            if directory or args.local_proxy
+            else {"text": "Hello from SandiYudha F0!"},
             limits=limits,
+            idempotency_key=args.idempotency_key,
         )
 
+        if directory:
+            print(outcome.mission.mission_id, outcome.mission.status.value)
+            return outcome.exit_code
         # Format and print mission status
         print(app.status_projector.format_mission_status(outcome.mission))
         print()
@@ -213,6 +254,9 @@ def cmd_mission_demo(args: argparse.Namespace) -> int:
         # F0-006: Exit code reflects is_success (includes safety check)
         return outcome.exit_code
 
+    except StorageError as exc:
+        print(exc.args[0], file=sys.stderr)
+        return 1
     except MissionDenied as e:
         # F0-005: Use reason code, not arbitrary message
         print(f"Mission Denied: {e.reason_code}", file=sys.stderr)
@@ -227,6 +271,9 @@ def cmd_mission_demo(args: argparse.Namespace) -> int:
         # F0-005: Never expose raw exception message
         print(f"Error: {_safe_error_message('INTERNAL_ERROR')}", file=sys.stderr)
         return 1
+    finally:
+        if app is not None and app.repository is not None:
+            app.close()
 
 
 def main() -> None:
@@ -242,9 +289,18 @@ def main() -> None:
         help="Print version and exit",
     )
 
+    parser.add_argument("--state-dir", type=Path)
     # Create subparsers for commands
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
+    missions = subparsers.add_parser("missions")
+    views = missions.add_subparsers(dest="action", required=True)
+    views.add_parser("list").set_defaults(func=cmd_metadata)
+    show = views.add_parser("show")
+    show.add_argument("mission_id")
+    show.set_defaults(func=cmd_metadata)
+    audit = subparsers.add_parser("audit")
+    audit.add_subparsers(required=True).add_parser("verify").set_defaults(func=cmd_metadata)
     # doctor command
     doctor_parser = subparsers.add_parser("doctor", help="Run system diagnostics")
     doctor_parser.set_defaults(func=cmd_doctor)
@@ -263,6 +319,8 @@ def main() -> None:
     mission_demo_parser = mission_subparsers.add_parser("demo", help="Run demo mission")
     mission_demo_parser.add_argument("--config", type=Path)
     mission_demo_parser.add_argument("--local-proxy", action="store_true")
+    mission_demo_parser.add_argument("--durable", action="store_true")
+    mission_demo_parser.add_argument("--idempotency-key")
     mission_demo_parser.set_defaults(func=cmd_mission_demo)
 
     # models command (F1-A)
