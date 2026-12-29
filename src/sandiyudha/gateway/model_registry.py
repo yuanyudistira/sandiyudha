@@ -151,6 +151,18 @@ class ModelRegistry:
             timeout_seconds=30.0,
             enabled=True,
         ),
+        # F1B1-004: Local fast model with privacy protection (via LiteLLM)
+        # Used by ProtectedSyntheticDemoAgent for protected HTTP mission testing
+        ModelRegistration(
+            alias="local-fast-protected",
+            destination=DestinationType.LOCAL,
+            backend=BackendType.LITELLM,
+            backend_model="sandiyudha-synthetic",  # Same backend as local-fast
+            capabilities=frozenset({ModelCapability.CHAT}),
+            allowed_classifications=frozenset({"PUBLIC", "INTERNAL"}),
+            timeout_seconds=30.0,
+            enabled=True,
+        ),
         # Local reasoning model (via LiteLLM)
         ModelRegistration(
             alias="local-reasoning",

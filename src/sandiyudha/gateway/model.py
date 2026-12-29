@@ -16,6 +16,11 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from sandiyudha.agents.demo.protected_proxy import (
+    PROTECTED_PROXY_AGENT_ID,
+    PROTECTED_PROXY_MODEL_ALIAS,
+    PROTECTED_PROXY_PURPOSE,
+)
 from sandiyudha.agents.demo.proxy import (
     PROXY_AGENT_ID,
     PROXY_MODEL_ALIAS,
@@ -239,7 +244,8 @@ class ModelGatewayFacade:
 
             # Determine if we're running with a real privacy adapter (not MockPrivacyAdapter)
             # Mock privacy adapter is acceptable and doesn't require evidence validation
-            is_sandiraksa_adapter = type(self._privacy_adapter).__name__ == "SandiRaksaTextPrivacyAdapter"
+            adapter_name = type(self._privacy_adapter).__name__
+            is_sandiraksa_adapter = adapter_name == "SandiRaksaTextPrivacyAdapter"
 
             for message in backend_request.messages:
                 result = self._privacy_adapter.protect(message.content)
@@ -364,6 +370,18 @@ class ModelGatewayFacade:
     def _validate_synthetic_workload(request: ModelRequest, run: ActiveRun) -> None:
         if request.classification in (Classification.RESTRICTED, Classification.SECRET):
             raise ModelDenied("CLASSIFICATION_DENIED")
+        # F1B1-004: Allow protected proxy agent with multi-role messages
+        if (
+            run.agent_id == PROTECTED_PROXY_AGENT_ID
+            and request.model_alias == PROTECTED_PROXY_MODEL_ALIAS
+            and request.purpose == PROTECTED_PROXY_PURPOSE
+            and request.classification == Classification.INTERNAL
+            and len(request.messages) >= 1
+        ):
+            # Protected proxy is allowed with multi-role messages
+            # Privacy adapter will process all messages
+            return
+        # Existing local proxy validation
         if (
             run.agent_id != PROXY_AGENT_ID
             or request.model_alias != PROXY_MODEL_ALIAS
@@ -383,6 +401,11 @@ class ModelGatewayFacade:
             and (
                 model_alias == "mock"
                 or (model_alias == PROXY_MODEL_ALIAS and self._litellm_adapter is not None)
+                # F1B1-004: Include protected proxy model alias
+                or (
+                    model_alias == PROTECTED_PROXY_MODEL_ALIAS
+                    and self._litellm_adapter is not None
+                )
             )
         )
 

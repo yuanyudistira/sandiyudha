@@ -235,12 +235,14 @@ class TestModelRegistry:
 
     def test_model_count(self, registry):
         """model_count returns total registered models."""
-        assert registry.model_count == 6  # Default registrations
+        # Default registrations: mock, local-fast, local-fast-protected, local-reasoning,
+        # cloud-fast, cloud-reasoning, embedding-local
+        assert registry.model_count == 7
 
     def test_available_count(self, registry):
         """available_count returns only available models."""
-        # mock, local-fast, local-reasoning are available
-        assert registry.available_count == 3
+        # mock, local-fast, local-fast-protected, local-reasoning are available
+        assert registry.available_count == 4
 
 
 class TestModelRegistryNoFallback:
