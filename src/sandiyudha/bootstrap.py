@@ -133,7 +133,8 @@ def compose(config: Config | None = None) -> Application:
         try:
             privacy_adapter = SandiRaksaTextPrivacyAdapter(
                 policy_id=config.privacy.sandiraksa.policy_id,
-                required_detectors=config.privacy.sandiraksa.required_detectors,
+                # Map config required_detectors to adapter required_recognizers
+                required_recognizers=config.privacy.sandiraksa.required_detectors,
                 max_input_bytes=config.privacy.sandiraksa.max_input_bytes,
                 timeout_seconds=config.privacy.sandiraksa.timeout_seconds,
             )
