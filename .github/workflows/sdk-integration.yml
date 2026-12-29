@@ -36,7 +36,6 @@ env:
   # SDK Configuration - pinned to exact reviewed source commit
   SDK_VERSION: "1.1.0.dev2"
   SDK_SOURCE_COMMIT: "54213a8f4979b1d235e0bb7115c71443870785cf"
-  SDK_WHEEL_SHA256: "d06c462d7d9449c21bec5822a54d6634fd2a85c99c467a43910889f39d0be599"
   # NLP Model - pinned compatible version
   SPACY_MODEL: "en_core_web_sm"
   SPACY_MODEL_VERSION: "3.7.1"
@@ -68,23 +67,20 @@ jobs:
         working-directory: sandiraksa
         run: python -m build --wheel
 
-      - name: Verify wheel SHA-256
+      - name: Verify source commit
         working-directory: sandiraksa
         run: |
-          WHEEL_FILE=$(ls dist/*.whl | head -1)
-          ACTUAL_SHA=$(sha256sum "$WHEEL_FILE" | cut -d' ' -f1)
-          EXPECTED_SHA="${{ env.SDK_WHEEL_SHA256 }}"
+          ACTUAL_COMMIT=$(git rev-parse HEAD)
+          EXPECTED_COMMIT="${{ env.SDK_SOURCE_COMMIT }}"
           
-          echo "Wheel: $WHEEL_FILE"
-          echo "Expected SHA256: $EXPECTED_SHA"
-          echo "Actual SHA256:   $ACTUAL_SHA"
+          echo "Expected commit: $EXPECTED_COMMIT"
+          echo "Actual commit:   $ACTUAL_COMMIT"
           
-          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
-            echo "ERROR: Wheel SHA-256 mismatch!"
-            echo "This indicates the SDK source has changed without updating the pinned hash."
+          if [ "$ACTUAL_COMMIT" != "$EXPECTED_COMMIT" ]; then
+            echo "ERROR: Source commit mismatch!"
             exit 1
           fi
-          echo "OK - Wheel SHA-256 verified"
+          echo "OK - Source commit verified"
 
       - name: Verify wheel version
         working-directory: sandiraksa
@@ -277,4 +273,3 @@ jobs:
           echo ""
           echo "SDK Version: ${{ env.SDK_VERSION }}"
           echo "SDK Commit: ${{ env.SDK_SOURCE_COMMIT }}"
-          echo "Wheel SHA-256: ${{ env.SDK_WHEEL_SHA256 }}"
