@@ -19,7 +19,7 @@
     Force reinstallation even if SDK is already installed.
 
 .EXAMPLE
-    .\install-sdk.ps1 -WheelPath .\sandiraksa-1.1.0.dev5-py3-none-any.whl
+    .\install-sdk.ps1 -WheelPath .\sandiraksa-1.1.0.dev6-py3-none-any.whl
 
 .EXAMPLE
     .\install-sdk.ps1 -Force
@@ -35,9 +35,9 @@ param(
 # =============================================================================
 
 # IMPORTANT: Update these values when SDK version changes
-$SDK_VERSION = "1.1.0.dev5"
-$SDK_COMMIT = "41b9075ba97b0706d6d82e6b75b65826fd14600c"
-$SDK_WHEEL_SHA256 = "9bd0409300c63ffd66913df807dee24fa00ec8d2749ae47efab6aec13b9184d0"
+$SDK_VERSION = "1.1.0.dev6"
+$SDK_COMMIT = "fb141e1c8e06ad3f216135ec763acc8e86fb743a"
+$SDK_WHEEL_SHA256 = "fccabb79e49496d3d93a1dd9f10bfb95d40cd96db5d38ab7cf6243e9fad8027b"
 
 # Expected wheel filename
 $EXPECTED_WHEEL_NAME = "sandiraksa-$SDK_VERSION-py3-none-any.whl"

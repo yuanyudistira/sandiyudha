@@ -531,3 +531,38 @@ class TestScopeImmutability:
         assert closed_scope.policy_version == scope.policy_version
         assert closed_scope.created_monotonic == scope.created_monotonic
         assert closed_scope.expires_monotonic == scope.expires_monotonic
+
+
+@pytest.mark.parametrize("terminal", [None, "close", "expire", "revoke"])
+def test_repeat_cleanup(terminal):
+    scope = ReversiblePrivacyScope.create_scope(_make_principal(), "mission", "run", "test", "1.0")
+    store = scope.mapping_store
+    store.store_or_get("EMAIL", "synthetic@example.com")
+    if terminal:
+        getattr(scope, terminal)()
+    assert scope.cleanup()
+    status = scope.status
+    assert scope.cleanup() and scope.status == status
+    assert not scope.is_usable() and store.count == 0
+    with pytest.raises(ValueError):
+        store.store_or_get("EMAIL", "synthetic@example.com")
+
+
+def test_partial_initialization_revokes_authority(monkeypatch):
+    from sandiraksa.sdk import EphemeralMappingStore
+
+    retained = []
+    bind = EphemeralMappingStore.bind
+
+    def fail_after_bind(self, scope):
+        bind(self, scope)
+        retained.append((self, scope))
+        raise RuntimeError("private_error")
+
+    monkeypatch.setattr(EphemeralMappingStore, "bind", fail_after_bind)
+    with pytest.raises(ScopeLifecycleError, match=r"^SCOPE_INITIALIZATION_FAILED$"):
+        ReversiblePrivacyScope.create_scope(_make_principal(), "mission", "run", "test", "1.0")
+    store, scope = retained[0]
+    assert not scope.is_usable()
+    with pytest.raises(ValueError):
+        store.store_or_get("EMAIL", "synthetic@example.com")

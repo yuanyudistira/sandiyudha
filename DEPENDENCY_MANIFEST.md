@@ -7,9 +7,9 @@ This document records the exact versions and checksums of dependencies for repro
 | Field | Value |
 |-------|-------|
 | Package Name | `sandiraksa` |
-| Version | `1.1.0.dev5` |
-| Source Commit | `41b9075ba97b0706d6d82e6b75b65826fd14600c` |
-| Wheel SHA-256 | `9bd0409300c63ffd66913df807dee24fa00ec8d2749ae47efab6aec13b9184d0` |
+| Version | `1.1.0.dev6` |
+| Source Commit | `fb141e1c8e06ad3f216135ec763acc8e86fb743a` |
+| Wheel SHA-256 | `fccabb79e49496d3d93a1dd9f10bfb95d40cd96db5d38ab7cf6243e9fad8027b` |
 | Installation Script | `scripts/install-sdk.ps1` |
 
 ### Verified installation
@@ -19,11 +19,11 @@ from the pinned SandiRaksa commit with the same build tools and source timestamp
 
 ```bash
 # Run in the SandiRaksa checkout
-git checkout 41b9075ba97b0706d6d82e6b75b65826fd14600c
+git checkout fb141e1c8e06ad3f216135ec763acc8e86fb743a
 python -m pip install build==1.3.0 hatchling==1.27.0
-export SOURCE_DATE_EPOCH="$(git show -s --format=%ct 41b9075ba97b0706d6d82e6b75b65826fd14600c)"
+export SOURCE_DATE_EPOCH="$(git show -s --format=%ct fb141e1c8e06ad3f216135ec763acc8e86fb743a)"
 python -m build --wheel --no-isolation
-sha256sum dist/sandiraksa-1.1.0.dev5-py3-none-any.whl
+sha256sum dist/sandiraksa-1.1.0.dev6-py3-none-any.whl
 ```
 
 Compare the wheel hash against the manifest above. In the SandiYudha
@@ -32,7 +32,7 @@ and exact NLP model. Use `--no-sync` for subsequent runs to retain the SDK.
 
 ```bash
 uv sync --locked --extra dev
-uv pip install /path/to/sandiraksa-1.1.0.dev5-py3-none-any.whl 'spacy==3.8.21' \
+uv pip install /path/to/sandiraksa-1.1.0.dev6-py3-none-any.whl 'spacy==3.8.21' \
   'https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85'
 uv run --no-sync pytest tests/integration/test_protected_http_mission.py -v
 ```
@@ -67,7 +67,7 @@ These are installed when using the SandiRaksa privacy adapter:
 
 | Package | Version Constraint | License |
 |---------|-------------------|---------|
-| sandiraksa | `==1.1.0.dev5` | MIT |
+| sandiraksa | `==1.1.0.dev6` | MIT |
 | presidio-analyzer | `>=2.2.0` | MIT |
 | presidio-anonymizer | `>=2.2.0` | MIT |
 | spacy | `==3.8.21` | MIT |
@@ -124,4 +124,4 @@ Manual verification is required for production deployment on these platforms.
 
 | Date | SDK Version | Notes |
 |------|-------------|-------|
-| 2026-12-29 | 1.1.0.dev5 | Governed reversible synthetic profile |
+| 2026-12-29 | 1.1.0.dev6 | Governed reversible synthetic profile |

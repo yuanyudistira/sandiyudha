@@ -501,6 +501,11 @@ class TestScopeIsolation:
         "internal",
         "oversize",
         "cancel_partial",
+        "original",
+        "restore_failure",
+        "delivery_failure",
+        "cleanup_failure",
+        "missing_delivery",
     ],
 )
 def test_governed_http(fault, monkeypatch, caplog):
@@ -541,6 +546,35 @@ def test_governed_http(fault, monkeypatch, caplog):
 
     monkeypatch.setattr(ReversiblePrivacyScope, "create_scope", capture)
     scans = []
+    if fault == "original":
+        detect = ReversibleTextPrivacyEngine._detect_with_tracking
+
+        def miss(self, ctx, text, completed):
+            hits = detect(self, ctx, text, completed)
+            scans.append(1)
+            if len(scans) == 1:
+                assert any(text[h.start : h.end] == "3171231505950001" for h in hits)
+                return hits
+            if len(scans) == 2:
+                assert "3171231505950001" in text
+                return []
+            return hits
+
+        convert = ReversibleTextPrivacyEngine._matches_to_findings
+
+        def omit(self, hits):
+            return [f for f in convert(self, hits) if "3171231505950001" not in f.text]
+
+        monkeypatch.setattr(ReversibleTextPrivacyEngine, "_matches_to_findings", omit)
+        monkeypatch.setattr(ReversibleTextPrivacyEngine, "_detect_with_tracking", miss)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("private_detector_error")
+
+    if fault == "cleanup_failure":
+        monkeypatch.setattr(ReversiblePrivacyScope, "close", fail)
+    if fault == "restore_failure":
+        monkeypatch.setattr("sandiraksa.sdk.restore", fail)
     if fault == "residual":
         initialize = ReversibleTextPrivacyEngine.__init__
 
@@ -639,17 +673,21 @@ def test_governed_http(fault, monkeypatch, caplog):
                     cfg.privacy, sandiraksa=replace(cfg.privacy.sandiraksa, max_input_bytes=5)
                 ),
             )
-        app = compose(cfg, local_sink=None if fault == "sink" else delivered.append)
+        sink = fail if fault == "delivery_failure" else delivered.append
+        app = compose(cfg, local_sink=None if fault == "sink" else sink)
+        if fault == "missing_delivery":
+            monkeypatch.setattr(app.mission_service, "_deliver", lambda *_: None)
         outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
     assert len(scopes) == 1
     assert not scopes[0].is_usable() and scopes[0].mapping_store.count == 0
-    if fault in ("residual", "recheck"):
+    if fault in ("residual", "recheck", "original"):
         assert len(scans) == 2
     assert len(calls) == (
         0
         if fault
         in (
             "residual",
+            "original",
             "tamper",
             "capacity",
             "forged_mode",
@@ -664,7 +702,31 @@ def test_governed_http(fault, monkeypatch, caplog):
         else 1
     )
     assert outcome.is_success == (fault == "success")
-    assert delivered == (["synthetic.person@test.local"] if fault == "success" else [])
+    assert delivered == (
+        ["synthetic.person@test.local"] if fault in ("success", "cleanup_failure") else []
+    )
+    assert not app.audit_log._mission_ids and not app.audit_log._run_ids
+    run = app.run_registry.get(outcome.context.run_id)
+    assert run.privacy_scope is run.pending_output is run.local_sink is None
+    assert (run.state.value == "COMPLETED") == outcome.is_success
+    events = [ev.event_type.value for ev in app.audit_log.get_all_events()]
+    if fault in ("success", "restore_failure", "delivery_failure", "cleanup_failure"):
+        phases = [
+            "RESTORATION_AUTHORIZED",
+            "RESTORATION_COMPLETED",
+            "LOCAL_DELIVERY_COMPLETED",
+            "PRIVACY_CLEANED",
+        ]
+        expected = {
+            "success": phases,
+            "restore_failure": [phases[0], phases[3]],
+            "delivery_failure": [*phases[:2], phases[3]],
+            "cleanup_failure": phases[:3],
+        }[fault]
+        assert [event for event in events if event in phases] == expected
+    assert ("PRIVACY_CLEANUP_FAILED" in events) == (fault == "cleanup_failure")
+    assert ("MISSION_COMPLETED" in events) == outcome.is_success
+    assert "[[SR_" not in repr(app.audit_log.get_all_events())
     surfaces = repr((calls, outcome, app.audit_log.get_all_events())) + caplog.text
     surfaces += app.status_projector.format_diagnostic_status(outcome.mission, outcome.result)
     surfaces += app.status_projector.format_run_result(outcome.result)

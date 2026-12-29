@@ -21,6 +21,7 @@ from sandiyudha.governance.limits import LimitExceeded
 
 if TYPE_CHECKING:
     from sandiyudha.contracts.agent import TrustLevel
+    from sandiyudha.contracts.events import EventType
     from sandiyudha.contracts.mission import InteractionChannel, Principal
     from sandiyudha.governance.limits import LimitEnforcer
 
@@ -107,6 +108,7 @@ class ActiveRun:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = field(default=None)
 
+    privacy_events: list[EventType] = field(default_factory=list)
     privacy_scope: object | None = field(default=None, repr=False)
     pending_output: str | None = field(default=None, repr=False)
     local_sink: object | None = field(default=None, repr=False)

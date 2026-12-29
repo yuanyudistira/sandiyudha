@@ -11,6 +11,7 @@ SandiRaksa owns the underlying scope data structure and state transitions.
 from __future__ import annotations
 
 import time
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -126,27 +127,56 @@ class ReversiblePrivacyScope:
             ttl_seconds=expires_in_seconds,
         )
 
-        # Create mapping store bound to this scope
-        mapping_store = EphemeralMappingStore.create(
-            scope_id=sdk_scope.scope_id,
-            max_mappings=max_mappings,
-        )
+        mapping_store = None
+        try:
+            # Create mapping store bound to this scope
+            mapping_store = EphemeralMappingStore.create(
+                scope_id=sdk_scope.scope_id,
+                max_mappings=max_mappings,
+            )
 
-        # Use monotonic clock for expiry enforcement
-        mapping_store.bind(sdk_scope)
-        now = time.monotonic()
+            # Use monotonic clock for expiry enforcement
+            mapping_store.bind(sdk_scope)
+            now = time.monotonic()
 
-        return cls(
-            sdk_scope=sdk_scope,
-            mapping_store=mapping_store,
-            principal_id=principal.principal_id,
-            mission_id=mission_id,
-            run_id=run_id,
-            policy_id=policy_id,
-            policy_version=policy_version,
-            created_monotonic=now,
-            expires_monotonic=now + expires_in_seconds,
-        )
+            return cls(
+                sdk_scope=sdk_scope,
+                mapping_store=mapping_store,
+                principal_id=principal.principal_id,
+                mission_id=mission_id,
+                run_id=run_id,
+                policy_id=policy_id,
+                policy_version=policy_version,
+                created_monotonic=now,
+                expires_monotonic=now + expires_in_seconds,
+            )
+
+        except Exception:
+            with suppress(Exception):
+                if sdk_scope.is_active():
+                    sdk_scope.revoke()
+            with suppress(Exception):
+                if mapping_store is not None:
+                    mapping_store.clear()
+            raise ScopeLifecycleError("SCOPE_INITIALIZATION_FAILED") from None
+
+    def cleanup(self) -> bool:
+        """Release all store references even if a lifecycle transition fails."""
+        ok = True
+        try:
+            if self.sdk_scope.is_active():
+                self.close()
+        except Exception:
+            ok = False
+            with suppress(Exception):
+                if self.sdk_scope.is_active():
+                    self.sdk_scope.revoke()
+        finally:
+            try:
+                self.mapping_store.clear()
+            except Exception:
+                ok = False
+        return ok and not self.sdk_scope.is_active() and self.mapping_store.count == 0
 
     @property
     def scope_id(self) -> str:

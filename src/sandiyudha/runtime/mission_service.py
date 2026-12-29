@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from sandiyudha.contracts.agent import AgentResult, AgentStatus
+from sandiyudha.contracts.events import AuditEvent, EventType
 from sandiyudha.contracts.mission import (
     ExecutionLimits,
     InteractionChannel,
@@ -362,6 +363,14 @@ class MissionService:
             elif result.status == AgentStatus.SUCCEEDED:
                 if self._reversible_policy is not None:
                     self._deliver(active_run, context)
+                    self._cleanup_privacy(active_run)
+                    if active_run.privacy_events != [
+                        EventType.RESTORATION_AUTHORIZED,
+                        EventType.RESTORATION_COMPLETED,
+                        EventType.LOCAL_DELIVERY_COMPLETED,
+                        EventType.PRIVACY_CLEANED,
+                    ]:
+                        raise MissionDenied("PRIVACY_EVIDENCE_INCOMPLETE")
                 self._transition_mission(mission, MissionStatus.SUCCEEDED)
                 self._run_registry.complete(active_run.run_id, RunState.COMPLETED)
             elif result.status == AgentStatus.DENIED:
@@ -543,15 +552,43 @@ class MissionService:
             )
 
         finally:
-            if active_run:
-                scope = active_run.privacy_scope
-                active_run.local_sink = active_run.pending_output = active_run.privacy_scope = None
-                if scope and scope.sdk_scope.is_active():
-                    scope.close()
-            self._audit_log.release_host_identity(
-                mission.mission_id,
-                active_run.run_id if active_run else "",
+            try:
+                if active_run:
+                    self._cleanup_privacy(active_run)
+            finally:
+                self._audit_log.release_host_identity(
+                    mission.mission_id,
+                    active_run.run_id if active_run else "",
+                )
+
+    def _record_privacy(self, run: ActiveRun, event: EventType) -> None:
+        self._audit_log.append(
+            AuditEvent(
+                event_type=event,
+                run_id=run.run_id,
+                mission_id=run.mission_id,
+                policy_version=run.policy_version,
+                decision="failed" if event == EventType.PRIVACY_CLEANUP_FAILED else "completed",
             )
+        )
+        run.privacy_events.append(event)
+
+    def _cleanup_privacy(self, run: ActiveRun) -> None:
+        scope = run.privacy_scope
+        run.local_sink = run.pending_output = run.privacy_scope = None
+        if scope is None:
+            return
+        try:
+            clean = scope.cleanup()
+        except Exception:
+            clean = False
+        try:
+            self._record_privacy(
+                run, EventType.PRIVACY_CLEANED if clean else EventType.PRIVACY_CLEANUP_FAILED
+            )
+        except Exception:
+            # No completion evidence if the audit write fails.
+            return
 
     def _deliver(self, run, context):
         from sandiraksa.sdk import RestorationResult, restore
@@ -574,14 +611,20 @@ class MissionService:
         )
         if gate.authorize_restoration(request, context, scope):
             raise MissionDenied("RESTORATION_DENIED")
+        self._record_privacy(run, EventType.RESTORATION_AUTHORIZED)
         restored = restore(request.tokenized_text, scope.sdk_scope, scope.mapping_store)
         if (
             not isinstance(restored, RestorationResult)
             or restored.tokens_restored != 1
-            or gate.authorize_restoration(request, context, scope)
+            or restored.scope_id != scope.scope_id
         ):
             raise MissionDenied("RESTORATION_DENIED")
-        self._local_sink(str(restored.restored_text))
+        self._record_privacy(run, EventType.RESTORATION_COMPLETED)
+        if gate.authorize_restoration(request, context, scope):
+            raise MissionDenied("RESTORATION_DENIED")
+        if self._local_sink(str(restored.restored_text)) is False:
+            raise MissionDenied("LOCAL_DELIVERY_FAILED")
+        self._record_privacy(run, EventType.LOCAL_DELIVERY_COMPLETED)
 
     def _evaluate_with_host_evidence(
         self,

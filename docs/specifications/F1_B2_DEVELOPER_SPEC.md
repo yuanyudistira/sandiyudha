@@ -3,7 +3,7 @@
 This synthetic preview implements one local workload under the F1-B2 specification.
 The F1-B1 profile remains irreversible. The base mock installation has no SDK dependency.
 Install the [verified wheel and offline model](../../DEPENDENCY_MANIFEST.md).
-The [public SDK reference](https://github.com/yuanyudistira/SandiRaksa/blob/41b9075ba97b0706d6d82e6b75b65826fd14600c/docs/sdk/API_REFERENCE.md)
+The [public SDK reference](https://github.com/yuanyudistira/SandiRaksa/blob/fb141e1c8e06ad3f216135ec763acc8e86fb743a/docs/sdk/API_REFERENCE.md)
 defines tokenization, parsing, store limits and restoration.
 
 ## Host contract

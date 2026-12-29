@@ -52,7 +52,7 @@ dev = [
 # To enable SandiRaksa adapter, install the wheel AFTER base installation.
 # Base installation remains mock-only and free of heavyweight NLP dependencies.
 #
-# Install the pinned sandiraksa 1.1.0.dev5 wheel as documented in DEPENDENCY_MANIFEST.md.
+# Install the pinned sandiraksa 1.1.0.dev6 wheel as documented in DEPENDENCY_MANIFEST.md.
 
 [project.scripts]
 sandiyudha = "sandiyudha.cli:main"
