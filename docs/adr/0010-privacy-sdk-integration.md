@@ -39,6 +39,7 @@ privacy = ["sandiraksa>=1.0.0"]
 if config.privacy.mode == "sandiraksa":
     try:
         from sandiyudha.gateway.privacy_adapter import SandiRaksaTextPrivacyAdapter
+
         privacy_adapter = SandiRaksaTextPrivacyAdapter(...)
     except PrivacyAdapterConfigError as e:
         raise ConfigError(e.error_code)

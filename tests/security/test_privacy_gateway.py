@@ -6,10 +6,10 @@ F1-B: Privacy adapter must prevent any outbound model calls when
 detection or treatment fails.
 
 Security invariants:
-- Required detector missing → zero HTTP calls
-- Detector exception → zero HTTP calls
-- Residual sensitive info → zero HTTP calls
-- Privacy timeout → zero HTTP calls
+- Required detector missing -> zero HTTP calls
+- Detector exception -> zero HTTP calls
+- Residual sensitive info -> zero HTTP calls
+- Privacy timeout -> zero HTTP calls
 - Canary values never appear in stdout/stderr/logs
 """
 

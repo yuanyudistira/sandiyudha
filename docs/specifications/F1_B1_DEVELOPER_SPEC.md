@@ -12,19 +12,24 @@ This specification documents the privacy adapter interface, integration guide, f
 from typing import Protocol, runtime_checkable
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True)
 class PrivacyResult:
     """Successful privacy protection result."""
-    protected_text: str          # Text with sensitive data redacted
-    status: str                  # "mock", "protected", "clean"
-    policy_id: str               # Policy version for audit
+
+    protected_text: str  # Text with sensitive data redacted
+    status: str  # "mock", "protected", "clean"
+    policy_id: str  # Policy version for audit
     entity_counts: dict[str, int] = field(default_factory=dict)
     residual_verified: bool = False
+
 
 @dataclass(frozen=True)
 class PrivacyBlocked:
     """Privacy protection blocked the request."""
-    reason_code: str             # Safe error code for logging
+
+    reason_code: str  # Safe error code for logging
+
 
 @runtime_checkable
 class PrivacyAdapter(Protocol):
@@ -110,6 +115,7 @@ For testing or custom privacy logic:
 ```python
 from sandiyudha.gateway.privacy_adapter import PrivacyAdapter, PrivacyResult
 
+
 class CustomPrivacyAdapter:
     def protect(self, text: str) -> PrivacyResult:
         # Custom detection/treatment logic
@@ -119,6 +125,7 @@ class CustomPrivacyAdapter:
             status="protected",
             policy_id="CUSTOM-001",
         )
+
 
 # Inject via ModelGatewayFacade constructor
 gateway = ModelGatewayFacade(
@@ -255,6 +262,7 @@ Verify sensitive test values never leak:
 
 ```python
 CANARY_NIK = "CANARY_NIK_1234567890123456"
+
 
 def test_canary_not_in_error():
     request = ModelRequest(messages=[Message(content=f"NIK: {CANARY_NIK}")])

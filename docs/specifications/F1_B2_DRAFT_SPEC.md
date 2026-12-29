@@ -49,13 +49,13 @@ Requirements:
 ```python
 @dataclass(frozen=True)
 class TokenMapping:
-    token: str                    # e.g., "[NIK_a7f3c2d9]"
-    entity_type: str              # e.g., "NIK"
-    original_value: str           # Encrypted original
-    scope_id: str                 # Request/session binding
+    token: str  # e.g., "[NIK_a7f3c2d9]"
+    entity_type: str  # e.g., "NIK"
+    original_value: str  # Encrypted original
+    scope_id: str  # Request/session binding
     created_at: datetime
     expires_at: datetime
-    integrity_hash: str           # HMAC of token + original + scope
+    integrity_hash: str  # HMAC of token + original + scope
 ```
 
 ## Security Requirements
@@ -221,14 +221,17 @@ class TokenizeResult:
     scope_id: str
     expires_at: datetime
 
+
 @dataclass(frozen=True)
 class TokenizeBlocked:
     reason_code: str
+
 
 @dataclass(frozen=True)
 class RestoreResult:
     restored_text: str
     tokens_restored: int
+
 
 @dataclass(frozen=True)
 class RestoreDenied:
