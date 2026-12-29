@@ -50,4 +50,4 @@ An untrusted endpoint may replay or modify markers. Only the approved marker can
 A compromised host, hostile Python code, memory inspection, or a misconfigured trusted
 sink is outside the boundary. Evidence digests bind bytes, without authenticating an
 untrusted SDK. Keep callbacks, results and stores out of generic serializers. Python
-does not guarantee key zeroization. Deadlines are cooperative. This is a review build.
+does not guarantee key zeroization. Deadlines are cooperative. The [architecture decision](../architecture/F1_B2_ACCEPTANCE.md) covers only this synthetic preview.

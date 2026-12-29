@@ -4,9 +4,9 @@
 
 | Milestone | Scope | Status | Exit Gate |
 |-----------|-------|--------|-----------|
-| **F0** | Foundation & Architecture | ✅ Current | Mock demo, tests pass |
-| **F1** | Model & Privacy Integration | Planned | Sanitized-only egress |
-| **F2** | Runtime & Governance | Planned | Auth/approval tests |
+| **F0** | Foundation & Architecture | ✅ Delivered | Mock demo, tests pass |
+| **F1** | Model & Privacy Integration | F1-B2 accepted for synthetic execution | Protected loopback only |
+| **F2** | Runtime & Governance | Awaiting master specification approval | Auth/approval tests |
 | **F3** | First Vertical Slice | Planned | Human-reviewed output |
 | **F3.5** | Secure Mobile Command | Planned | Remote access tests |
 | **F4** | Experience & Distribution | Planned | Fresh laptop pilot |
@@ -14,7 +14,7 @@
 
 ## F0: Foundation & Architecture Bootstrap ✅
 
-**Status:** Current milestone
+**Status:** Delivered
 
 ### Delivered
 
@@ -43,7 +43,7 @@
 
 ## F1: Model & Privacy Integration
 
-**Status:** Planned
+**Status:** [F1-B2 accepted](milestones/F1_B2.md) for the fixed synthetic mission. The [architecture record](architecture/F1_B2_ACCEPTANCE.md) tracks deferred production controls.
 
 ### Scope
 
@@ -61,15 +61,15 @@
 
 ### Key Work
 
-- [ ] LiteLLM Proxy adapter
-- [ ] SandiRaksa SDK integration
-- [ ] Privacy gate with real detection
+- [x] LiteLLM Proxy adapter for the synthetic loopback receiver
+- [x] SandiRaksa SDK integration
+- [x] Privacy gate with real detection on synthetic data
 - [ ] Credential secure storage design
 - [ ] Network egress controls
 
 ## F2: Runtime & Governance
 
-**Status:** Planned
+**Status:** Implementation awaits master specification approval.
 
 ### Scope
 
