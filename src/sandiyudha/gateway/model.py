@@ -20,6 +20,7 @@ from sandiyudha.agents.demo.protected_proxy import (
     PROTECTED_PROXY_AGENT_ID,
     PROTECTED_PROXY_MODEL_ALIAS,
     PROTECTED_PROXY_PURPOSE,
+    create_protected_messages,
 )
 from sandiyudha.agents.demo.proxy import (
     PROXY_AGENT_ID,
@@ -49,15 +50,13 @@ from sandiyudha.gateway.privacy_adapter import (
     PrivacyBlocked,
     PrivacyResult,
 )
-from sandiyudha.gateway.privacy_evidence import (
-    format_validation_errors,
-    validate_protection_evidence,
-)
+from sandiyudha.gateway.privacy_evidence import validate_protection_evidence
 from sandiyudha.governance.limits import LimitExceeded
 from sandiyudha.governance.policy import Policy, PolicyDenied
 from sandiyudha.runtime.run_registry import RunAuthorizationError
 
 if TYPE_CHECKING:
+    from sandiyudha.config import SandiRaksaPrivacyConfig
     from sandiyudha.contracts.model import ModelRequest, ModelResponse
     from sandiyudha.gateway.adapters import LiteLLMProxyAdapter
     from sandiyudha.gateway.mock import MockModelAdapter
@@ -109,6 +108,8 @@ class ModelGatewayFacade:
         litellm_adapter: LiteLLMProxyAdapter | None = None,
         default_mode: str = "mock",
         privacy_adapter: PrivacyAdapter | None = None,
+        privacy_mode: str = "mock",
+        expected_privacy_policy: SandiRaksaPrivacyConfig | None = None,
     ):
         """
         Initialize the model gateway facade.
@@ -123,6 +124,8 @@ class ModelGatewayFacade:
             litellm_adapter: LiteLLM Proxy adapter (F1-A).
             default_mode: Default adapter mode ("mock" or "litellm").
             privacy_adapter: Privacy adapter for text protection (F1-B).
+            privacy_mode: Execution profile chosen by the host.
+            expected_privacy_policy: Host policy for protected-result verification.
         """
         self._policy = policy
         self._privacy_gate = privacy_gate
@@ -136,17 +139,16 @@ class ModelGatewayFacade:
         self._privacy_adapter: PrivacyAdapter = (
             privacy_adapter if privacy_adapter is not None else MockPrivacyAdapter()
         )
-        # F1B1-R1: Host execution profile for privacy enforcement
-        # Protected profile is determined by configuration passed to the gateway,
-        # NOT by inspecting class names at runtime.
-        # - Protected profile: privacy_adapter is provided and is not MockPrivacyAdapter
-        # - Mock profile: privacy_adapter is None OR is MockPrivacyAdapter
-        # We use isinstance() to detect MockPrivacyAdapter since it's our own type,
-        # but this check is at construction time only, not on each request.
-        self._is_protected_profile = (
-            privacy_adapter is not None
-            and not isinstance(privacy_adapter, MockPrivacyAdapter)
-        )
+        if privacy_mode not in ("mock", "sandiraksa"):
+            raise ValueError("INVALID_PRIVACY_MODE")
+        self._is_protected_profile = privacy_mode == "sandiraksa"
+        if self._is_protected_profile and (
+            privacy_adapter is None
+            or isinstance(privacy_adapter, MockPrivacyAdapter)
+            or expected_privacy_policy is None
+        ):
+            raise ValueError("PROTECTED_PRIVACY_CONFIGURATION_REQUIRED")
+        self._expected_privacy_policy = expected_privacy_policy
         # F0-004: Track if adapter was invoked (for testing)
         self._last_adapter_invoked = False
         # F0-002: Track invocation count (for testing)
@@ -178,13 +180,7 @@ class ModelGatewayFacade:
 
     @property
     def is_protected_profile(self) -> bool:
-        """
-        Return whether the gateway is configured for protected execution profile.
-
-        F1B1-R1: The execution profile is set at construction time based on
-        whether a protected privacy adapter was provided. It is NOT determined
-        by inspecting adapter class names at runtime.
-        """
+        """Return the explicit host-configured privacy profile."""
         return self._is_protected_profile
 
     def generate(self, request: ModelRequest, run_id: str) -> ModelResponse:
@@ -217,7 +213,11 @@ class ModelGatewayFacade:
                 raise ModelDenied("EXTERNAL_DESTINATION_DENIED")
             if candidate.destination == DestinationType.LOCAL:
                 self._validate_synthetic_workload(request, run)
-                classification = Classification.PUBLIC
+                if (
+                    request.model_alias == PROTECTED_PROXY_MODEL_ALIAS
+                    and not self._is_protected_profile
+                ):
+                    raise ModelDenied("PROTECTED_PRIVACY_CONFIGURATION_REQUIRED")
 
             self._privacy_gate.check(classification, request.purpose, candidate.destination.value)
             registration = self._model_registry.check_access(
@@ -273,23 +273,19 @@ class ModelGatewayFacade:
                 if isinstance(result, PrivacyBlocked):
                     raise ModelDenied(result.reason_code)
 
-                # F1B1-003 / F1B1-R1: Validate protection evidence based on host execution profile
-                # The profile is set at gateway construction, NOT by inspecting adapter class names.
-                if isinstance(result, PrivacyResult):
-                    # Determine expected policy ID from adapter config
-                    expected_policy_id = getattr(self._privacy_adapter, "_policy_id", "MOCK-001")
+                if type(result) is not PrivacyResult:
+                    raise ModelDenied("UNEXPECTED_RESULT_TYPE")
+                if self._is_protected_profile:
+                    expected = self._expected_privacy_policy
+                    if expected is None:
+                        raise ModelDenied("PROTECTED_PRIVACY_CONFIGURATION_REQUIRED")
                     evidence_validation = validate_protection_evidence(
                         result,
-                        expected_policy_id=expected_policy_id,
-                        is_protected_profile=self._is_protected_profile,
+                        expected_policy_id=expected.policy_id,
+                        expected_policy_version=expected.policy_version,
+                        expected_required_recognizers=expected.required_detectors,
                     )
                     if not evidence_validation.is_valid:
-                        # Log validation failure for audit (safe error codes only)
-                        error_summary = format_validation_errors(evidence_validation)
-                        if self._audit_log:
-                            self._audit_log.log_model_denied(
-                                run_id, f"EVIDENCE_INVALID:{error_summary}", self._policy.version
-                            )
                         raise ModelDenied(evidence_validation.errors[0].value)
 
                 protected_messages.append(
@@ -395,7 +391,7 @@ class ModelGatewayFacade:
             and request.model_alias == PROTECTED_PROXY_MODEL_ALIAS
             and request.purpose == PROTECTED_PROXY_PURPOSE
             and request.classification == Classification.INTERNAL
-            and len(request.messages) >= 1
+            and request.messages == create_protected_messages()
         ):
             # Protected proxy is allowed with multi-role messages
             # Privacy adapter will process all messages

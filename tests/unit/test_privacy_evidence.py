@@ -11,6 +11,10 @@ Covers:
 - Mock status on protected profile rejection
 """
 
+from hashlib import sha256
+
+import pytest
+
 from sandiyudha.gateway.privacy_adapter import PrivacyResult
 from sandiyudha.gateway.privacy_evidence import (
     EvidenceValidationError,
@@ -32,11 +36,15 @@ class MockProtectionEvidence:
         residual_verified: bool = True,
         payload_format: str = "text",
         protected_at: str = "2024-01-01T00:00:00Z",
+        protected_text: str = "Hello world",
     ):
         self.policy_id = policy_id
         self.policy_version = policy_version
         self.detector_completion = detector_completion
-        self.recognizers_completed = recognizers_completed or frozenset()
+        self.recognizers_completed = recognizers_completed or frozenset({"regex"})
+        self.residual_recognizers_completed = self.recognizers_completed
+        self.required_recognizers = frozenset()
+        self.payload_sha256 = sha256(protected_text.encode("utf-8")).hexdigest()
         self.residual_verified = residual_verified
         self.payload_format = payload_format
         self.protected_at = protected_at
@@ -460,6 +468,7 @@ class TestValidateProtectionEvidence:
             policy_version="1.0.0",
             detector_completion=True,
             residual_verified=True,
+            protected_text="[EMAIL_REDACTED]",
         )
 
         result = PrivacyResult(
@@ -480,6 +489,44 @@ class TestValidateProtectionEvidence:
         )
 
         assert validation.is_valid is True
+
+    @pytest.mark.parametrize("status", ["clean", "protected"])
+    @pytest.mark.parametrize(
+        ("field", "value", "error"),
+        [
+            ("policy_version", "wrong-version", EvidenceValidationError.POLICY_MISMATCH),
+            ("required_recognizers", frozenset(), EvidenceValidationError.POLICY_MISMATCH),
+            ("recognizers_completed", frozenset(), EvidenceValidationError.INCOMPLETE_DETECTION),
+            (
+                "residual_recognizers_completed",
+                frozenset(),
+                EvidenceValidationError.INCOMPLETE_DETECTION,
+            ),
+            ("payload_format", "json", EvidenceValidationError.MALFORMED_EVIDENCE),
+            ("payload_sha256", None, EvidenceValidationError.MALFORMED_EVIDENCE),
+            ("payload_sha256", "0" * 64, EvidenceValidationError.PAYLOAD_MISMATCH),
+        ],
+    )
+    def test_complete_evidence_contract(self, status, field, value, error):
+        evidence = MockProtectionEvidence()
+        evidence.required_recognizers = frozenset({"regex"})
+        setattr(evidence, field, value)
+        result = PrivacyResult(
+            protected_text="Hello world",
+            status=status,
+            policy_id="test_policy",
+            residual_verified=True,
+            detector_completion=True,
+            policy_version="1.0.0",
+            sdk_evidence=evidence,
+        )
+        validation = validate_protection_evidence(
+            result,
+            expected_policy_id="test_policy",
+            expected_required_recognizers=frozenset({"regex"}),
+        )
+        assert not validation.is_valid
+        assert error in validation.errors
 
     def test_multiple_errors_collected(self):
         """Multiple validation errors are collected in single result."""

@@ -18,10 +18,12 @@ Security invariants:
 
 from __future__ import annotations
 
+from hashlib import sha256
+
 import pytest
 
 from sandiyudha.bootstrap import compose
-from sandiyudha.config import Config
+from sandiyudha.config import Config, SandiRaksaPrivacyConfig
 from sandiyudha.contracts.mission import ExecutionLimits
 from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
 from sandiyudha.contracts.privacy import Classification
@@ -44,17 +46,22 @@ CANARY_EMAIL = "canary@test.example"  # Email canary
 CANARY_PHONE = "+62812CANARY9999"  # Phone canary
 
 
-def _make_test_evidence(policy_id: str, policy_version: str):
+def _make_test_evidence(policy_id: str, policy_version: str, text: str):
     """Create a mock SDK evidence object for testing."""
+
     class MockProtectionEvidence:
         def __init__(self, pid: str, pv: str):
             self.policy_id = pid
             self.policy_version = pv
             self.detector_completion = True
-            self.recognizers_completed = frozenset()
+            self.required_recognizers = frozenset()
+            self.recognizers_completed = frozenset({"regex"})
+            self.residual_recognizers_completed = frozenset({"regex"})
+            self.payload_sha256 = sha256(text.encode("utf-8")).hexdigest()
             self.residual_verified = True
             self.payload_format = "text"
             self.protected_at = "2024-01-01T00:00:00Z"
+
     return MockProtectionEvidence(policy_id, policy_version)
 
 
@@ -129,6 +136,8 @@ class ResidualLeakageAdapter:
 
 def _create_gateway_with_adapter(
     adapter: PrivacyAdapter,
+    *,
+    expected_policy_id: str | None = "TEST-001",
 ) -> tuple[ModelGatewayFacade, ActiveRunRegistry]:
     """Create a gateway with a custom privacy adapter for testing."""
     policy = Policy()  # Uses default version "F0-2024-001"
@@ -144,6 +153,10 @@ def _create_gateway_with_adapter(
         run_registry=run_registry,
         model_registry=model_registry,
         privacy_adapter=adapter,
+        privacy_mode="sandiraksa" if expected_policy_id else "mock",
+        expected_privacy_policy=(
+            SandiRaksaPrivacyConfig(policy_id=expected_policy_id) if expected_policy_id else None
+        ),
     )
 
     return gateway, run_registry
@@ -384,6 +397,7 @@ class TestPrivacyAdapterIntegration:
 
     def test_privacy_applied_before_adapter(self):
         """Privacy protection is applied before model adapter invocation."""
+
         # Use a tracking adapter that returns valid protected-profile evidence
         class TrackingAdapter:
             _policy_id = "TEST-001"  # Match expected policy ID
@@ -403,7 +417,7 @@ class TestPrivacyAdapterIntegration:
                     residual_verified=True,
                     detector_completion=True,
                     policy_version="1.0.0",
-                    sdk_evidence=_make_test_evidence("TEST-001", "1.0.0"),
+                    sdk_evidence=_make_test_evidence("TEST-001", "1.0.0", text),
                 )
 
         tracking_adapter = TrackingAdapter()
@@ -453,7 +467,7 @@ class TestMultipleMessagesPrivacy:
                     residual_verified=True,
                     detector_completion=True,
                     policy_version="1.0.0",
-                    sdk_evidence=_make_test_evidence("TEST-001", "1.0.0"),
+                    sdk_evidence=_make_test_evidence("TEST-001", "1.0.0", text),
                 )
 
         adapter = CountingAdapter()
@@ -619,7 +633,9 @@ class TestEvidenceValidationBeforeDispatch:
                     sdk_evidence=None,  # Missing evidence
                 )
 
-        gateway, run_registry = _create_gateway_with_adapter(SandiRaksaTextPrivacyAdapter())
+        gateway, run_registry = _create_gateway_with_adapter(
+            SandiRaksaTextPrivacyAdapter(), expected_policy_id="test_policy"
+        )
         run_id = _create_active_run(run_registry)
 
         request = ModelRequest(
@@ -639,6 +655,7 @@ class TestEvidenceValidationBeforeDispatch:
         """Failed residual verification blocks model dispatch for SandiRaksa adapter."""
 
         class MockEvidence:
+            required_recognizers = frozenset()
             policy_id = "test_policy"
             policy_version = "1.0.0"
             detector_completion = True
@@ -660,7 +677,9 @@ class TestEvidenceValidationBeforeDispatch:
                     sdk_evidence=MockEvidence(),
                 )
 
-        gateway, run_registry = _create_gateway_with_adapter(SandiRaksaTextPrivacyAdapter())
+        gateway, run_registry = _create_gateway_with_adapter(
+            SandiRaksaTextPrivacyAdapter(), expected_policy_id="test_policy"
+        )
         run_id = _create_active_run(run_registry)
 
         request = ModelRequest(
@@ -680,6 +699,7 @@ class TestEvidenceValidationBeforeDispatch:
         """Incomplete detector execution blocks model dispatch for SandiRaksa adapter."""
 
         class MockEvidence:
+            required_recognizers = frozenset()
             policy_id = "test_policy"
             policy_version = "1.0.0"
             detector_completion = False  # Incomplete
@@ -701,7 +721,9 @@ class TestEvidenceValidationBeforeDispatch:
                     sdk_evidence=MockEvidence(),
                 )
 
-        gateway, run_registry = _create_gateway_with_adapter(SandiRaksaTextPrivacyAdapter())
+        gateway, run_registry = _create_gateway_with_adapter(
+            SandiRaksaTextPrivacyAdapter(), expected_policy_id="test_policy"
+        )
         run_id = _create_active_run(run_registry)
 
         request = ModelRequest(
@@ -742,7 +764,9 @@ class TestEvidenceValidationBeforeDispatch:
                     sdk_evidence=MockEvidence(),
                 )
 
-        gateway, run_registry = _create_gateway_with_adapter(SandiRaksaTextPrivacyAdapter())
+        gateway, run_registry = _create_gateway_with_adapter(
+            SandiRaksaTextPrivacyAdapter(), expected_policy_id="test_policy"
+        )
         run_id = _create_active_run(run_registry)
 
         request = ModelRequest(
@@ -762,12 +786,6 @@ class TestEvidenceValidationBeforeDispatch:
         """Original classification is retained after successful redaction."""
         # This tests that classification is NOT downgraded after redaction
 
-        class MockEvidence:
-            policy_id = "TEST-001"
-            policy_version = "1.0.0"
-            detector_completion = True
-            residual_verified = True
-
         # Named to trigger evidence validation
         class SandiRaksaTextPrivacyAdapter:
             _policy_id = "TEST-001"
@@ -781,7 +799,7 @@ class TestEvidenceValidationBeforeDispatch:
                     residual_verified=True,
                     detector_completion=True,
                     policy_version="1.0.0",
-                    sdk_evidence=MockEvidence(),
+                    sdk_evidence=_make_test_evidence("TEST-001", "1.0.0", "[REDACTED]"),
                 )
 
         gateway, run_registry = _create_gateway_with_adapter(SandiRaksaTextPrivacyAdapter())
@@ -808,7 +826,9 @@ class TestEvidenceValidationBeforeDispatch:
 
         # Use actual MockPrivacyAdapter - it returns mock status without evidence
         # and should NOT trigger evidence validation errors
-        gateway, run_registry = _create_gateway_with_adapter(MockPrivacyAdapter())
+        gateway, run_registry = _create_gateway_with_adapter(
+            MockPrivacyAdapter(), expected_policy_id=None
+        )
         run_id = _create_active_run(run_registry)
 
         request = ModelRequest(

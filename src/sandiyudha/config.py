@@ -57,6 +57,7 @@ class SandiRaksaPrivacyConfig:
     """SandiRaksa privacy adapter configuration."""
 
     policy_id: str = "SANDIRAKSA-001"
+    policy_version: str = "1.0.0"
     required_detectors: frozenset[str] = field(default_factory=frozenset)
     max_input_bytes: int = 1_000_000  # 1MB
     timeout_seconds: float = 30.0
@@ -126,6 +127,7 @@ _KNOWN_KEYS: dict[str, frozenset[str]] = {
     "privacy.sandiraksa": frozenset(
         {
             "policy_id",
+            "policy_version",
             "required_detectors",
             "max_input_bytes",
             "timeout_seconds",
@@ -252,7 +254,9 @@ class Config:
         if "required_detectors" in sandiraksa:
             detectors = sandiraksa["required_detectors"]
             if isinstance(detectors, list):
-                sandiraksa["required_detectors"] = frozenset(detectors)
+                if any(not isinstance(name, str) or not name.strip() for name in detectors):
+                    raise ConfigError("INVALID_SANDIRAKSA_DETECTORS")
+                sandiraksa = {**sandiraksa, "required_detectors": frozenset(detectors)}
         return cls(
             **sections.get("general", {}),
             runtime=RuntimeConfig(**sections.get("runtime", {})),
@@ -303,7 +307,11 @@ class Config:
                 errors.append("INVALID_SANDIRAKSA_CONFIG")
             elif not isinstance(sr.policy_id, str) or not sr.policy_id.strip():
                 errors.append("INVALID_SANDIRAKSA_POLICY_ID")
-            elif not isinstance(sr.required_detectors, frozenset):
+            elif not isinstance(sr.policy_version, str) or not sr.policy_version.strip():
+                errors.append("INVALID_SANDIRAKSA_POLICY_VERSION")
+            elif type(sr.required_detectors) is not frozenset or any(
+                not isinstance(name, str) or not name.strip() for name in sr.required_detectors
+            ):
                 errors.append("INVALID_SANDIRAKSA_DETECTORS")
             elif type(sr.max_input_bytes) is not int or sr.max_input_bytes < 1:
                 errors.append("INVALID_SANDIRAKSA_MAX_INPUT")

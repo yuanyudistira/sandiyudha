@@ -15,14 +15,11 @@
 .PARAMETER WheelPath
     Path to the SDK wheel file. If not provided, looks in standard locations.
 
-.PARAMETER SkipVerify
-    Skip SHA-256 verification (NOT recommended for production).
-
 .PARAMETER Force
     Force reinstallation even if SDK is already installed.
 
 .EXAMPLE
-    .\install-sdk.ps1 -WheelPath .\sandiraksa-1.1.0.dev2-py3-none-any.whl
+    .\install-sdk.ps1 -WheelPath .\sandiraksa-1.1.0.dev3-py3-none-any.whl
 
 .EXAMPLE
     .\install-sdk.ps1 -Force
@@ -30,7 +27,6 @@
 
 param(
     [string]$WheelPath,
-    [switch]$SkipVerify,
     [switch]$Force
 )
 
@@ -39,9 +35,9 @@ param(
 # =============================================================================
 
 # IMPORTANT: Update these values when SDK version changes
-$SDK_VERSION = "1.1.0.dev2"
-$SDK_COMMIT = "HEAD"  # To be updated with actual commit SHA
-$SDK_WHEEL_SHA256 = ""  # To be filled after wheel is built
+$SDK_VERSION = "1.1.0.dev3"
+$SDK_COMMIT = "f6c051b3d37e541717b855e70597177713a1d517"
+$SDK_WHEEL_SHA256 = "25e922c1a513a13e1b55a2382ada31ca22386b51b9b646ebb11e61a87da15eb9"
 
 # Expected wheel filename
 $EXPECTED_WHEEL_NAME = "sandiraksa-$SDK_VERSION-py3-none-any.whl"
@@ -177,8 +173,10 @@ if ($WheelPath) {
 
 Build instructions:
   cd ../sandiraksa
-  pip install build
-  python -m build
+  git checkout $SDK_COMMIT
+  python -m pip install build==1.3.0 hatchling==1.27.0
+  Set SOURCE_DATE_EPOCH to the Unix commit timestamp before building.
+  python -m build --wheel --no-isolation
   
 Then run:
   .\install-sdk.ps1 -WheelPath ..\sandiraksa\dist\$EXPECTED_WHEEL_NAME
@@ -190,29 +188,13 @@ Then run:
 Write-Step "Using wheel: $wheelFile"
 
 # Verify SHA-256
-if ($SDK_WHEEL_SHA256 -and -not $SkipVerify) {
-    Write-Step "Verifying SHA-256 checksum..."
-    $actualHash = Get-FileSHA256 -FilePath $wheelFile
-    
-    if ($actualHash -eq $SDK_WHEEL_SHA256) {
-        Write-Success "SHA-256 verified: $actualHash"
-    } else {
-        Write-Error "SHA-256 mismatch!"
-        Write-Host "Expected: $SDK_WHEEL_SHA256"
-        Write-Host "Actual:   $actualHash"
-        Write-Host ""
-        Write-Warning "This may indicate a modified or different wheel."
-        Write-Host "If you trust this wheel, use -SkipVerify (NOT recommended)"
-        exit 1
-    }
-} elseif ($SkipVerify) {
-    Write-Warning "SHA-256 verification skipped (NOT recommended for production)"
-} else {
-    Write-Warning "No SHA-256 configured for verification"
-    $actualHash = Get-FileSHA256 -FilePath $wheelFile
-    Write-Host "Wheel SHA-256: $actualHash"
-    Write-Host "Update `$SDK_WHEEL_SHA256 in this script for future verification"
+Write-Step "Verifying SHA-256 checksum..."
+$actualHash = Get-FileSHA256 -FilePath $wheelFile
+if ($actualHash -ne $SDK_WHEEL_SHA256) {
+    Write-Error "SDK wheel checksum mismatch"
+    exit 1
 }
+Write-Success "SHA-256 verified: $actualHash"
 
 # Install wheel
 Write-Step "Installing SDK wheel..."
@@ -238,6 +220,10 @@ if ($LASTEXITCODE -ne 0) {
 Write-Step "Verifying installation..."
 if (Test-SDKInstalled) {
     $installedVersion = Get-InstalledSDKVersion
+    if ($installedVersion -ne $SDK_VERSION) {
+        Write-Error "Unexpected installed SDK version: $installedVersion"
+        exit 1
+    }
     Write-Success "SDK installed successfully (version: $installedVersion)"
     
     # Test basic functionality
@@ -272,7 +258,7 @@ Wheel: $wheelFile
 
 Next steps:
 1. Download spaCy model if not already installed:
-   python -m spacy download en_core_web_sm
+   python -m pip install spacy==3.8.21 "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
 
 2. Verify SDK works in your environment:
    python -c "from sandiraksa.sdk import TextPrivacyEngine; print('OK')"

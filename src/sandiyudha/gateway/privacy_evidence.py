@@ -14,10 +14,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from hashlib import sha256
 
-if TYPE_CHECKING:
-    from sandiyudha.gateway.privacy_adapter import PrivacyResult
+from sandiyudha.gateway.privacy_adapter import PrivacyResult
 
 
 class EvidenceValidationError(StrEnum):
@@ -29,6 +28,8 @@ class EvidenceValidationError(StrEnum):
     """
 
     MISSING_EVIDENCE = "MISSING_EVIDENCE"
+    MALFORMED_EVIDENCE = "MALFORMED_EVIDENCE"
+    PAYLOAD_MISMATCH = "PAYLOAD_MISMATCH"
     FAILED_RESIDUAL = "FAILED_RESIDUAL"
     INCOMPLETE_DETECTION = "INCOMPLETE_DETECTION"
     POLICY_MISMATCH = "POLICY_MISMATCH"
@@ -67,80 +68,82 @@ def validate_protection_evidence(
     result: PrivacyResult,
     expected_policy_id: str,
     is_protected_profile: bool = True,
+    *,
+    expected_policy_version: str = "1.0.0",
+    expected_required_recognizers: frozenset[str] = frozenset(),
 ) -> EvidenceValidationResult:
-    """
-    Validate protection evidence from privacy adapter.
-
-    F1B1-003: Model Gateway must reject requests with:
-    - Missing or malformed evidence
-    - Failed residual verification
-    - Incomplete detector execution
-    - Policy mismatch
-    - Unexpected result type
-    - Mock protection status on the protected execution profile
-
-    F1B1-R1: Both clean and protected results must validate evidence
-    when running in protected execution profile. A clean result with
-    missing evidence must be denied.
-
-    Args:
-        result: PrivacyResult from privacy adapter.
-        expected_policy_id: Policy ID that should have been used.
-        is_protected_profile: If True, mock status is an error and
-            all results require valid evidence.
-
-    Returns:
-        EvidenceValidationResult with any validation errors.
-    """
-    errors: list[EvidenceValidationError] = []
-
-    # Check for mock status on protected profile
+    """Check both scan records and their binding to the exact UTF-8 text."""
+    error = EvidenceValidationError
+    if type(result) is not PrivacyResult or type(result.protected_text) is not str:
+        return EvidenceValidationResult.failure(error.UNEXPECTED_RESULT_TYPE)
     if result.status == "mock":
         if is_protected_profile:
-            errors.append(EvidenceValidationError.MOCK_STATUS_ON_PROTECTED)
-        # Mock status doesn't require evidence validation in mock profile
-        return EvidenceValidationResult(errors=tuple(errors))
+            return EvidenceValidationResult.failure(error.MOCK_STATUS_ON_PROTECTED)
+        return EvidenceValidationResult.success()
+    if result.status not in ("clean", "protected"):
+        return EvidenceValidationResult.failure(error.UNEXPECTED_RESULT_TYPE)
+    if not is_protected_profile:
+        return EvidenceValidationResult.success()
 
-    # For clean and protected status, validate evidence
-    # F1B1-R1: Clean results must also validate evidence in protected profile
-    if result.status in ("clean", "protected"):
-        # Check policy ID match
-        if result.policy_id != expected_policy_id:
-            errors.append(EvidenceValidationError.POLICY_MISMATCH)
+    evidence = result.sdk_evidence
+    if evidence is None:
+        return EvidenceValidationResult.failure(error.MISSING_EVIDENCE)
 
-        # Check detector completion - required for both clean and protected
-        if not result.detector_completion:
-            errors.append(EvidenceValidationError.INCOMPLETE_DETECTION)
-
-        # Check residual verification - required for both clean and protected
-        if not result.residual_verified:
-            errors.append(EvidenceValidationError.FAILED_RESIDUAL)
-
-        # Check SDK evidence object is present (required in protected profile)
-        if is_protected_profile and result.sdk_evidence is None:
-            errors.append(EvidenceValidationError.MISSING_EVIDENCE)
-        elif result.sdk_evidence is not None:
-            # Validate evidence fields match result fields
-            if result.sdk_evidence.policy_id != result.policy_id:
-                errors.append(EvidenceValidationError.POLICY_MISMATCH)
-            if not result.sdk_evidence.detector_completion:
-                errors.append(EvidenceValidationError.INCOMPLETE_DETECTION)
-            if not result.sdk_evidence.residual_verified:
-                errors.append(EvidenceValidationError.FAILED_RESIDUAL)
-
+    errors = []
+    if (
+        result.policy_id != expected_policy_id
+        or result.policy_version != expected_policy_version
+        or getattr(evidence, "policy_id", None) != expected_policy_id
+        or getattr(evidence, "policy_version", None) != expected_policy_version
+        or getattr(evidence, "required_recognizers", None) != expected_required_recognizers
+    ):
+        errors.append(error.POLICY_MISMATCH)
+    if (
+        result.residual_verified is not True
+        or getattr(evidence, "residual_verified", None) is not True
+    ):
+        errors.append(error.FAILED_RESIDUAL)
+    if (
+        result.detector_completion is not True
+        or getattr(evidence, "detector_completion", None) is not True
+        or not _scan_complete(
+            getattr(evidence, "recognizers_completed", None), expected_required_recognizers
+        )
+        or not _scan_complete(
+            getattr(evidence, "residual_recognizers_completed", None), expected_required_recognizers
+        )
+    ):
+        errors.append(error.INCOMPLETE_DETECTION)
+    if (
+        type(getattr(evidence, "required_recognizers", None)) is not frozenset
+        or getattr(evidence, "payload_format", None) != "text"
+    ):
+        errors.append(error.MALFORMED_EVIDENCE)
     else:
-        # Unexpected status value
-        errors.append(EvidenceValidationError.UNEXPECTED_RESULT_TYPE)
+        try:
+            digest = sha256(result.protected_text.encode("utf-8")).hexdigest()
+        except UnicodeError:
+            errors.append(error.MALFORMED_EVIDENCE)
+        else:
+            supplied = getattr(evidence, "payload_sha256", None)
+            if (
+                type(supplied) is not str
+                or len(supplied) != 64
+                or any(char not in "0123456789abcdef" for char in supplied)
+            ):
+                errors.append(error.MALFORMED_EVIDENCE)
+            elif supplied != digest:
+                errors.append(error.PAYLOAD_MISMATCH)
+    return EvidenceValidationResult(errors=tuple(errors))
 
-    # De-duplicate errors while preserving order
-    seen: set[EvidenceValidationError] = set()
-    unique_errors: list[EvidenceValidationError] = []
-    for error in errors:
-        if error not in seen:
-            seen.add(error)
-            unique_errors.append(error)
 
-    return EvidenceValidationResult(errors=tuple(unique_errors))
+def _scan_complete(completed: object, required: frozenset[str]) -> bool:
+    return (
+        type(completed) is frozenset
+        and bool(completed)
+        and all(type(name) is str and bool(name) for name in completed)
+        and required.issubset(completed)
+    )
 
 
 def format_validation_errors(result: EvidenceValidationResult) -> str:

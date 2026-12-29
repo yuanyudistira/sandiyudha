@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import time
 from contextlib import contextmanager, suppress
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
@@ -140,9 +141,9 @@ def protected_proxy_config(url: str, **kwargs) -> Config:
             mode="sandiraksa",
             sandiraksa=SandiRaksaPrivacyConfig(
                 policy_id="TEST-PRIVACY-001",
-                required_detectors=frozenset(),  # SDK default detectors
+                required_detectors=frozenset({"regex"}),
                 max_input_bytes=100_000,
-                timeout_seconds=30.0,
+                timeout_seconds=4.5,
             ),
         ),
     )
@@ -222,6 +223,10 @@ def test_protected_mission_success():
         app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
 
         # Verify agent is registered
+        sdk_policy = app.model_gateway._privacy_adapter._engine._policy
+        assert sdk_policy.strict_mode
+        assert sdk_policy.max_input_bytes == 100_000
+        assert sdk_policy.deadline_seconds == 4.5
         assert app.policy.is_agent_allowed(PROTECTED_PROXY_AGENT_ID)
         assert app.policy.is_model_allowed(PROTECTED_PROXY_MODEL_ALIAS)
 
@@ -248,6 +253,7 @@ def test_protected_mission_success():
 
     # Verify no canaries in payload
     assert_no_canary_in_payload(request_data["body"])
+    assert all(has_redaction_markers(message["content"]) for message in payload["messages"])
 
     # Verify model response in output
     assert outcome.result.output.get("model_response") == SYNTHETIC_REPLY
@@ -309,106 +315,87 @@ def test_canaries_absent_from_http_payload():
 # =============================================================================
 
 
+def assert_blocked_without_http(app, outcome, calls, reason):
+    assert not outcome.is_success
+    assert outcome.mission.status == MissionStatus.FAILED
+    assert outcome.result.error_code == reason
+    assert app.model_gateway.adapter_invocation_count == 0
+    assert calls == []
+
+
 @requires_sdk
-def test_blocked_residual_sends_zero_http():
-    """
-    Regression scenario 7: Residual sensitive content blocks request.
+def test_blocked_residual_sends_zero_http(monkeypatch):
+    from sandiraksa.sdk import engine
 
-    When the privacy adapter reports residual content (failed verification),
-    the HTTP receiver must observe zero requests.
-    """
-    # This test requires a mock or configured scenario where residual fails
-    # For now, we verify the error path exists
+    # The real detector finds PII, but treatment deliberately leaves it in place.
+    monkeypatch.setattr(engine, "protect_text", lambda text, findings: text)
     with http_endpoint() as (url, calls):
-        # Create config that might trigger residual failure
-        # In practice, this depends on SDK behavior with specific inputs
-        app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-
-        # Normal mission should succeed; residual failure is SDK-dependent
-        # This test documents the expected behavior when residual fails
+        app = compose(protected_proxy_config(url))
         outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
-
-        # For a successful SDK run, we expect one call
-        # Residual failure testing requires SDK mock or specific input
-        if outcome.is_success:
-            assert len(calls) == 1
-        else:
-            # If blocked, zero HTTP calls
-            assert len(calls) == 0
+    assert_blocked_without_http(app, outcome, calls, "residual_findings")
 
 
 @requires_sdk
-def test_blocked_detector_failure_sends_zero_http():
-    """
-    Regression scenario 2: Individual recognizer fails internally.
-
-    When a required detector fails, the HTTP receiver must observe zero requests.
-    """
-    # This requires strict mode with required detectors that fail
-    # For integration testing, we verify the path exists
+@pytest.mark.parametrize("failure_call", [1, 2], ids=["initial", "residual"])
+def test_blocked_detector_failure_sends_zero_http(monkeypatch, failure_call):
     with http_endpoint() as (url, calls):
-        # Config with required detectors that may not be available
-        try:
-            config = Config(
-                model=ModelConfig(mode="litellm", default_alias="local-fast"),
-                litellm=HostProxyConfig(base_url=url, api_key="test-key"),
-                privacy=PrivacyConfig(
-                    mode="sandiraksa",
-                    sandiraksa=SandiRaksaPrivacyConfig(
-                        policy_id="TEST-PRIVACY-001",
-                        required_detectors=frozenset({"nonexistent_detector"}),
-                        max_input_bytes=100_000,
-                        timeout_seconds=30.0,
-                    ),
-                ),
+        app = compose(protected_proxy_config(url))
+        sdk = app.model_gateway._privacy_adapter._engine
+        recognizer = sdk._detection_engine.registry.get("regex")
+        assert recognizer is not None
+        original_analyze = recognizer.analyze
+        scanned = []
+
+        def analyze(text, entities):
+            scanned.append(text)
+            if len(scanned) == failure_call:
+                raise RuntimeError("Synthetic required detector failure")
+            return original_analyze(text, entities)
+
+        monkeypatch.setattr(recognizer, "analyze", analyze)
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
+    assert len(scanned) == failure_call
+    assert "[EMAIL_REDACTED]" not in scanned[0]
+    if failure_call == 2:
+        assert "[EMAIL_REDACTED]" in scanned[1]
+    assert_blocked_without_http(app, outcome, calls, "recognizer_failed")
+
+
+@requires_sdk
+def test_blocked_policy_mismatch_sends_zero_http(monkeypatch):
+    with http_endpoint() as (url, calls):
+        app = compose(protected_proxy_config(url))
+        sdk = app.model_gateway._privacy_adapter._engine
+        original_protect = sdk.protect
+
+        def wrong_policy(text):
+            result = original_protect(text)
+            return replace(
+                result,
+                policy_id="wrong-policy",
+                evidence=replace(result.evidence, policy_id="wrong-policy"),
             )
-            # This should fail during compose() due to missing detector
-            _app = compose(config)
-            # If we get here, detector was found - run mission
-            _outcome = _app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
-            # May fail or succeed depending on SDK
-        except Exception:
-            # Expected: configuration error for missing detector
-            assert len(calls) == 0
+
+        monkeypatch.setattr(sdk, "protect", wrong_policy)
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
+    assert_blocked_without_http(app, outcome, calls, "POLICY_MISMATCH")
 
 
 @requires_sdk
-def test_blocked_policy_mismatch_sends_zero_http():
-    """
-    Regression scenario 9: Incorrect policy identity blocks request.
-
-    When evidence shows wrong policy ID, gateway must reject and send zero HTTP.
-    """
-    # Policy mismatch is detected during evidence validation
-    # This is verified in the gateway's evidence check
+def test_blocked_missing_evidence_sends_zero_http(monkeypatch):
     with http_endpoint() as (url, calls):
-        # Normal config - policy mismatch would come from SDK returning wrong ID
-        app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
+        app = compose(protected_proxy_config(url))
+        sdk = app.model_gateway._privacy_adapter._engine
+        original_protect = sdk.protect
+
+        def missing_evidence(text):
+            result = original_protect(text)
+            # Model a clean result so it cannot bypass the protected profile.
+            return replace(result, entity_counts={}, evidence=None)
+
+        monkeypatch.setattr(sdk, "protect", missing_evidence)
         outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
-
-        # If SDK returns correct policy, mission succeeds with 1 call
-        # Policy mismatch blocking is a gateway-level check
-        if outcome.is_success:
-            assert len(calls) == 1
-
-
-@requires_sdk
-def test_blocked_missing_evidence_sends_zero_http():
-    """
-    Regression scenario 8: Missing or false protection evidence blocks request.
-
-    When SDK returns result without required evidence fields,
-    gateway must reject and send zero HTTP requests.
-    """
-    # Evidence validation happens in model gateway
-    # Missing evidence from SDK would cause rejection
-    with http_endpoint() as (url, calls):
-        app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
-
-        # Normal SDK should provide complete evidence
-        if outcome.is_success:
-            assert len(calls) == 1
+    assert_blocked_without_http(app, outcome, calls, "MISSING_EVIDENCE")
 
 
 # =============================================================================

@@ -16,7 +16,7 @@ authorization, and destination policy.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -164,64 +164,39 @@ class SandiRaksaTextPrivacyAdapter:
             PrivacyAdapterConfigError: If SandiRaksa SDK is not available
                 or policy configuration is invalid.
         """
-        self._policy_id = policy_id
-        self._policy_version = policy_version
-        self._required_recognizers = required_recognizers or frozenset()
-        self._max_input_bytes = max_input_bytes
-        self._timeout_seconds = timeout_seconds
-        self._strict_mode = strict_mode
-
-        # Import ONLY from sandiraksa.sdk public contract
         try:
             from sandiraksa.sdk import (
                 BlockedResult,
                 PolicyValidationError,
+                ProtectionEvidence,
                 ProtectionResult,
                 ProtectionStatus,
                 TextPrivacyEngine,
                 TextPrivacyPolicy,
             )
+        except ImportError:
+            raise PrivacyAdapterConfigError("SANDIRAKSA_NOT_AVAILABLE") from None
 
-            self._BlockedResult = BlockedResult
-            self._ProtectionResult = ProtectionResult
-            self._ProtectionStatus = ProtectionStatus
-
-            # Create policy using SDK's validated policy object
-            try:
-                if strict_mode:
-                    policy = TextPrivacyPolicy.strict(
-                        policy_id=policy_id,
-                        policy_version=policy_version,
-                        required_recognizers=required_recognizers,
-                    )
-                else:
-                    policy = TextPrivacyPolicy.default()
-                    # Override with custom values
-                    policy = TextPrivacyPolicy(
-                        policy_id=policy_id,
-                        policy_version=policy_version,
-                        enabled_entity_types=policy.enabled_entity_types,
-                        locale=policy.locale,
-                        min_confidence=policy.min_confidence,
-                        max_input_bytes=max_input_bytes,
-                        max_output_bytes=max_input_bytes * 2,
-                        deadline_seconds=timeout_seconds,
-                        required_recognizers=required_recognizers or frozenset(),
-                        strict_mode=False,
-                        cancellation_token=None,
-                    )
-
-                # Create engine with validated policy
-                self._engine = TextPrivacyEngine(policy)
-
-            except PolicyValidationError as e:
-                raise PrivacyAdapterConfigError(f"INVALID_POLICY: {e}") from e
-            except ValueError as e:
-                # TextPrivacyEngine raises ValueError for missing recognizers
-                raise PrivacyAdapterConfigError(f"RECOGNIZER_NOT_AVAILABLE: {e}") from e
-
-        except ImportError as e:
-            raise PrivacyAdapterConfigError("SANDIRAKSA_NOT_AVAILABLE") from e
+        self._BlockedResult = BlockedResult
+        self._ProtectionResult = ProtectionResult
+        self._ProtectionEvidence = ProtectionEvidence
+        self._ProtectionStatus = ProtectionStatus
+        try:
+            policy = replace(
+                TextPrivacyPolicy.default(),
+                policy_id=policy_id,
+                policy_version=policy_version,
+                required_recognizers=required_recognizers or frozenset(),
+                max_input_bytes=max_input_bytes,
+                max_output_bytes=max_input_bytes * 2,
+                deadline_seconds=timeout_seconds,
+                strict_mode=strict_mode,
+            )
+            self._engine = TextPrivacyEngine(policy)
+        except PolicyValidationError:
+            raise PrivacyAdapterConfigError("INVALID_POLICY") from None
+        except ValueError:
+            raise PrivacyAdapterConfigError("RECOGNIZER_NOT_AVAILABLE") from None
 
     def protect(self, text: str) -> PrivacyResult | PrivacyBlocked:
         """
@@ -237,51 +212,26 @@ class SandiRaksaTextPrivacyAdapter:
             PrivacyResult with protected text and SDK evidence if successful,
             or PrivacyBlocked if protection fails.
         """
-        # Empty or whitespace-only text is clean
-        if not text or not text.strip():
-            return PrivacyResult(
-                protected_text=text,
-                status="clean",
-                policy_id=self._policy_id,
-                entity_counts={},
-                residual_verified=True,
-                detector_completion=True,
-                policy_version=self._policy_version,
-                sdk_evidence=None,
-            )
-
-        # Delegate to SDK engine - SDK owns detection, redaction, residual verification
         result = self._engine.protect(text)
-
-        # Handle BlockedResult from SDK
-        if isinstance(result, self._BlockedResult):
+        if type(result) is self._BlockedResult:
             return PrivacyBlocked(reason_code=result.reason_code)
-
-        # Handle ProtectionResult from SDK
-        if isinstance(result, self._ProtectionResult):
-            # Map SDK status to adapter status
-            status = "protected"
-            if result.status == self._ProtectionStatus.PROTECTED:
-                status = "protected"
-            # Note: SDK doesn't have a "clean" status - no detections means protected_text == input
-
-            # Check if any entities were found
-            if not result.entity_counts:
-                status = "clean"
-
-            return PrivacyResult(
-                protected_text=result.protected_text,
-                status=status,
-                policy_id=result.policy_id,
-                entity_counts=dict(result.entity_counts),
-                residual_verified=result.residual_verified,
-                detector_completion=result.detector_completion,
-                policy_version=result.evidence.policy_version if result.evidence else "",
-                sdk_evidence=result.evidence,
-            )
-
-        # Unexpected result type - fail closed
-        return PrivacyBlocked(reason_code="UNEXPECTED_SDK_RESULT")
+        if type(result) is not self._ProtectionResult or (
+            result.status is not self._ProtectionStatus.PROTECTED
+        ):
+            return PrivacyBlocked(reason_code="UNEXPECTED_SDK_RESULT")
+        evidence = result.evidence
+        if evidence is not None and type(evidence) is not self._ProtectionEvidence:
+            return PrivacyBlocked(reason_code="MALFORMED_EVIDENCE")
+        return PrivacyResult(
+            protected_text=result.protected_text,
+            status="protected" if result.entity_counts else "clean",
+            policy_id=result.policy_id,
+            entity_counts=dict(result.entity_counts),
+            residual_verified=result.residual_verified,
+            detector_completion=result.detector_completion,
+            policy_version=evidence.policy_version if evidence is not None else "",
+            sdk_evidence=evidence,
+        )
 
 
 __all__ = [

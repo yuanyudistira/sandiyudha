@@ -7,43 +7,43 @@ This document records the exact versions and checksums of dependencies for repro
 | Field | Value |
 |-------|-------|
 | Package Name | `sandiraksa` |
-| Version | `1.1.0.dev2` |
-| Source Commit | (to be filled after SDK build) |
-| Wheel SHA-256 | (to be filled after SDK build) |
+| Version | `1.1.0.dev3` |
+| Source Commit | `f6c051b3d37e541717b855e70597177713a1d517` |
+| Wheel SHA-256 | `25e922c1a513a13e1b55a2382ada31ca22386b51b9b646ebb11e61a87da15eb9` |
 | Installation Script | `scripts/install-sdk.ps1` |
 
-### Installation Procedure
+### Verified installation
+
+Download the wheel from the successful SDK Integration workflow or build it
+from the pinned SandiRaksa commit with the same build tools and source timestamp.
 
 ```bash
-# Option 1: Use installation script (recommended)
-./scripts/install-sdk.ps1 -WheelPath /path/to/sandiraksa-1.1.0.dev2-py3-none-any.whl
-
-# Option 2: Manual installation
-# 1. Build SDK wheel from SandiRaksa repo
-cd ../sandiraksa
-git checkout <commit-sha-from-this-manifest>
-pip install build
-python -m build
-
-# 2. Verify SHA-256
-sha256sum dist/sandiraksa-1.1.0.dev2-py3-none-any.whl
-# Must match: <wheel-sha256-from-this-manifest>
-
-# 3. Install without auto-resolving dependencies
-pip install dist/sandiraksa-1.1.0.dev2-py3-none-any.whl --no-deps
-
-# 4. Download NLP model
-python -m spacy download en_core_web_sm
+# Run in the SandiRaksa checkout
+git checkout f6c051b3d37e541717b855e70597177713a1d517
+python -m pip install build==1.3.0 hatchling==1.27.0
+export SOURCE_DATE_EPOCH="$(git show -s --format=%ct f6c051b3d37e541717b855e70597177713a1d517)"
+python -m build --wheel --no-isolation
+sha256sum dist/sandiraksa-1.1.0.dev3-py3-none-any.whl
 ```
 
-## NLP Model Artifact
+Compare the wheel hash against the manifest above. In the SandiYudha
+checkout, sync the base environment before installing the verified SDK wheel
+and exact NLP model. Use `--no-sync` for subsequent runs to retain the SDK.
+
+```bash
+uv sync --locked --extra dev
+uv pip install /path/to/sandiraksa-1.1.0.dev3-py3-none-any.whl 'spacy==3.8.21' \
+  'https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85'
+uv run --no-sync pytest tests/integration/test_protected_http_mission.py -v
+```
+
+## NLP model artifact
 
 | Field | Value |
-|-------|-------|
-| Model Name | `en_core_web_sm` |
-| Provider | spaCy |
-| Version | `3.7.x` (matches spacy version) |
-| Download Command | `python -m spacy download en_core_web_sm` |
+| --- | --- |
+| Model wheel | `en_core_web_sm-3.8.0-py3-none-any.whl` |
+| Model SHA-256 | `1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85` |
+| spaCy | `3.8.21` |
 
 ## Core Dependencies
 
@@ -67,10 +67,10 @@ These are installed when using the SandiRaksa privacy adapter:
 
 | Package | Version Constraint | License |
 |---------|-------------------|---------|
-| sandiraksa | `>=1.1.0.dev2` | MIT |
+| sandiraksa | `==1.1.0.dev3` | MIT |
 | presidio-analyzer | `>=2.2.0` | MIT |
 | presidio-anonymizer | `>=2.2.0` | MIT |
-| spacy | `>=3.7.0` | MIT |
+| spacy | `==3.8.21` | MIT |
 | cryptography | `>=42.0.0` | Apache-2.0/BSD |
 
 ## Build Information
@@ -124,4 +124,4 @@ Manual verification is required for production deployment on these platforms.
 
 | Date | SDK Version | Notes |
 |------|-------------|-------|
-| TBD | 1.1.0.dev2 | Initial F1B1 privacy gateway integration |
+| 2026-12-29 | 1.1.0.dev3 | Strict residual processing and payload-bound evidence |

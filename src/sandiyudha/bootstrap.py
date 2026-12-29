@@ -133,6 +133,7 @@ def compose(config: Config | None = None) -> Application:
         try:
             privacy_adapter = SandiRaksaTextPrivacyAdapter(
                 policy_id=config.privacy.sandiraksa.policy_id,
+                policy_version=config.privacy.sandiraksa.policy_version,
                 # Map config required_detectors to adapter required_recognizers
                 required_recognizers=config.privacy.sandiraksa.required_detectors,
                 max_input_bytes=config.privacy.sandiraksa.max_input_bytes,
@@ -156,7 +157,11 @@ def compose(config: Config | None = None) -> Application:
         model_registry=model_registry,  # F1-A
         litellm_adapter=litellm_adapter,  # F1-A
         default_mode=config.model.mode,  # F1-A
-        privacy_adapter=privacy_adapter,  # F1-B
+        privacy_adapter=privacy_adapter,
+        privacy_mode=config.privacy.mode,
+        expected_privacy_policy=config.privacy.sandiraksa
+        if config.privacy.mode == "sandiraksa"
+        else None,
     )
 
     # Runtime layer
