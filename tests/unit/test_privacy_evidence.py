@@ -66,8 +66,15 @@ class TestEvidenceValidationResult:
 class TestValidateProtectionEvidence:
     """Tests for validate_protection_evidence function."""
 
-    def test_clean_status_always_valid(self):
-        """Clean status (no PII detected) is always valid."""
+    def test_clean_status_with_valid_evidence_accepted(self):
+        """Clean status with valid evidence is accepted in protected profile."""
+        evidence = MockProtectionEvidence(
+            policy_id="test_policy",
+            policy_version="1.0.0",
+            detector_completion=True,
+            residual_verified=True,
+        )
+
         result = PrivacyResult(
             protected_text="Hello world",
             status="clean",
@@ -76,13 +83,173 @@ class TestValidateProtectionEvidence:
             residual_verified=True,
             detector_completion=True,
             policy_version="1.0.0",
-            sdk_evidence=None,  # No evidence needed for clean
+            sdk_evidence=evidence,
         )
 
         validation = validate_protection_evidence(
             result,
             expected_policy_id="test_policy",
             is_protected_profile=True,
+        )
+
+        assert validation.is_valid is True
+
+    def test_clean_status_missing_evidence_rejected(self):
+        """
+        F1B1-R1: Clean status with missing evidence is rejected in protected profile.
+
+        A clean result must still provide valid evidence in the protected
+        execution profile to prove detection ran successfully.
+        """
+        result = PrivacyResult(
+            protected_text="Hello world",
+            status="clean",
+            policy_id="test_policy",
+            entity_counts={},
+            residual_verified=True,
+            detector_completion=True,
+            policy_version="1.0.0",
+            sdk_evidence=None,  # Missing evidence
+        )
+
+        validation = validate_protection_evidence(
+            result,
+            expected_policy_id="test_policy",
+            is_protected_profile=True,
+        )
+
+        assert validation.is_valid is False
+        assert EvidenceValidationError.MISSING_EVIDENCE in validation.errors
+
+    def test_clean_status_incomplete_detection_rejected(self):
+        """F1B1-R1: Clean status with incomplete detection is rejected."""
+        evidence = MockProtectionEvidence(
+            policy_id="test_policy",
+            detector_completion=False,  # Incomplete
+            residual_verified=True,
+        )
+
+        result = PrivacyResult(
+            protected_text="Hello world",
+            status="clean",
+            policy_id="test_policy",
+            entity_counts={},
+            residual_verified=True,
+            detector_completion=False,  # Incomplete
+            policy_version="1.0.0",
+            sdk_evidence=evidence,
+        )
+
+        validation = validate_protection_evidence(
+            result,
+            expected_policy_id="test_policy",
+            is_protected_profile=True,
+        )
+
+        assert validation.is_valid is False
+        assert EvidenceValidationError.INCOMPLETE_DETECTION in validation.errors
+
+    def test_clean_status_failed_residual_rejected(self):
+        """F1B1-R1: Clean status with failed residual verification is rejected."""
+        evidence = MockProtectionEvidence(
+            policy_id="test_policy",
+            detector_completion=True,
+            residual_verified=False,  # Failed
+        )
+
+        result = PrivacyResult(
+            protected_text="Hello world",
+            status="clean",
+            policy_id="test_policy",
+            entity_counts={},
+            residual_verified=False,  # Failed
+            detector_completion=True,
+            policy_version="1.0.0",
+            sdk_evidence=evidence,
+        )
+
+        validation = validate_protection_evidence(
+            result,
+            expected_policy_id="test_policy",
+            is_protected_profile=True,
+        )
+
+        assert validation.is_valid is False
+        assert EvidenceValidationError.FAILED_RESIDUAL in validation.errors
+
+    def test_clean_status_policy_mismatch_rejected(self):
+        """F1B1-R1: Clean status with policy mismatch is rejected."""
+        evidence = MockProtectionEvidence(
+            policy_id="wrong_policy",  # Mismatched
+            detector_completion=True,
+            residual_verified=True,
+        )
+
+        result = PrivacyResult(
+            protected_text="Hello world",
+            status="clean",
+            policy_id="wrong_policy",  # Mismatched
+            entity_counts={},
+            residual_verified=True,
+            detector_completion=True,
+            policy_version="1.0.0",
+            sdk_evidence=evidence,
+        )
+
+        validation = validate_protection_evidence(
+            result,
+            expected_policy_id="test_policy",  # Expected different
+            is_protected_profile=True,
+        )
+
+        assert validation.is_valid is False
+        assert EvidenceValidationError.POLICY_MISMATCH in validation.errors
+
+    def test_clean_status_evidence_mismatch_rejected(self):
+        """F1B1-R1: Clean status with evidence/result mismatch is rejected."""
+        evidence = MockProtectionEvidence(
+            policy_id="evidence_policy",  # Different from result
+            detector_completion=True,
+            residual_verified=True,
+        )
+
+        result = PrivacyResult(
+            protected_text="Hello world",
+            status="clean",
+            policy_id="test_policy",  # Different from evidence
+            entity_counts={},
+            residual_verified=True,
+            detector_completion=True,
+            policy_version="1.0.0",
+            sdk_evidence=evidence,
+        )
+
+        validation = validate_protection_evidence(
+            result,
+            expected_policy_id="test_policy",
+            is_protected_profile=True,
+        )
+
+        assert validation.is_valid is False
+        assert EvidenceValidationError.POLICY_MISMATCH in validation.errors
+
+    def test_clean_status_without_evidence_accepted_in_mock_profile(self):
+        """Clean status without evidence is accepted in mock profile."""
+        result = PrivacyResult(
+            protected_text="Hello world",
+            status="clean",
+            policy_id="test_policy",
+            entity_counts={},
+            residual_verified=True,
+            detector_completion=True,
+            policy_version="1.0.0",
+            sdk_evidence=None,  # No evidence in mock profile
+        )
+
+        validation = validate_protection_evidence(
+            result,
+            expected_policy_id="test_policy",
+            is_protected_profile=False,  # Mock profile
         )
 
         assert validation.is_valid is True

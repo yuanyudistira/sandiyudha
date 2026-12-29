@@ -79,45 +79,47 @@ def validate_protection_evidence(
     - Unexpected result type
     - Mock protection status on the protected execution profile
 
+    F1B1-R1: Both clean and protected results must validate evidence
+    when running in protected execution profile. A clean result with
+    missing evidence must be denied.
+
     Args:
         result: PrivacyResult from privacy adapter.
         expected_policy_id: Policy ID that should have been used.
-        is_protected_profile: If True, mock status is an error.
+        is_protected_profile: If True, mock status is an error and
+            all results require valid evidence.
 
     Returns:
         EvidenceValidationResult with any validation errors.
     """
     errors: list[EvidenceValidationError] = []
 
-    # Skip validation for clean status (no PII detected)
-    if result.status == "clean":
-        return EvidenceValidationResult.success()
-
     # Check for mock status on protected profile
     if result.status == "mock":
         if is_protected_profile:
             errors.append(EvidenceValidationError.MOCK_STATUS_ON_PROTECTED)
-        # Mock status doesn't require evidence validation
+        # Mock status doesn't require evidence validation in mock profile
         return EvidenceValidationResult(errors=tuple(errors))
 
-    # For protected status, validate evidence
-    if result.status == "protected":
+    # For clean and protected status, validate evidence
+    # F1B1-R1: Clean results must also validate evidence in protected profile
+    if result.status in ("clean", "protected"):
         # Check policy ID match
         if result.policy_id != expected_policy_id:
             errors.append(EvidenceValidationError.POLICY_MISMATCH)
 
-        # Check detector completion
+        # Check detector completion - required for both clean and protected
         if not result.detector_completion:
             errors.append(EvidenceValidationError.INCOMPLETE_DETECTION)
 
-        # Check residual verification
+        # Check residual verification - required for both clean and protected
         if not result.residual_verified:
             errors.append(EvidenceValidationError.FAILED_RESIDUAL)
 
-        # Check SDK evidence object is present for protected status
-        if result.sdk_evidence is None:
+        # Check SDK evidence object is present (required in protected profile)
+        if is_protected_profile and result.sdk_evidence is None:
             errors.append(EvidenceValidationError.MISSING_EVIDENCE)
-        else:
+        elif result.sdk_evidence is not None:
             # Validate evidence fields match result fields
             if result.sdk_evidence.policy_id != result.policy_id:
                 errors.append(EvidenceValidationError.POLICY_MISMATCH)

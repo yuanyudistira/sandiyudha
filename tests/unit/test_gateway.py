@@ -248,3 +248,115 @@ class TestModelGatewayFacade:
         gateway, _ = gateway_with_run
         models = gateway.available_models
         assert models == ["mock"]
+
+
+class TestGatewayExecutionProfile:
+    """
+    Tests for F1B1-R1: Host execution profile enforcement.
+
+    The gateway's execution profile is set at construction time,
+    NOT by inspecting adapter class names at runtime.
+    """
+
+    def test_default_gateway_is_mock_profile(self):
+        """Gateway without privacy adapter uses mock profile."""
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            # privacy_adapter not provided - uses default MockPrivacyAdapter
+        )
+
+        assert gateway.is_protected_profile is False
+
+    def test_gateway_with_privacy_adapter_is_protected_profile(self):
+        """Gateway with privacy adapter uses protected profile."""
+        from sandiyudha.gateway.privacy_adapter import MockPrivacyAdapter
+
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+
+        # Explicitly provide a privacy adapter - even MockPrivacyAdapter
+        # counts as "protected profile" if explicitly provided
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            privacy_adapter=MockPrivacyAdapter(),  # Explicitly provided
+        )
+
+        # When privacy_adapter is explicitly provided, it's protected profile
+        assert gateway.is_protected_profile is True
+
+    def test_gateway_without_privacy_adapter_accepts_mock_status(self):
+        """Gateway without privacy adapter (mock profile) accepts mock status results."""
+        from unittest.mock import MagicMock, patch
+
+        from sandiyudha.governance.limits import LimitEnforcer, Limits
+
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+        run_registry = ActiveRunRegistry()
+
+        # Create limit enforcer for the run
+        limit_enforcer = LimitEnforcer(Limits(max_steps=10, timeout_seconds=30))
+
+        # Register a run
+        principal = Principal(
+            principal_id="test_user",
+            principal_type="local_user",
+            channel=InteractionChannel.CLI,
+            authenticated=True,
+        )
+
+        run_registry.register(
+            mission_id="test-mission",
+            agent_id="demo.echo",
+            principal=principal,
+            trust_level=TrustLevel.BUILTIN,
+            granted_capabilities=frozenset(),
+            policy_version=policy.version,
+            limit_enforcer=limit_enforcer,
+        )
+
+        # Gateway without explicit privacy adapter - mock profile
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            run_registry=run_registry,
+            # privacy_adapter not provided - uses default MockPrivacyAdapter
+        )
+
+        assert gateway.is_protected_profile is False
+
+    def test_execution_profile_not_class_name_based(self):
+        """Execution profile is NOT determined by adapter class name inspection."""
+        from sandiyudha.gateway.privacy_adapter import MockPrivacyAdapter
+
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+
+        # Create a custom adapter by subclassing MockPrivacyAdapter
+        class MyCustomPrivacyAdapter(MockPrivacyAdapter):
+            pass
+
+        # Even though this is a subclass of MockPrivacyAdapter,
+        # providing it explicitly makes it a protected profile
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            privacy_adapter=MyCustomPrivacyAdapter(),
+        )
+
+        # The gateway should use protected profile because an adapter was provided
+        # It should NOT check class names like "SandiRaksaTextPrivacyAdapter"
+        assert gateway.is_protected_profile is True

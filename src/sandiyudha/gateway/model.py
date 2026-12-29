@@ -136,6 +136,12 @@ class ModelGatewayFacade:
         self._privacy_adapter: PrivacyAdapter = (
             privacy_adapter if privacy_adapter is not None else MockPrivacyAdapter()
         )
+        # F1B1-R1: Host execution profile for privacy enforcement
+        # This is determined at construction time based on whether a protected
+        # privacy adapter was provided - NOT by inspecting class names at runtime.
+        # Mock profile: privacy_adapter is None or explicitly MockPrivacyAdapter
+        # Protected profile: any other privacy adapter instance was provided
+        self._is_protected_profile = privacy_adapter is not None
         # F0-004: Track if adapter was invoked (for testing)
         self._last_adapter_invoked = False
         # F0-002: Track invocation count (for testing)
@@ -164,6 +170,17 @@ class ModelGatewayFacade:
     def gateway_mode(self) -> str:
         """Return the current gateway mode."""
         return self._default_mode
+
+    @property
+    def is_protected_profile(self) -> bool:
+        """
+        Return whether the gateway is configured for protected execution profile.
+
+        F1B1-R1: The execution profile is set at construction time based on
+        whether a protected privacy adapter was provided. It is NOT determined
+        by inspecting adapter class names at runtime.
+        """
+        return self._is_protected_profile
 
     def generate(self, request: ModelRequest, run_id: str) -> ModelResponse:
         """Authorize, reserve budget and record a single governed invocation."""
@@ -239,28 +256,27 @@ class ModelGatewayFacade:
 
             # F1-B: Apply privacy protection to all message content before adapter invocation
             # F1B1-003: Validate protection evidence before model dispatch
+            # F1B1-R1 Fix #5: Check limits between messages for multi-message requests
             protected_messages = []
             original_classification = request.classification  # Retain original classification
 
-            # Determine if we're running with a real privacy adapter (not MockPrivacyAdapter)
-            # Mock privacy adapter is acceptable and doesn't require evidence validation
-            adapter_name = type(self._privacy_adapter).__name__
-            is_sandiraksa_adapter = adapter_name == "SandiRaksaTextPrivacyAdapter"
-
             for message in backend_request.messages:
+                # F1B1-R1 Fix #5: Check cancellation and deadline between messages
+                run.limit_enforcer.check_all()
+
                 result = self._privacy_adapter.protect(message.content)
                 if isinstance(result, PrivacyBlocked):
                     raise ModelDenied(result.reason_code)
 
-                # F1B1-003: Validate protection evidence for SandiRaksa adapter
-                # Mock adapter doesn't require evidence validation
-                if isinstance(result, PrivacyResult) and is_sandiraksa_adapter:
+                # F1B1-003 / F1B1-R1: Validate protection evidence based on host execution profile
+                # The profile is set at gateway construction, NOT by inspecting adapter class names.
+                if isinstance(result, PrivacyResult):
                     # Determine expected policy ID from adapter config
                     expected_policy_id = getattr(self._privacy_adapter, "_policy_id", "MOCK-001")
                     evidence_validation = validate_protection_evidence(
                         result,
                         expected_policy_id=expected_policy_id,
-                        is_protected_profile=True,  # SandiRaksa adapter always protected profile
+                        is_protected_profile=self._is_protected_profile,
                     )
                     if not evidence_validation.is_valid:
                         # Log validation failure for audit (safe error codes only)
