@@ -42,6 +42,17 @@ dev = [
     "pytest-cov>=4.1.0",
     "ruff>=0.4.0",
 ]
+# OPTIONAL: Privacy adapter using SandiRaksa SDK.
+# This optional dependency is intentionally NOT resolvable from PyPI.
+# Installation procedure:
+#   1. Build SDK wheel from SandiRaksa repo (commit verified against DEPENDENCY_MANIFEST.md)
+#   2. Install manually: uv pip install path/to/sandiraksa-X.Y.Z-py3-none-any.whl
+#   3. Verify SHA-256 of installed wheel matches DEPENDENCY_MANIFEST.md
+# The SDK is NOT published to PyPI - local wheel installation is required.
+# To enable SandiRaksa adapter, install the wheel AFTER base installation.
+# Base installation remains mock-only and free of heavyweight NLP dependencies.
+#
+# sandiraksa-privacy = ["sandiraksa>=1.1.0.dev2"]  # Uncomment after wheel is installed
 
 [project.scripts]
 sandiyudha = "sandiyudha.cli:main"

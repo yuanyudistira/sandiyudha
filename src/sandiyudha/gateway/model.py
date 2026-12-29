@@ -8,6 +8,7 @@ F0-002 remediation: Reserve budget BEFORE adapter invocation.
 F0-003 remediation: Mandatory run authorization via ActiveRunRegistry.
 F0-004 remediation: Prove denied request cannot invoke adapter.
 F1-A: Support for mock and LiteLLM adapters with model registry.
+F1B1-003: Mandatory protection evidence verification before model dispatch.
 """
 
 from __future__ import annotations
@@ -41,6 +42,11 @@ from sandiyudha.gateway.privacy_adapter import (
     MockPrivacyAdapter,
     PrivacyAdapter,
     PrivacyBlocked,
+    PrivacyResult,
+)
+from sandiyudha.gateway.privacy_evidence import (
+    format_validation_errors,
+    validate_protection_evidence,
 )
 from sandiyudha.governance.limits import LimitExceeded
 from sandiyudha.governance.policy import Policy, PolicyDenied
@@ -227,15 +233,65 @@ class ModelGatewayFacade:
                 raise ModelDenied("MODEL_NOT_AVAILABLE")
 
             # F1-B: Apply privacy protection to all message content before adapter invocation
+            # F1B1-003: Validate protection evidence before model dispatch
             protected_messages = []
+            original_classification = request.classification  # Retain original classification
+
+            # Determine if we're running with a real privacy adapter (not MockPrivacyAdapter)
+            # Mock privacy adapter is acceptable and doesn't require evidence validation
+            is_sandiraksa_adapter = type(self._privacy_adapter).__name__ == "SandiRaksaTextPrivacyAdapter"
+
             for message in backend_request.messages:
                 result = self._privacy_adapter.protect(message.content)
                 if isinstance(result, PrivacyBlocked):
                     raise ModelDenied(result.reason_code)
+
+                # F1B1-003: Validate protection evidence for SandiRaksa adapter
+                # Mock adapter doesn't require evidence validation
+                if isinstance(result, PrivacyResult) and is_sandiraksa_adapter:
+                    # Determine expected policy ID from adapter config
+                    expected_policy_id = getattr(
+                        self._privacy_adapter, "_policy_id", "MOCK-001"
+                    )
+                    evidence_validation = validate_protection_evidence(
+                        result,
+                        expected_policy_id=expected_policy_id,
+                        is_protected_profile=True,  # SandiRaksa adapter always protected profile
+                    )
+                    if not evidence_validation.is_valid:
+                        # Log validation failure for audit (safe error codes only)
+                        error_summary = format_validation_errors(evidence_validation)
+                        if self._audit_log:
+                            self._audit_log.log_model_denied(
+                                run_id, f"EVIDENCE_INVALID:{error_summary}", self._policy.version
+                            )
+                        raise ModelDenied(evidence_validation.errors[0].value)
+
                 protected_messages.append(
                     message.model_copy(update={"content": result.protected_text})
                 )
+
             backend_request = backend_request.model_copy(update={"messages": protected_messages})
+
+            # F1B1-003: Re-evaluate destination authorization after privacy processing
+            # Note: classification is NOT downgraded merely because redaction succeeded
+            # The original_classification is retained for audit purposes
+            self._privacy_gate.check(
+                original_classification, request.purpose, candidate.destination.value
+            )
+
+            # F1B1-003: Recalculate remaining mission time after privacy processing
+            if timeout is not None:
+                privacy_elapsed = time.monotonic() - started
+                timeout = max(
+                    0.0,
+                    min(
+                        registration.timeout_seconds - privacy_elapsed,
+                        run.limit_enforcer.remaining_seconds,
+                    ),
+                )
+                if timeout <= 0:
+                    raise ModelDenied("TIMEOUT")
 
             run.limit_enforcer.check_all()
             attempted = True
