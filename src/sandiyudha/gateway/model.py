@@ -256,9 +256,7 @@ class ModelGatewayFacade:
                 # Mock adapter doesn't require evidence validation
                 if isinstance(result, PrivacyResult) and is_sandiraksa_adapter:
                     # Determine expected policy ID from adapter config
-                    expected_policy_id = getattr(
-                        self._privacy_adapter, "_policy_id", "MOCK-001"
-                    )
+                    expected_policy_id = getattr(self._privacy_adapter, "_policy_id", "MOCK-001")
                     evidence_validation = validate_protection_evidence(
                         result,
                         expected_policy_id=expected_policy_id,
@@ -403,8 +401,7 @@ class ModelGatewayFacade:
                 or (model_alias == PROXY_MODEL_ALIAS and self._litellm_adapter is not None)
                 # F1B1-004: Include protected proxy model alias
                 or (
-                    model_alias == PROTECTED_PROXY_MODEL_ALIAS
-                    and self._litellm_adapter is not None
+                    model_alias == PROTECTED_PROXY_MODEL_ALIAS and self._litellm_adapter is not None
                 )
             )
         )

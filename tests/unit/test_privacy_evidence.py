@@ -11,8 +11,6 @@ Covers:
 - Mock status on protected profile rejection
 """
 
-import pytest
-
 from sandiyudha.gateway.privacy_adapter import PrivacyResult
 from sandiyudha.gateway.privacy_evidence import (
     EvidenceValidationError,

@@ -88,12 +88,14 @@ After installation, verify SDK integration:
 ```python
 # Check base installation
 from sandiyudha.bootstrap import compose
+
 app = compose()
 print(f"Policy version: {app.policy.version}")
 
 # Check SDK availability (optional dependency)
 try:
     from sandiraksa.sdk import TextPrivacyEngine
+
     print("SandiRaksa SDK: installed")
 except ImportError:
     print("SandiRaksa SDK: not installed (mock mode only)")

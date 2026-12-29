@@ -50,11 +50,13 @@ REDACTION_MARKER_EMAIL = "[EMAIL_REDACTED]"
 REDACTION_MARKER_NIK = "[NIK_REDACTED]"
 REDACTION_MARKER_PHONE = "[PHONE_REDACTED]"
 
-ALL_EXPECTED_MARKERS = frozenset({
-    REDACTION_MARKER_EMAIL,
-    REDACTION_MARKER_NIK,
-    REDACTION_MARKER_PHONE,
-})
+ALL_EXPECTED_MARKERS = frozenset(
+    {
+        REDACTION_MARKER_EMAIL,
+        REDACTION_MARKER_NIK,
+        REDACTION_MARKER_PHONE,
+    }
+)
 
 # =============================================================================
 # Multi-Role Message Fixtures

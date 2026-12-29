@@ -17,16 +17,13 @@ from __future__ import annotations
 
 import sys
 from contextlib import suppress
-from io import StringIO
-from unittest.mock import MagicMock, patch
 
 import pytest
 
 from sandiyudha.bootstrap import compose
-from sandiyudha.config import Config
 from sandiyudha.contracts.agent import AgentResult, AgentStatus
 from sandiyudha.contracts.events import AuditEvent, EventType
-from sandiyudha.contracts.mission import Mission, MissionStatus
+from sandiyudha.contracts.mission import Mission
 
 # =============================================================================
 # Canary Values
@@ -39,13 +36,15 @@ CANARY_PHONE = "+628999999999"
 CANARY_SHORT = "SECRET123"
 CANARY_LONG = "ThisIsAVeryLongSecretValueThatShouldNeverAppearAnywhere"
 
-ALL_CANARIES = frozenset({
-    CANARY_EMAIL,
-    CANARY_NIK,
-    CANARY_PHONE,
-    CANARY_SHORT,
-    CANARY_LONG,
-})
+ALL_CANARIES = frozenset(
+    {
+        CANARY_EMAIL,
+        CANARY_NIK,
+        CANARY_PHONE,
+        CANARY_SHORT,
+        CANARY_LONG,
+    }
+)
 
 # Truncation threshold - partial canaries of this length should not appear
 PARTIAL_CANARY_LENGTH = 12
@@ -111,7 +110,7 @@ class TestCanariesNotInStdout:
         )
 
         # Format result
-        formatted = app.status_projector.format_run_result(result)
+        app.status_projector.format_run_result(result)
 
         captured = capsys.readouterr()
         # Canaries should be truncated or omitted in output
@@ -189,9 +188,7 @@ class TestCanariesNotInLogs:
         # Try to generate with canary-containing content
         request = ModelRequest(
             model_alias="mock-model",
-            messages=[
-                Message(role=MessageRole.USER, content=f"Contact: {CANARY_EMAIL}")
-            ],
+            messages=[Message(role=MessageRole.USER, content=f"Contact: {CANARY_EMAIL}")],
             purpose="test",
             classification=Classification.PUBLIC,
             max_tokens=16,
@@ -236,7 +233,7 @@ class TestCanariesNotInAudit:
         app = compose()
 
         # Execute mission to generate events
-        outcome = app.mission_service.execute(
+        app.mission_service.execute(
             goal="Simple test",
             agent_id="demo.echo",
             input_data={"text": "Test"},
@@ -308,9 +305,7 @@ def sdk_available() -> bool:
         return False
 
 
-requires_sdk = pytest.mark.skipif(
-    not sdk_available(), reason="SandiRaksa SDK not installed"
-)
+requires_sdk = pytest.mark.skipif(not sdk_available(), reason="SandiRaksa SDK not installed")
 
 
 @requires_sdk

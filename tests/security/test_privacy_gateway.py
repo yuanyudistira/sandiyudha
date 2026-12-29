@@ -497,12 +497,11 @@ class TestSDKImportBoundary:
                         assert not alias.name.startswith(forbidden), (
                             f"Found forbidden import: {alias.name}"
                         )
-            elif isinstance(node, ast.ImportFrom):
-                if node.module:
-                    for forbidden in forbidden_imports:
-                        assert not node.module.startswith(forbidden), (
-                            f"Found forbidden import from: {node.module}"
-                        )
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                for forbidden in forbidden_imports:
+                    assert not node.module.startswith(forbidden), (
+                        f"Found forbidden import from: {node.module}"
+                    )
 
     def test_adapter_uses_sdk_contract_only(self):
         """Verify adapter imports from sandiraksa.sdk are present."""
@@ -521,18 +520,22 @@ class TestSDKImportBoundary:
         sdk_imports_found = False
 
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom):
-                if node.module and node.module.startswith("sandiraksa.sdk"):
-                    sdk_imports_found = True
-                    # Verify expected types are imported
-                    imported_names = [alias.name for alias in node.names]
-                    # At minimum these should be imported when SDK is available
-                    expected = ["TextPrivacyEngine", "TextPrivacyPolicy"]
-                    for expected_name in expected:
-                        assert expected_name in imported_names or sdk_imports_found, (
-                            f"Expected {expected_name} to be imported from sandiraksa.sdk"
-                        )
-                    break
+            is_sdk_import = (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and node.module.startswith("sandiraksa.sdk")
+            )
+            if is_sdk_import:
+                sdk_imports_found = True
+                # Verify expected types are imported
+                imported_names = [alias.name for alias in node.names]
+                # At minimum these should be imported when SDK is available
+                expected = ["TextPrivacyEngine", "TextPrivacyPolicy"]
+                for expected_name in expected:
+                    assert expected_name in imported_names or sdk_imports_found, (
+                        f"Expected {expected_name} to be imported from sandiraksa.sdk"
+                    )
+                break
 
         # Note: imports may be inside try/except for optional dependency
         # so we just check the module structure is correct
@@ -556,6 +559,7 @@ class TestEvidenceValidationBeforeDispatch:
 
     def test_missing_evidence_blocks_dispatch(self):
         """Missing SDK evidence blocks model dispatch for SandiRaksa adapter."""
+
         # Create adapter that returns protected status without evidence
         # Named to trigger evidence validation
         class SandiRaksaTextPrivacyAdapter:

@@ -54,11 +54,20 @@ ALL_CANARIES = frozenset({CANARY_EMAIL, CANARY_NIK, CANARY_PHONE})
 
 # Expected redaction markers (depending on SandiRaksa SDK's actual output format)
 # These are the patterns we expect to see where PII was redacted
-EXPECTED_MARKER_PATTERNS = frozenset({
-    "[EMAIL_ADDRESS]", "[PERSON]", "[PHONE_NUMBER]", "[ID_NUMBER]",
-    "[NIK_REDACTED]", "[EMAIL_REDACTED]", "[PHONE_REDACTED]",
-    "<PERSON>", "<EMAIL_ADDRESS>", "<PHONE_NUMBER>",
-})
+EXPECTED_MARKER_PATTERNS = frozenset(
+    {
+        "[EMAIL_ADDRESS]",
+        "[PERSON]",
+        "[PHONE_NUMBER]",
+        "[ID_NUMBER]",
+        "[NIK_REDACTED]",
+        "[EMAIL_REDACTED]",
+        "[PHONE_REDACTED]",
+        "<PERSON>",
+        "<EMAIL_ADDRESS>",
+        "<PHONE_NUMBER>",
+    }
+)
 
 
 def completion(*, finish_reason="stop", content=SYNTHETIC_REPLY):
@@ -75,9 +84,7 @@ def completion(*, finish_reason="stop", content=SYNTHETIC_REPLY):
 
 
 @contextmanager
-def http_endpoint(
-    *, status=200, headers=None, body=None, delay=0, port=0
-):
+def http_endpoint(*, status=200, headers=None, body=None, delay=0, port=0):
     """
     Stub an upstream HTTP endpoint with real loopback HTTP.
 
@@ -90,13 +97,15 @@ def http_endpoint(
         def respond(self):
             count = int(self.headers.get("Content-Length", 0))
             incoming = self.rfile.read(count)
-            requests.append({
-                "method": self.command,
-                "path": self.path,
-                "auth": self.headers.get("Authorization"),
-                "body": incoming,
-                "timestamp": time.monotonic(),
-            })
+            requests.append(
+                {
+                    "method": self.command,
+                    "path": self.path,
+                    "auth": self.headers.get("Authorization"),
+                    "body": incoming,
+                    "timestamp": time.monotonic(),
+                }
+            )
             if delay:
                 time.sleep(delay)
             self.send_response(status)
@@ -148,9 +157,7 @@ def assert_no_canary_in_payload(payload_bytes: bytes, canaries: frozenset[str] =
     """Assert that no canary values appear in HTTP payload."""
     payload_text = payload_bytes.decode("utf-8", errors="replace")
     for canary in canaries:
-        assert canary not in payload_text, (
-            f"Canary '{canary[:8]}...' leaked to HTTP payload"
-        )
+        assert canary not in payload_text, f"Canary '{canary[:8]}...' leaked to HTTP payload"
 
 
 def assert_no_canary_in_text(text: str, canaries: frozenset[str] = ALL_CANARIES):
@@ -185,15 +192,13 @@ def sdk_available() -> bool:
     """Check if SandiRaksa SDK is installed."""
     try:
         from sandiraksa.sdk import TextPrivacyEngine  # noqa: F401
+
         return True
     except ImportError:
         return False
 
 
-requires_sdk = pytest.mark.skipif(
-    not sdk_available(),
-    reason="SandiRaksa SDK not installed"
-)
+requires_sdk = pytest.mark.skipif(not sdk_available(), reason="SandiRaksa SDK not installed")
 
 
 # =============================================================================
@@ -221,9 +226,7 @@ def test_protected_mission_success():
         assert app.policy.is_model_allowed(PROTECTED_PROXY_MODEL_ALIAS)
 
         # Execute protected mission
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
     # Verify mission succeeded
     assert outcome.is_success, f"Mission failed: {outcome.result}"
@@ -263,9 +266,7 @@ def test_multiple_messages_all_roles_protected():
     """
     with http_endpoint() as (url, calls):
         app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
     assert outcome.is_success
     assert len(calls) == 1
@@ -291,9 +292,7 @@ def test_canaries_absent_from_http_payload():
     """
     with http_endpoint() as (url, calls):
         app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
     assert outcome.is_success
     assert len(calls) == 1
@@ -327,9 +326,7 @@ def test_blocked_residual_sends_zero_http():
 
         # Normal mission should succeed; residual failure is SDK-dependent
         # This test documents the expected behavior when residual fails
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
         # For a successful SDK run, we expect one call
         # Residual failure testing requires SDK mock or specific input
@@ -368,9 +365,7 @@ def test_blocked_detector_failure_sends_zero_http():
             # This should fail during compose() due to missing detector
             _app = compose(config)
             # If we get here, detector was found - run mission
-            _outcome = _app.mission_service.execute(
-                "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-            )
+            _outcome = _app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
             # May fail or succeed depending on SDK
         except Exception:
             # Expected: configuration error for missing detector
@@ -389,9 +384,7 @@ def test_blocked_policy_mismatch_sends_zero_http():
     with http_endpoint() as (url, calls):
         # Normal config - policy mismatch would come from SDK returning wrong ID
         app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
         # If SDK returns correct policy, mission succeeds with 1 call
         # Policy mismatch blocking is a gateway-level check
@@ -411,9 +404,7 @@ def test_blocked_missing_evidence_sends_zero_http():
     # Missing evidence from SDK would cause rejection
     with http_endpoint() as (url, calls):
         app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
         # Normal SDK should provide complete evidence
         if outcome.is_success:
@@ -430,9 +421,7 @@ def test_privacy_evidence_recorded_in_outcome():
     """Verify privacy and model execution evidence is recorded."""
     with http_endpoint() as (url, _calls):
         app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
     assert outcome.is_success
 
@@ -450,9 +439,7 @@ def test_audit_events_recorded():
 
     with http_endpoint() as (url, _calls):
         app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
     assert outcome.is_success
 
@@ -484,9 +471,7 @@ def test_existing_local_proxy_still_works():
 
         # F1-A local proxy should still work
         assert app.policy.is_agent_allowed(PROXY_AGENT_ID)
-        outcome = app.mission_service.execute(
-            "synthetic", PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROXY_AGENT_ID, {})
 
     assert outcome.is_success
     assert len(calls) == 1
@@ -515,9 +500,7 @@ def test_canaries_absent_from_logs_and_audit(caplog, capsys):
     """
     with http_endpoint() as (url, _calls):
         app = compose(protected_proxy_config(url, api_key="synthetic-test-key"))
-        outcome = app.mission_service.execute(
-            "synthetic", PROTECTED_PROXY_AGENT_ID, {}
-        )
+        outcome = app.mission_service.execute("synthetic", PROTECTED_PROXY_AGENT_ID, {})
 
     # Get captured output
     captured = capsys.readouterr()
