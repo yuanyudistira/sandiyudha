@@ -8,6 +8,7 @@ F0-002 remediation: Reserve budget BEFORE adapter invocation.
 F0-003 remediation: Mandatory run authorization via ActiveRunRegistry.
 F0-004 remediation: Prove denied request cannot invoke adapter.
 F1-A: Support for mock and LiteLLM adapters with model registry.
+F1B1-003: Mandatory protection evidence verification before model dispatch.
 """
 
 from __future__ import annotations
@@ -15,6 +16,12 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from sandiyudha.agents.demo.protected_proxy import (
+    PROTECTED_PROXY_AGENT_ID,
+    PROTECTED_PROXY_MODEL_ALIAS,
+    PROTECTED_PROXY_PURPOSE,
+    create_protected_messages,
+)
 from sandiyudha.agents.demo.proxy import (
     PROXY_AGENT_ID,
     PROXY_MODEL_ALIAS,
@@ -37,11 +44,19 @@ from sandiyudha.gateway.model_registry import (
     ModelRegistryError,
 )
 from sandiyudha.gateway.privacy import MockPrivacyGate, PrivacyDenied
+from sandiyudha.gateway.privacy_adapter import (
+    MockPrivacyAdapter,
+    PrivacyAdapter,
+    PrivacyBlocked,
+    PrivacyResult,
+)
+from sandiyudha.gateway.privacy_evidence import validate_protection_evidence
 from sandiyudha.governance.limits import LimitExceeded
 from sandiyudha.governance.policy import Policy, PolicyDenied
 from sandiyudha.runtime.run_registry import RunAuthorizationError
 
 if TYPE_CHECKING:
+    from sandiyudha.config import SandiRaksaPrivacyConfig
     from sandiyudha.contracts.model import ModelRequest, ModelResponse
     from sandiyudha.gateway.adapters import LiteLLMProxyAdapter
     from sandiyudha.gateway.mock import MockModelAdapter
@@ -92,6 +107,9 @@ class ModelGatewayFacade:
         model_registry: ModelRegistry | None = None,
         litellm_adapter: LiteLLMProxyAdapter | None = None,
         default_mode: str = "mock",
+        privacy_adapter: PrivacyAdapter | None = None,
+        privacy_mode: str = "mock",
+        expected_privacy_policy: SandiRaksaPrivacyConfig | None = None,
     ):
         """
         Initialize the model gateway facade.
@@ -105,6 +123,9 @@ class ModelGatewayFacade:
             model_registry: Model registry for alias resolution (F1-A).
             litellm_adapter: LiteLLM Proxy adapter (F1-A).
             default_mode: Default adapter mode ("mock" or "litellm").
+            privacy_adapter: Privacy adapter for text protection (F1-B).
+            privacy_mode: Execution profile chosen by the host.
+            expected_privacy_policy: Host policy for protected-result verification.
         """
         self._policy = policy
         self._privacy_gate = privacy_gate
@@ -114,6 +135,20 @@ class ModelGatewayFacade:
         self._model_registry = model_registry if model_registry is not None else ModelRegistry()
         self._litellm_adapter = litellm_adapter
         self._default_mode = default_mode
+        # F1-B: Privacy adapter for text protection
+        self._privacy_adapter: PrivacyAdapter = (
+            privacy_adapter if privacy_adapter is not None else MockPrivacyAdapter()
+        )
+        if privacy_mode not in ("mock", "sandiraksa"):
+            raise ValueError("INVALID_PRIVACY_MODE")
+        self._is_protected_profile = privacy_mode == "sandiraksa"
+        if self._is_protected_profile and (
+            privacy_adapter is None
+            or isinstance(privacy_adapter, MockPrivacyAdapter)
+            or expected_privacy_policy is None
+        ):
+            raise ValueError("PROTECTED_PRIVACY_CONFIGURATION_REQUIRED")
+        self._expected_privacy_policy = expected_privacy_policy
         # F0-004: Track if adapter was invoked (for testing)
         self._last_adapter_invoked = False
         # F0-002: Track invocation count (for testing)
@@ -142,6 +177,11 @@ class ModelGatewayFacade:
     def gateway_mode(self) -> str:
         """Return the current gateway mode."""
         return self._default_mode
+
+    @property
+    def is_protected_profile(self) -> bool:
+        """Return the explicit host-configured privacy profile."""
+        return self._is_protected_profile
 
     def generate(self, request: ModelRequest, run_id: str) -> ModelResponse:
         """Authorize, reserve budget and record a single governed invocation."""
@@ -173,7 +213,11 @@ class ModelGatewayFacade:
                 raise ModelDenied("EXTERNAL_DESTINATION_DENIED")
             if candidate.destination == DestinationType.LOCAL:
                 self._validate_synthetic_workload(request, run)
-                classification = Classification.PUBLIC
+                if (
+                    request.model_alias == PROTECTED_PROXY_MODEL_ALIAS
+                    and not self._is_protected_profile
+                ):
+                    raise ModelDenied("PROTECTED_PRIVACY_CONFIGURATION_REQUIRED")
 
             self._privacy_gate.check(classification, request.purpose, candidate.destination.value)
             registration = self._model_registry.check_access(
@@ -214,6 +258,61 @@ class ModelGatewayFacade:
                     raise ModelDenied("TIMEOUT")
             else:
                 raise ModelDenied("MODEL_NOT_AVAILABLE")
+
+            # F1-B: Apply privacy protection to all message content before adapter invocation
+            # F1B1-003: Validate protection evidence before model dispatch
+            # F1B1-R1 Fix #5: Check limits between messages for multi-message requests
+            protected_messages = []
+            original_classification = request.classification  # Retain original classification
+
+            for message in backend_request.messages:
+                # F1B1-R1 Fix #5: Check cancellation and deadline between messages
+                run.limit_enforcer.check_all()
+
+                result = self._privacy_adapter.protect(message.content)
+                if isinstance(result, PrivacyBlocked):
+                    raise ModelDenied(result.reason_code)
+
+                if type(result) is not PrivacyResult:
+                    raise ModelDenied("UNEXPECTED_RESULT_TYPE")
+                if self._is_protected_profile:
+                    expected = self._expected_privacy_policy
+                    if expected is None:
+                        raise ModelDenied("PROTECTED_PRIVACY_CONFIGURATION_REQUIRED")
+                    evidence_validation = validate_protection_evidence(
+                        result,
+                        expected_policy_id=expected.policy_id,
+                        expected_policy_version=expected.policy_version,
+                        expected_required_recognizers=expected.required_detectors,
+                    )
+                    if not evidence_validation.is_valid:
+                        raise ModelDenied(evidence_validation.errors[0].value)
+
+                protected_messages.append(
+                    message.model_copy(update={"content": result.protected_text})
+                )
+
+            backend_request = backend_request.model_copy(update={"messages": protected_messages})
+
+            # F1B1-003: Re-evaluate destination authorization after privacy processing
+            # Note: classification is NOT downgraded merely because redaction succeeded
+            # The original_classification is retained for audit purposes
+            self._privacy_gate.check(
+                original_classification, request.purpose, candidate.destination.value
+            )
+
+            # F1B1-003: Recalculate remaining mission time after privacy processing
+            if timeout is not None:
+                privacy_elapsed = time.monotonic() - started
+                timeout = max(
+                    0.0,
+                    min(
+                        registration.timeout_seconds - privacy_elapsed,
+                        run.limit_enforcer.remaining_seconds,
+                    ),
+                )
+                if timeout <= 0:
+                    raise ModelDenied("TIMEOUT")
 
             run.limit_enforcer.check_all()
             attempted = True
@@ -286,6 +385,18 @@ class ModelGatewayFacade:
     def _validate_synthetic_workload(request: ModelRequest, run: ActiveRun) -> None:
         if request.classification in (Classification.RESTRICTED, Classification.SECRET):
             raise ModelDenied("CLASSIFICATION_DENIED")
+        # F1B1-004: Allow protected proxy agent with multi-role messages
+        if (
+            run.agent_id == PROTECTED_PROXY_AGENT_ID
+            and request.model_alias == PROTECTED_PROXY_MODEL_ALIAS
+            and request.purpose == PROTECTED_PROXY_PURPOSE
+            and request.classification == Classification.INTERNAL
+            and request.messages == create_protected_messages()
+        ):
+            # Protected proxy is allowed with multi-role messages
+            # Privacy adapter will process all messages
+            return
+        # Existing local proxy validation
         if (
             run.agent_id != PROXY_AGENT_ID
             or request.model_alias != PROXY_MODEL_ALIAS
@@ -305,6 +416,10 @@ class ModelGatewayFacade:
             and (
                 model_alias == "mock"
                 or (model_alias == PROXY_MODEL_ALIAS and self._litellm_adapter is not None)
+                # F1B1-004: Include protected proxy model alias
+                or (
+                    model_alias == PROTECTED_PROXY_MODEL_ALIAS and self._litellm_adapter is not None
+                )
             )
         )
 

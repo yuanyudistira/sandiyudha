@@ -248,3 +248,123 @@ class TestModelGatewayFacade:
         gateway, _ = gateway_with_run
         models = gateway.available_models
         assert models == ["mock"]
+
+
+class TestGatewayExecutionProfile:
+    """
+    Tests for F1B1-R1: Host execution profile enforcement.
+
+    The gateway's execution profile is set at construction time,
+    NOT by inspecting adapter class names at runtime.
+    """
+
+    def test_default_gateway_is_mock_profile(self):
+        """Gateway without privacy adapter uses mock profile."""
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            # privacy_adapter not provided - uses default MockPrivacyAdapter
+        )
+
+        assert gateway.is_protected_profile is False
+
+    def test_host_selects_protected_profile_explicitly(self):
+        from sandiyudha.config import SandiRaksaPrivacyConfig
+
+        class CustomPrivacyAdapter:
+            def protect(self, text: str):
+                raise AssertionError("Construction must not protect text")
+
+        components = {
+            "policy": Policy(),
+            "privacy_gate": MockPrivacyGate(),
+            "mock_adapter": MockModelAdapter(),
+            "privacy_adapter": CustomPrivacyAdapter(),
+        }
+        assert not ModelGatewayFacade(**components).is_protected_profile
+        gateway = ModelGatewayFacade(
+            **components,
+            privacy_mode="sandiraksa",
+            expected_privacy_policy=SandiRaksaPrivacyConfig(),
+        )
+        assert gateway.is_protected_profile
+
+    def test_gateway_without_privacy_adapter_accepts_mock_status(self):
+        """Gateway without privacy adapter (mock profile) accepts mock status results."""
+
+        from sandiyudha.governance.limits import LimitEnforcer, Limits
+
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+        run_registry = ActiveRunRegistry()
+
+        # Create limit enforcer for the run
+        limit_enforcer = LimitEnforcer(Limits(max_steps=10, timeout_seconds=30))
+
+        # Register a run
+        principal = Principal(
+            principal_id="test_user",
+            principal_type="local_user",
+            channel=InteractionChannel.CLI,
+            authenticated=True,
+        )
+
+        run_registry.register(
+            mission_id="test-mission",
+            agent_id="demo.echo",
+            principal=principal,
+            trust_level=TrustLevel.BUILTIN,
+            granted_capabilities=frozenset(),
+            policy_version=policy.version,
+            limit_enforcer=limit_enforcer,
+        )
+
+        # Gateway without explicit privacy adapter - mock profile
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            run_registry=run_registry,
+            # privacy_adapter not provided - uses default MockPrivacyAdapter
+        )
+
+        assert gateway.is_protected_profile is False
+
+    def test_protected_profile_rejects_missing_or_mock_adapter(self):
+        from sandiyudha.config import SandiRaksaPrivacyConfig
+        from sandiyudha.gateway.privacy_adapter import MockPrivacyAdapter
+
+        for adapter in (None, MockPrivacyAdapter()):
+            with pytest.raises(ValueError, match="PROTECTED_PRIVACY_CONFIGURATION_REQUIRED"):
+                ModelGatewayFacade(
+                    policy=Policy(),
+                    privacy_gate=MockPrivacyGate(),
+                    mock_adapter=MockModelAdapter(),
+                    privacy_adapter=adapter,
+                    privacy_mode="sandiraksa",
+                    expected_privacy_policy=SandiRaksaPrivacyConfig(),
+                )
+
+    def test_explicit_mock_adapter_is_mock_profile(self):
+        """Explicitly providing MockPrivacyAdapter uses mock profile."""
+        from sandiyudha.gateway.privacy_adapter import MockPrivacyAdapter
+
+        policy = Policy()
+        privacy_gate = MockPrivacyGate()
+        mock_adapter = MockModelAdapter()
+
+        gateway = ModelGatewayFacade(
+            policy=policy,
+            privacy_gate=privacy_gate,
+            mock_adapter=mock_adapter,
+            privacy_adapter=MockPrivacyAdapter(),  # Explicitly provided
+        )
+
+        # MockPrivacyAdapter means mock profile, even when explicitly provided
+        assert gateway.is_protected_profile is False

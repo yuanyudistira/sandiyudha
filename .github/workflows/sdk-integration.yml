@@ -1,0 +1,189 @@
+name: SDK Integration
+
+on:
+  push:
+    branches: ['feat/*privacy*', 'feat/*sdk*']
+    paths:
+      - 'src/sandiyudha/gateway/**'
+      - 'src/sandiyudha/bootstrap.py'
+      - 'src/sandiyudha/config.py'
+      - 'src/sandiyudha/agents/demo/protected_proxy.py'
+      - 'tests/integration/test_protected_http_mission.py'
+      - 'tests/security/test_canary_surfaces.py'
+      - 'tests/unit/test_privacy_evidence.py'
+      - 'pyproject.toml'
+      - '.github/workflows/sdk-integration.yml'
+      - 'DEPENDENCY_MANIFEST.md'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/sandiyudha/gateway/**'
+      - 'src/sandiyudha/bootstrap.py'
+      - 'src/sandiyudha/config.py'
+      - 'tests/integration/test_protected_http_mission.py'
+      - '.github/workflows/sdk-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SDK_VERSION: "1.1.0.dev3"
+  SDK_SOURCE_COMMIT: "f6c051b3d37e541717b855e70597177713a1d517"
+  SPACY_VERSION: "3.8.21"
+  NLP_WHEEL_URL: "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+  NLP_WHEEL_SHA256: "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
+
+jobs:
+  build-sdk:
+    name: Build SDK from Source
+    runs-on: ubuntu-latest
+    outputs:
+      wheel_sha256: ${{ steps.wheel.outputs.sha256 }}
+    steps:
+      - name: Checkout SandiRaksa at pinned commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: yuanyudistira/SandiRaksa
+          ref: ${{ env.SDK_SOURCE_COMMIT }}
+          path: sandiraksa
+          persist-credentials: false
+
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: python -m pip install build==1.3.0 hatchling==1.27.0
+
+      - name: Build and hash SDK wheel
+        id: wheel
+        working-directory: sandiraksa
+        run: |
+          test "$(git rev-parse HEAD)" = "$SDK_SOURCE_COMMIT"
+          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$SDK_SOURCE_COMMIT")"
+          python -m build --wheel --no-isolation
+          python - <<'PY'
+          from email import message_from_bytes
+          from hashlib import sha256
+          from os import environ
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel, = Path("dist").glob("*.whl")
+          assert wheel.name == f"sandiraksa-{environ['SDK_VERSION']}-py3-none-any.whl"
+          with ZipFile(wheel) as archive:
+              metadata, = (name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
+              assert message_from_bytes(archive.read(metadata))["Version"] == environ["SDK_VERSION"]
+          digest = sha256(wheel.read_bytes()).hexdigest()
+          with open(environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"sha256={digest}", file=output)
+          print(f"SDK wheel SHA-256 {digest}")
+          PY
+
+      - name: Upload SDK wheel
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: sdk-wheel-${{ steps.wheel.outputs.sha256 }}
+          path: sandiraksa/dist/*.whl
+          if-no-files-found: error
+          retention-days: 14
+
+  sdk-integration:
+    name: SDK Integration (${{ matrix.platform }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    needs: build-sdk
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: Linux, os: ubuntu-latest, python: "3.12" }
+          - { platform: Linux, os: ubuntu-latest, python: "3.13" }
+          - { platform: Windows, os: windows-latest, python: "3.12" }
+    defaults:
+      run:
+        shell: bash
+    env:
+      EXPECTED_WHEEL_SHA256: ${{ needs.build-sdk.outputs.wheel_sha256 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca # v6.0.1
+        with:
+          version: "0.7.12"
+
+      - name: Install base dependencies
+        run: uv sync --locked --extra dev --python "${{ matrix.python }}"
+
+      - name: Download SDK wheel
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: sdk-wheel-${{ needs.build-sdk.outputs.wheel_sha256 }}
+          path: sdk-wheel
+
+      - name: Verify and install SDK and NLP wheels
+        run: |
+          curl --fail --silent --show-error --location --output en_core_web_sm-3.8.0-py3-none-any.whl "$NLP_WHEEL_URL"
+          uv run --no-sync python - <<'PY'
+          from hashlib import sha256
+          from os import environ
+          from pathlib import Path
+
+          wheel, = Path("sdk-wheel").glob("*.whl")
+          assert wheel.name == f"sandiraksa-{environ['SDK_VERSION']}-py3-none-any.whl"
+          actual = sha256(wheel.read_bytes()).hexdigest()
+          assert actual == environ["EXPECTED_WHEEL_SHA256"]
+          print(f"Verified SDK wheel SHA-256 {actual}")
+          nlp_wheel = Path("en_core_web_sm-3.8.0-py3-none-any.whl")
+          nlp_digest = sha256(nlp_wheel.read_bytes()).hexdigest()
+          assert nlp_digest == environ["NLP_WHEEL_SHA256"]
+          print(f"Verified NLP wheel SHA-256 {nlp_digest}")
+          PY
+          uv pip install "sdk-wheel/sandiraksa-${SDK_VERSION}-py3-none-any.whl" "spacy==${SPACY_VERSION}" ./en_core_web_sm-3.8.0-py3-none-any.whl
+
+      - name: Verify installed SDK and NLP
+        run: |
+          uv run --no-sync python - <<'PY'
+          from importlib.metadata import version
+          from os import environ
+
+          import spacy
+          from sandiraksa import __version__
+          from sandiraksa.sdk import TextPrivacyEngine, TextPrivacyPolicy
+
+          assert version("sandiraksa") == __version__ == environ["SDK_VERSION"]
+          assert version("spacy") == environ["SPACY_VERSION"]
+          nlp = spacy.load("en_core_web_sm")
+          assert nlp.meta["version"] == "3.8.0"
+          assert nlp("Synthetic local fixture")
+          TextPrivacyEngine(TextPrivacyPolicy.strict(required_recognizers=frozenset({"regex"})))
+          PY
+
+      - name: Run mandatory SDK integration tests
+        run: |
+          uv run --no-sync pytest -v --tb=short --junitxml=sdk-results.xml \
+            tests/integration/test_protected_http_mission.py \
+            tests/security/test_canary_surfaces.py \
+            tests/unit/test_privacy_evidence.py
+          uv run --no-sync python - <<'PY'
+          from xml.etree.ElementTree import parse
+
+          cases = parse("sdk-results.xml").findall(".//testcase")
+          assert cases, "No SDK integration tests executed"
+          skipped = [case.attrib["name"] for case in cases if case.find("skipped") is not None]
+          assert not skipped, f"Mandatory SDK integration cases were skipped: {skipped}"
+          PY
+
+  sdk-integration-summary:
+    name: SDK Integration Summary
+    runs-on: ubuntu-latest
+    needs: [build-sdk, sdk-integration]
+    if: always()
+    steps:
+      - name: Check all mandatory jobs passed
+        run: |
+          test "${{ needs.build-sdk.result }}" = success
+          test "${{ needs.sdk-integration.result }}" = success
+          echo "SDK ${SDK_VERSION} at ${SDK_SOURCE_COMMIT}"
+          echo "SDK wheel SHA-256 ${{ needs.build-sdk.outputs.wheel_sha256 }}"
+          echo "NLP wheel SHA-256 ${NLP_WHEEL_SHA256}"
