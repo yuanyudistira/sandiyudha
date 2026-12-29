@@ -215,7 +215,7 @@ class TestScopeExpiry:
 
         assert scope.is_expired() is False
 
-    def test_is_expired_true_after_expiry(self):
+    def test_is_expired_true_after_expiry(self, monkeypatch):
         """Scope is expired after TTL passes."""
         principal = _make_principal()
 
@@ -225,11 +225,10 @@ class TestScopeExpiry:
             run_id="run-456",
             policy_id="TEST-POLICY",
             policy_version="1.0.0",
-            expires_in_seconds=0.01,  # 10ms
+            expires_in_seconds=60.0,
         )
 
-        # Wait for expiry
-        time.sleep(0.02)
+        monkeypatch.setattr(time, "monotonic", lambda: scope.expires_monotonic + 1)
 
         assert scope.is_expired() is True
         assert scope.is_usable() is False
@@ -277,21 +276,20 @@ class TestScopeExpiry:
         assert scope.created_monotonic <= after_creation
         assert scope.expires_monotonic == scope.created_monotonic + 100.0
 
-    def test_expired_scope_not_usable(self):
+    def test_expired_scope_not_usable(self, monkeypatch):
         """Expired scope cannot be used for operations."""
         principal = _make_principal()
 
-        # Create a scope that expires immediately
         scope = ReversiblePrivacyScope.create_scope(
             principal=principal,
             mission_id="mission-123",
             run_id="run-456",
             policy_id="TEST-POLICY",
             policy_version="1.0.0",
-            expires_in_seconds=0.001,  # 1ms
+            expires_in_seconds=60.0,
         )
 
-        time.sleep(0.01)
+        monkeypatch.setattr(time, "monotonic", lambda: scope.expires_monotonic + 1)
 
         assert scope.is_expired() is True
         assert scope.is_usable() is False

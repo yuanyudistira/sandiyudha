@@ -309,7 +309,7 @@ class TestReversibleMissionEndToEnd:
 class TestMissionFailureScenarios:
     """Test scenarios where mission operations fail."""
 
-    def test_tokenization_on_expired_scope_fails(self):
+    def test_tokenization_on_expired_scope_fails(self, monkeypatch):
         """Tokenization fails when scope expires."""
         import time
 
@@ -323,7 +323,7 @@ class TestMissionFailureScenarios:
             run_id=run_id,
             policy_id="EXPIRE-TEST-POLICY",
             policy_version="1.0.0",
-            expires_in_seconds=0.01,  # Expires in 10ms
+            expires_in_seconds=60.0,
         )
 
         adapter = SandiRaksaReversiblePrivacyAdapter(
@@ -331,8 +331,7 @@ class TestMissionFailureScenarios:
             scope=scope,
         )
 
-        # Wait for expiry
-        time.sleep(0.02)
+        monkeypatch.setattr(time, "monotonic", lambda: scope.expires_monotonic + 1)
 
         from sandiyudha.gateway.privacy_adapter import PrivacyBlocked
 

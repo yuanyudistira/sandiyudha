@@ -230,7 +230,7 @@ class TestSandiRaksaReversiblePrivacyAdapterUnit:
 
         assert isinstance(result, PrivacyResult)
 
-    def test_adapter_scope_state_enforcement(self):
+    def test_adapter_scope_state_enforcement(self, monkeypatch):
         """protect_reversible() checks scope state on each call."""
         import time
 
@@ -250,7 +250,7 @@ class TestSandiRaksaReversiblePrivacyAdapterUnit:
             run_id="run-456",
             policy_id="TEST-POLICY",
             policy_version="1.0.0",
-            expires_in_seconds=0.01,  # 10ms expiry
+            expires_in_seconds=60.0,
         )
 
         adapter = SandiRaksaReversiblePrivacyAdapter(
@@ -258,8 +258,7 @@ class TestSandiRaksaReversiblePrivacyAdapterUnit:
             scope=scope,
         )
 
-        # Wait for scope to expire
-        time.sleep(0.02)
+        monkeypatch.setattr(time, "monotonic", lambda: scope.expires_monotonic + 1)
 
         result = adapter.protect_reversible("Test text")
 

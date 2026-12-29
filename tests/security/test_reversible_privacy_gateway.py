@@ -225,11 +225,11 @@ class TestExpiredScopeDenied:
     enforced via monotonic clock.
     """
 
-    def test_time_expired_scope_returns_scope_expired(self):
+    def test_time_expired_scope_returns_scope_expired(self, monkeypatch):
         """Scope past its TTL is denied with SCOPE_EXPIRED."""
         gate = RestorationGate()
-        scope = _make_scope(expires_in_seconds=0.001)  # Expires in 1ms
-        time.sleep(0.01)  # Wait for expiry
+        scope = _make_scope(expires_in_seconds=60.0)
+        monkeypatch.setattr(time, "monotonic", lambda: scope.expires_monotonic + 1)
 
         context = _make_run_context()
         request = _make_request(scope_id=scope.scope_id, run_id=scope.run_id)
@@ -327,15 +327,14 @@ class TestZeroHTTPOnTokenizationFailure:
         # No HTTP call tracking needed - tokenization is local-only
         # The test verifies the operation fails fast with safe error code
 
-    def test_expired_scope_zero_external_calls(self):
+    def test_expired_scope_zero_external_calls(self, monkeypatch):
         """Expired scope blocks before any external call."""
         from sandiyudha.gateway.privacy_adapter import (
             PrivacyBlocked,
             SandiRaksaReversiblePrivacyAdapter,
         )
 
-        # Create scope with short expiry but enough time to create adapter
-        scope = _make_scope(expires_in_seconds=0.1)
+        scope = _make_scope(expires_in_seconds=60.0)
 
         # Create adapter while scope is still valid
         adapter = SandiRaksaReversiblePrivacyAdapter(
@@ -343,8 +342,7 @@ class TestZeroHTTPOnTokenizationFailure:
             scope=scope,
         )
 
-        # Wait for scope to expire
-        time.sleep(0.15)
+        monkeypatch.setattr(time, "monotonic", lambda: scope.expires_monotonic + 1)
 
         result = adapter.protect_reversible("Test text")
 

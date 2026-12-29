@@ -193,12 +193,12 @@ class TestSessionMatch:
 class TestScopeStateCheck:
     """Tests for scope state validation."""
 
-    def test_expired_scope_denied(self):
+    def test_expired_scope_denied(self, monkeypatch):
         """Expired scope results in denial."""
         gate = RestorationGate()
-        # Create a scope that expires immediately
-        scope = _make_scope(expires_in_seconds=0.001)
-        time.sleep(0.01)  # Wait for expiry
+
+        scope = _make_scope(expires_in_seconds=60.0)
+        monkeypatch.setattr(time, "monotonic", lambda: scope.expires_monotonic + 1)
 
         context = _make_run_context()
         request = _make_request(scope_id=scope.scope_id, run_id=scope.run_id)

@@ -9,3 +9,14 @@ if find_spec("sandiraksa") is None:
         "unit/test_privacy_scope.py",
         "unit/test_restoration_gate.py",
     ]
+
+
+def pytest_runtest_logreport(report):
+    """Make failed case names available without reading private logs."""
+    import os
+    import re
+
+    if os.getenv("GITHUB_ACTIONS") and report.failed:
+        name = report.nodeid.split("::")[-1].split("[")[0]
+        if re.fullmatch(r"test_[A-Za-z0-9_]+", name):
+            print(f"\n::error::Failed regression {name} during {report.when}")
