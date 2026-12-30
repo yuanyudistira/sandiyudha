@@ -1,8 +1,8 @@
 # Development status
 
-**Track B · F3-A conditionally accepted as a functional synthetic prototype.** [Targeted R1 corrections](specifications/F3_A/VERIFICATION.md) await final independent technical review. Roadmap Revision 2 accepted at [f8cab1ec925ed8e7e653a3128e68317a45580a58](https://github.com/yuanyudistira/sandiyudha/commit/f8cab1ec925ed8e7e653a3128e68317a45580a58). The Product Owner authorized F3-A implementation only after the conditional architecture review at [e2644149d3364b01b43c82b5daacdab8e04ca6e7](https://github.com/yuanyudistira/sandiyudha/commit/e2644149d3364b01b43c82b5daacdab8e04ca6e7).
+**Track B · F3-A conditionally accepted as a functional synthetic prototype.** [F3-A-R1](https://github.com/yuanyudistira/sandiyudha/commit/8ac8cadddcf1bd5413331dfbb3a66f1c6e689395) received independent technical acceptance for the restricted synthetic prototype. Roadmap Revision 2 accepted at [f8cab1ec925ed8e7e653a3128e68317a45580a58](https://github.com/yuanyudistira/sandiyudha/commit/f8cab1ec925ed8e7e653a3128e68317a45580a58). The Product Owner authorized F3-A implementation only after the conditional architecture review at [e2644149d3364b01b43c82b5daacdab8e04ca6e7](https://github.com/yuanyudistira/sandiyudha/commit/e2644149d3364b01b43c82b5daacdab8e04ca6e7).
 
-Implementation branch `feat/f3a-manual-approval-review`. [Code and automated evidence](specifications/F3_A/VERIFICATION.md) are available for independent review. [Human evaluation](specifications/F3_A/OPERATOR.md) is pending. No merge, F3-B or production activation.
+Implementation branch `feat/f3a-manual-approval-review`. [Code and automated evidence](specifications/F3_A/VERIFICATION.md) are available for independent review. [Automated evaluation](specifications/F3_A/EVALUATION.md) is submitted for independent review. Human evaluation is DEFERRED. Human usability and review-time reduction are NOT MEASURED. The [acceptance amendment](specifications/F3_A/EVALUATION_AMENDMENT.md) awaits independent reviewer and Product Owner approval. Existing human criteria remain open. No merge, F3-B or production activation.
 
 | Reference | Recorded disposition |
 |---|---|

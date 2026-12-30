@@ -1,6 +1,6 @@
 # F3-A specification package
 
-**Candidate available for independent review.** See [operator guide](OPERATOR.md), [cards](CARDS.md), [captured examples](DEMO.md), [preflight](PREFLIGHT.md), [automated results](VERIFICATION.md), [invariant outcomes](OUTCOMES.md) and [Linux observation](OBSERVATION.md). The following design records describe the reviewed proposal. For current authorization see [status](../../DEVELOPMENT_STATUS.md).
+**R1 technically accepted for restricted synthetic use.** [Automated evaluation](EVALUATION.md) and [proposed acceptance amendment](EVALUATION_AMENDMENT.md) await review. Human productivity has not been measured. See [operator guide](OPERATOR.md), [cards](CARDS.md), [captured examples](DEMO.md), [preflight](PREFLIGHT.md), [automated results](VERIFICATION.md), [invariant outcomes](OUTCOMES.md) and [Linux observation](OBSERVATION.md). The following design records describe the reviewed proposal. For current authorization see [status](../../DEVELOPMENT_STATUS.md).
 
 | Review question | Authoritative document |
 |---|---|

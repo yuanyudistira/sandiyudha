@@ -17,7 +17,11 @@ For a short walkthrough try C01, C03, C05 and C32 in order. [Captured outputs](D
 
 Use a real terminal. Redirection and pipelines are refused. Require exit 0 and END OF ADVICE for an assessment. Exit 2 means invalid syntax or selector, 1 means unavailable or incomplete, and 130 means interrupted. Discard partial displays and do not infer a decision. There is no automatic recovery. The operator may start a fresh review. A terminal or shell can retain what is displayed.
 
-## Product Owner trial, still pending
+## Automated evaluation
+
+Use the [automated evaluation instructions](EVALUATION.md) to run the installed synthetic CLI and generate the four sanitized reports. Start with `uv run --no-sync python scripts/evaluate_f3a.py --quick` from a terminal. The [acceptance amendment](EVALUATION_AMENDMENT.md) is proposed. Human evaluation is DEFERRED and human utility and time reduction are NOT MEASURED.
+
+## Preserved human trial procedure
 
 Use the [registered measurement protocol](../../MVP_STRATEGY.md). Assign a coordinator to freeze the revision, operator aliases, reference policy, session order, time cap and scoring sheet before beginning. Keep oracle, implementation, demo and answer key out of the operator's view. Use fresh practice examples outside the scored set. Review all 36 [cards](CARDS.md) under both conditions.
 
