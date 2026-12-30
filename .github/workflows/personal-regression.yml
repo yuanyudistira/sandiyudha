@@ -19,4 +19,4 @@ jobs:
           version: "0.7.12"
       - run: uv sync --locked --extra dev --no-editable --python 3.12
       - run: uv run --no-sync python -B scripts/forward_review.py
-      - run: uv run --no-sync python -I -B scripts/personal_check.py
+      - run: uv run --no-sync python -B scripts/personal_check.py

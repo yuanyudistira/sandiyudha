@@ -2,13 +2,22 @@
 
 import sys
 import tracemalloc
+from pathlib import Path
 from statistics import median
 from time import perf_counter_ns
 
+from personal_holdout import CASES
+
+from sandiyudha.agents.review import catalog
 from sandiyudha.personal.extract import Rejected, extract
+from sandiyudha.personal.manual import review
+
+POLICY = str(Path(catalog.__file__).with_name("policy.json"))
 
 
 def deny(event, args):
+    if event == "open" and args[0] == POLICY and args[1] == "r" and not args[2] & 3:
+        return
     if event == "open" or event.startswith(
         ("socket.", "sqlite3.", "subprocess.", "os.exec", "os.spawn", "os.system", "ctypes.")
     ):
@@ -28,6 +37,18 @@ def run():
         value = extract(text)
         if (value.category, value.hours, value.expiry) != (category, hours, expiry):
             raise AssertionError("GROUNDING")
+    for text, category, hours, expiry, disposition, risks, gap in CASES:
+        result = review(text)
+        if (
+            result.facts.category,
+            result.facts.hours,
+            result.facts.expiry,
+            result.disposition,
+            result.risks,
+        ) != (category, hours, expiry, disposition, risks) or gap not in result.missing:
+            raise AssertionError("HOLDOUT")
+        if result != review(text):
+            raise AssertionError("CONSISTENCY")
     for invalid in ("vpn canary@example.invalid", "vpn 0", "vpn 2 2 2"):
         try:
             extract(invalid)
@@ -51,7 +72,7 @@ if __name__ == "__main__":
     if attempts:
         raise AssertionError("UNEXPECTED_OPERATION")
     print(
-        "Personal check PASS 20 batches, zero guarded attempts, median ms",
+        "Personal check PASS 8/8 holdout 20 batches, zero guarded attempts, median ms",
         median(times),
         "p95 ms",
         sorted(times)[18],

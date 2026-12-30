@@ -10,4 +10,11 @@ For new features require exact agreement on each finite synthetic expectation, z
 
 ## Progress
 
-F3-B1 on feat/f3b1-local-model-integration. See [specification](milestones/F3_B1.md). Local extraction and negative tests are implemented. Next verify CI, SDK, forward regression and observation. Actual model activation remains blocked. Next eligible work is the bounded bilingual manual assistant.
+
+### 0 F3-B1
+
+Branch `feat/f3b1-local-model-integration`. Implementation and evidence checkpoint `f65f972f39c2614e101cd19445d8b5e82d9e8d94`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783109590) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783109468) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783116894) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783109949) passed. 23 focused tests. Both regular suites passed 600 with 24 SDK-conditional skips covered by the SDK matrix. 36/36 F3-A and 39/39 critical. Mock batch median 5.45 ms, P95 8.26 ms, maximum 10.35 ms, peak Python allocation 29,879 bytes. Actual inference BLOCKED. See [F3-B1](milestones/F3_B1.md). Next F3-B2.
+
+
+### F3-B2
+Manual text review in development. Next run the reserved holdout and inherited workflows.
