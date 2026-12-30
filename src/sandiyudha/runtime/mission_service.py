@@ -258,6 +258,8 @@ class MissionService:
         with self._lifecycle:
             if self._closing or (self._stop_notice is not None and self._stop_notice.is_set()):
                 raise MissionAdmissionError("SHUTTING_DOWN")
+            if self._profile == review.PROFILE and self._executing:
+                raise MissionAdmissionError("WORKER_BUSY")
             if self._scheduled_id is not None or (
                 claim is not None and (self._executing or self._repository is None)
             ):
@@ -554,13 +556,17 @@ class MissionService:
                     admitted = False
                 if reviewing:
                     limit_enforcer.check_all()
-                    self._audit_log.finish(
-                        mission.mission_id,
-                        context.run_id,
-                        int((time.monotonic() - start_time) * 1000),
-                        self._policy.version,
-                    )
-                self._transition_mission(mission, MissionStatus.SUCCEEDED)
+                    with self._audit_log.provisional_completion(mission):
+                        self._audit_log.finish(
+                            mission.mission_id,
+                            context.run_id,
+                            int((time.monotonic() - start_time) * 1000),
+                            self._policy.version,
+                        )
+                        limit_enforcer.check_all()
+                        self._transition_mission(mission, MissionStatus.SUCCEEDED)
+                else:
+                    self._transition_mission(mission, MissionStatus.SUCCEEDED)
                 self._run_registry.complete(active_run.run_id, RunState.COMPLETED)
             elif result.status == AgentStatus.DENIED:
                 # F0-011: RUNNING->DENIED is invalid; this is a failure
@@ -612,16 +618,17 @@ class MissionService:
             )
 
         except KeyboardInterrupt:
-            if reviewing and active_run and active_run.is_active():
-                if mission.can_transition_to(MissionStatus.CANCELLED):
-                    self._transition_mission(mission, MissionStatus.CANCELLED)
+            if (
+                reviewing
+                and active_run
+                and active_run.is_active()
+                and mission.can_transition_to(MissionStatus.CANCELLED)
+            ):
+                self._transition_mission(mission, MissionStatus.CANCELLED)
                 self._run_registry.complete(active_run.run_id, RunState.CANCELLED)
                 with suppress(Exception):
-                    self._audit_log.log_mission_failed(
-                        mission.mission_id,
-                        active_run.run_id,
-                        "EXECUTION_ERROR",
-                        self._policy.version,
+                    self._audit_log.cancelled(
+                        mission.mission_id, active_run.run_id, self._policy.version
                     )
             raise
         except MissionAdmissionError:
@@ -777,9 +784,7 @@ class MissionService:
                             repo.finish(active_run.run_id, status)
             finally:
                 if reviewing and active_run:
-                    if active_run.is_active():
-                        self._run_registry.complete(active_run.run_id, RunState.FAILED)
-                    self._run_registry.remove(active_run.run_id)
+                    review.release_run(self._run_registry, active_run, mission.status)
                 self._audit_log.release_host_identity(
                     mission.mission_id,
                     active_run.run_id if active_run else "",

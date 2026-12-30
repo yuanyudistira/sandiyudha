@@ -26,8 +26,13 @@ Use the [registered measurement protocol](../../MVP_STRATEGY.md). Assign a coord
 3. Record a coded row per trial. Avoid raw text in measurement logs. Use the fixed case and release to reconstruct the original advice for blinded scoring. An independent reviewer checks against the reference before seeing timings. Record correction categories, major changes, critical omissions and disagreement. Adjudicate disagreements independently.
 4. Score all assigned trials, including unusable outputs. Report both medians, unrounded percentage change, usable fraction, correction burden, final human accuracy, incomplete trials and order effects. Do not substitute CLI execution speed for human review time.
 
-| Operator alias | Session/order | Case | Arm | Elapsed seconds | Complete | Major revision | Corrected fields | Critical misses | Final disposition correct | Adjudicated usable |
-|---|---|---|---|---|---|---|---|---|---|---|
+### Using the [blank scoring sheet](SCORING.csv)
+
+- Save one local copy per anonymous operator. Before testing, record the candidate SHA, time cap, baseline method, environment and planned session gap in the trial notes. The sheet preassigns 36 cases per session, 18 per arm. Each case switches arms in session two. Reverse the starting arms for alternating operators. Follow the listed order. Do not inspect the answer key or demonstrations during the trial.
+- Mark prior exposure Y or N before starting. C01, C03, C05 and C32 were demonstrated. Familiarity can shorten review time or improve apparent quality through recall. Flag other prior exposure as well. Report exposed and unexposed results alongside the full comparison. Never silently drop demonstrated cases.
+- Time from first presentation to a review-ready response, including assisted selection, verification and edits. Enter seconds, completion Y/N, number of critical misses and final decision correctness Y/N. At timeout enter the cap, mark incomplete and count as a failure. Use only controlled field names for corrections. No request or response text.
+- For assisted rows only, independent reviewers record major revision and adjudicated usability Y/N before seeing times. Keep timing columns hidden from them. Treat missing outputs or unresolved disagreements as unusable. Leave assisted-only fields blank for unaided rows.
+- Report usable assisted rows divided by all assigned assisted rows. Report both arm medians in seconds and 100 × (1 − assisted median / unaided median) with a positive baseline. Report failures and incomplete comparisons separately. See the [approved protocol](../../MVP_STRATEGY.md) for correction criteria and exceptions.
 
 The proposed utility threshold is at least 29 of 36 usable without major revision per complete single set. The proposed time threshold is at least 50% reduction in median review time. A failed security gate blocks advancement irrespective of speed. No result is recorded here.
 

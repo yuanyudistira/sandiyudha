@@ -1,7 +1,10 @@
 name: F3-A observation
 on:
   push:
-    branches: [feat/f3a-manual-approval-review]
+    branches: [main, feat/f3a-manual-approval-review]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

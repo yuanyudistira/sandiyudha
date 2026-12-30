@@ -1,6 +1,6 @@
 # Development status
 
-**Track B reached restricted synthetic implementation review.** Roadmap Revision 2 accepted at [f8cab1ec925ed8e7e653a3128e68317a45580a58](https://github.com/yuanyudistira/sandiyudha/commit/f8cab1ec925ed8e7e653a3128e68317a45580a58). The Product Owner authorized F3-A implementation only after the conditional architecture review at [e2644149d3364b01b43c82b5daacdab8e04ca6e7](https://github.com/yuanyudistira/sandiyudha/commit/e2644149d3364b01b43c82b5daacdab8e04ca6e7).
+**Track B · F3-A conditionally accepted as a functional synthetic prototype.** [Targeted R1 corrections](specifications/F3_A/VERIFICATION.md) await final independent technical review. Roadmap Revision 2 accepted at [f8cab1ec925ed8e7e653a3128e68317a45580a58](https://github.com/yuanyudistira/sandiyudha/commit/f8cab1ec925ed8e7e653a3128e68317a45580a58). The Product Owner authorized F3-A implementation only after the conditional architecture review at [e2644149d3364b01b43c82b5daacdab8e04ca6e7](https://github.com/yuanyudistira/sandiyudha/commit/e2644149d3364b01b43c82b5daacdab8e04ca6e7).
 
 Implementation branch `feat/f3a-manual-approval-review`. [Code and automated evidence](specifications/F3_A/VERIFICATION.md) are available for independent review. [Human evaluation](specifications/F3_A/OPERATOR.md) is pending. No merge, F3-B or production activation.
 
@@ -21,15 +21,15 @@ Implementation branch `feat/f3a-manual-approval-review`. [Code and automated evi
 | F2-D1 Ephemeral Credential and Session Broker | NO-GO. No credentials in F3-A. |
 | F2-D2 Persistent Credential Custody | Separate deferred milestone. No persistent secrets. |
 
-## RM provenance correction
+## Original roadmap findings
 
-Revision 2 strategy acceptance stands. The earlier six topic rows were an editorial crosswalk. Their numbering is withdrawn pending the original independent finding definitions for RM-01, RM-02, RM-03, RM-04, RM-05 and RM-06. The implementation directive supplied the identifiers without finding text. Do not infer individual dispositions or equate these with FA-01 through FA-05.
+Definitive independent review mapping supplied with F3-A-R1. Revision 2 remains accepted. The FA findings refer separately to implementation.
 
-| Evidence topic | Authoritative reference |
-|---|---|
-| Principles and measurable levels | [Charter](PRODUCT_CHARTER.md) and [product roadmap](PRODUCT_ROADMAP.md) |
-| One agent and preserved checkpoint | [Workflow](DEVELOPER_WORKFLOW.md) and recorded references above |
-| Outcomes and dependencies | [Dependency matrix](architecture/MILESTONE_DEPENDENCIES.md) |
-| Agent priorities | [Backlog](PRODUCT_ROADMAP.md#initial-agent-backlog) |
-| Evaluation thresholds | [Measurement](MVP_STRATEGY.md) |
-| Inherited commitments | [Technical backlog](DEVELOPMENT_ROADMAP.md) |
+| ID | Original finding | Reference |
+|---|---|---|
+| RM-01 | Product maturity levels | [Product roadmap](PRODUCT_ROADMAP.md) |
+| RM-02 | F3-B, F3-C and F3-D definitions | [Proposed milestones](PRODUCT_ROADMAP.md#proposed-milestones) |
+| RM-03 | Quantitative MVP criteria | [Measurement protocol](MVP_STRATEGY.md) |
+| RM-04 | Security dependency matrix | [Dependencies](architecture/MILESTONE_DEPENDENCIES.md) |
+| RM-05 | Implementation-ready F3-A architecture | [Architecture](specifications/F3_A/ARCHITECTURE.md) |
+| RM-06 | Preservation of technical backlog | [Engineering roadmap](DEVELOPMENT_ROADMAP.md) |

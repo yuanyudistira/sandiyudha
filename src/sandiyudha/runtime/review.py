@@ -1,12 +1,17 @@
 """Review-only host checks. Never serialize an agent-owned object."""
 
+from contextlib import contextmanager
+from datetime import UTC, datetime
+
 from sandiyudha.agents.review.agent import ManualApprovalReviewAgent
 from sandiyudha.agents.review.catalog import canonical, select
 from sandiyudha.agents.review.rules import assess
 from sandiyudha.contracts.agent import AgentResult, TrustLevel
-from sandiyudha.contracts.events import EventType
+from sandiyudha.contracts.events import AuditEvent, EventType
+from sandiyudha.contracts.mission import MissionStatus
 from sandiyudha.contracts.review import AGENT_ID, PROFILE
 from sandiyudha.governance.audit import AuditLog
+from sandiyudha.runtime.run_registry import RunState
 
 
 def require(ok):
@@ -93,20 +98,49 @@ def validate(result, case_id, run):
 class ReviewAudit(AuditLog):
     """The per-command audit can retract a partially appended completion."""
 
-    def finish(self, mission_id, run_id, duration, version):
+    @contextmanager
+    def provisional_completion(self, mission):
+        # A review host admits one command at a time. The irreversible mission
+        # transition, not return from the audit writer, commits its evidence.
         snapshot = self._events.copy(), self._event_count
         try:
-            _verify_completion(self, mission_id, run_id, duration, version)
-        except BaseException:
-            self._events, self._event_count = snapshot
-            raise
+            yield
+        finally:
+            if mission.status != MissionStatus.SUCCEEDED:
+                self._events, self._event_count = snapshot
+
+    def cancelled(self, mission_id, run_id, version):
+        self.append(
+            AuditEvent(
+                event_type=EventType.MISSION_CANCELLED,
+                mission_id=mission_id,
+                run_id=run_id,
+                policy_version=version,
+            )
+        )
+
+    def finish(self, mission_id, run_id, duration, version):
+        self.log_mission_completed(mission_id, run_id, duration, version)
+        events = [e for e in self.get_all_events() if e.mission_id == mission_id]
+        require(
+            [e.event_type for e in events]
+            == [EventType.MISSION_CREATED, EventType.MISSION_STARTED, EventType.MISSION_COMPLETED]
+        )
+        require(all(e.run_id == run_id for e in events[1:]) and events[-1].decision == "completed")
 
 
-def _verify_completion(log, mission_id, run_id, duration, version):
-    log.log_mission_completed(mission_id, run_id, duration, version)
-    events = [e for e in log.get_all_events() if e.mission_id == mission_id]
-    require(
-        [e.event_type for e in events]
-        == [EventType.MISSION_CREATED, EventType.MISSION_STARTED, EventType.MISSION_COMPLETED]
-    )
-    require(all(e.run_id == run_id for e in events[1:]) and events[-1].decision == "completed")
+def release_run(registry, run, status):
+    # A committed mission fixes the run outcome even if an interrupt prevented
+    # normal bookkeeping. Never invoke the agent or repeat a terminal transition.
+    try:
+        if run.is_active():
+            state = {
+                MissionStatus.SUCCEEDED: RunState.COMPLETED,
+                MissionStatus.CANCELLED: RunState.CANCELLED,
+            }.get(status, RunState.FAILED)
+            registry.complete(run.run_id, state)
+        elif run.completed_at is None:
+            # complete() assigns state and timestamp in separate steps.
+            run.completed_at = datetime.now(UTC)
+    finally:
+        registry.remove(run.run_id)
