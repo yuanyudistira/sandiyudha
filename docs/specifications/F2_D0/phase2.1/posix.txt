@@ -1,0 +1,24 @@
+# Ubuntu CI 52716739078 job 163152204638 Python 3.13
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[symlink-owner.lock] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[symlink-runtime.sqlite3] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[symlink-runtime.sqlite3-shm] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[hardlink-owner.lock] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[hardlink-runtime.sqlite3] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[hardlink-runtime.sqlite3-shm] <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[public-owner.lock] <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[public-runtime.sqlite3] <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[public-runtime.sqlite3-shm] <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+tests/f2d0_lab/test_posix_disposable.py::test_private_wal_permissive_umask <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+======================= 491 passed, 24 skipped in 12.58s =======================
+# Ubuntu CI 52716739078 job 163152204871 Python 3.12
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[symlink-owner.lock] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[symlink-runtime.sqlite3] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[symlink-runtime.sqlite3-shm] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[hardlink-owner.lock] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[hardlink-runtime.sqlite3] <- tests/f2d0_lab/posix_cases.py PASSED [  0%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[hardlink-runtime.sqlite3-shm] <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[public-owner.lock] <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[public-runtime.sqlite3] <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+tests/f2d0_lab/test_posix_disposable.py::test_existing_object_denied[public-runtime.sqlite3-shm] <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+tests/f2d0_lab/test_posix_disposable.py::test_private_wal_permissive_umask <- tests/f2d0_lab/posix_cases.py PASSED [  1%]
+======================= 491 passed, 24 skipped in 23.15s =======================

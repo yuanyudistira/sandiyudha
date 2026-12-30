@@ -1,85 +1,123 @@
-"""Synthetic verifier tests only. These rows must never enter native evidence."""
+"""Replay the published lab transcript. Mutants and continuity examples stay in RAM."""
 
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from verify_events import verify
+from phase21.continuity import assess
+from verify_events import read, unique_fields, verify
 
 
-def example():
-    for version in ("3.12.13", "3.13.14"):
-        for pid, role in enumerate(("F2D0Adversary", "F2D0Owner"), 1):
-            yield {
-                "case": "profile",
-                "pid": pid,
-                "version": version,
-                "role": role,
-                "fixed_ntfs": True,
-                "elevated": False,
-                "sqlite": "3.53.1",
+def continuity_fixture():
+    sequence = (
+        "armed:observer create:owner open:peer access:peer close:peer deny:peer access:owner "
+        "exit:owner close:kernel restart:replacement open:replacement access:replacement "
+        "close:replacement deny:peer drained:observer"
+    )
+    rows = []
+    roles = {"observer": 10, "owner": 11, "peer": 12, "kernel": 4, "replacement": 13}
+    for index, item in enumerate(sequence.split()):
+        op, actor = item.split(":")
+        rows.append(
+            {
+                "op": op,
+                "actor": actor,
+                "account": "owner" if actor == "replacement" else actor,
+                "pid": roles[actor],
+                "seq": index,
+                "lost": 0,
+                "epoch": "synthetic",
+                "tick": index + 1,
+                "object": None if op in {"armed", "drained", "exit", "restart"} else "a" * 24,
+                "result": 5 if op == "deny" else 0,
             }
-        for target, error in (("allow", 0), ("sharing", 32), ("private", 5), ("inherited", 5)):
-            data = {"pid": 2, "target": target}
-            yield {**data, "case": "armed", "tick": 1}
-            yield {
-                **data,
-                "case": "add_confirmed",
-                "tick": 2,
-                "object_id": target,
-                "owner_read": True,
-            }
-            yield {
-                **data,
-                "case": "peer_result",
-                "tick": 3,
-                "object_id": target,
-                "peer_pid": 1,
-                "access": error != 5,
-                "winerror": error,
-                "peer_id": target if not error else None,
-            }
-        for case in (
-            "explicit_lock",
-            "explicit_db",
-            "explicit_wal",
-            "inherited_grant",
-            "parent_delete_child",
-            "hard_link",
-            "unexpected",
-            "reparse",
-        ):
-            yield {
-                "case": case,
-                "pid": 2,
-                "status": "baseline_rejection",
-                "baseline_guard": "rejected",
-            }
-        yield {"case": "complete", "pid": 2, "removed": True}
-    yield {"kind": "complete", "scope": "synthetic_controls_only"}
+        )
+    return rows
+
+
+def rejects(rows):
+    try:
+        verify(rows)
+    except (ValueError, KeyError, TypeError):
+        return
+    raise RuntimeError("unexpected acceptance")
 
 
 def main():
-    verify(example())
-    rows = list(example())
-    invalid = [rows[:-1], rows[:3] + rows[4:], [*rows, rows[-1]]]
-    for index, change in (
+    path = (
+        Path(__file__).resolve().parents[2] / "docs/specifications/F2_D0/phase2/two-account.jsonl"
+    )
+    rows = read(path)
+    result = verify(rows)
+    for i in range(len(rows)):
+        rejects(rows[:i] + rows[i + 1 :])
+        rejects(rows[:i] + rows[i : i + 1] + rows[i:])
+    changes = [
+        (0, {"role": "F2D0Owner"}),
+        (1, {"pid": rows[0]["pid"]}),
+        (2, {"tick": rows[1]["tick"]}),
         (4, {"peer_id": "different"}),
+        (4, {"peer_tick": rows[3]["tick"]}),
+        (4, {"peer_tick": rows[4]["tick"] + 1}),
         (7, {"winerror": 5}),
-        (10, {"winerror": 0}),
-        (13, {"peer_pid": 2}),
-    ):
-        altered = list(rows)
-        altered[index] = {**rows[index], **change}
-        invalid.append(altered)
-    for case in invalid:
-        try:
-            verify(case)
-        except (ValueError, StopIteration, KeyError):
-            continue
-        raise RuntimeError("accepted invalid transcript")
-    print(f"simulated: 1 complete sequence accepted, {len(invalid)} defects rejected")
+        (10, {"winerror": False}),
+        (10, {"access": True}),
+        (13, {"peer_pid": rows[1]["pid"]}),
+        (14, {"expected": "accepted"}),
+        (21, {"baseline_guard": "accepted"}),
+        (22, {"removed": False}),
+        (45, {"run": rows[22]["run"]}),
+        (2, {"lost": 1}),
+    ]
+    for i, change in changes:
+        altered = rows.copy()
+        altered[i] = rows[i] | change
+        rejects(altered)
+    reused = rows.copy()
+    for i in (6, 7):
+        reused[i] = rows[i] | {"object_id": rows[3]["object_id"]}
+    rejects(reused)
+    try:
+        json.loads('{"pid":1,"pid":2}', object_pairs_hook=unique_fields)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("duplicate field")
+    trace = continuity_fixture()
+    if assess(trace)["coverage"] != "synthetic_contract_only":
+        raise RuntimeError("positive fixture")
+    faults = [
+        (4, {"lost": 1}),
+        (8, {"epoch": "changed"}),
+        (9, {"pid": 11}),
+        (10, {"object": "b" * 24}),
+        (11, {"account": "peer"}),
+        (13, {"result": 32}),
+        (12, {"seq": 11}),
+        (7, {"tick": 1}),
+    ]
+    for index, change in faults:
+        copy = trace.copy()
+        copy[index] = copy[index] | change
+        if assess(copy)["coverage"] != "inconclusive":
+            raise RuntimeError("missed discontinuity")
+    for index in range(len(trace)):
+        if assess(trace[:index] + trace[index + 1 :])["coverage"] != "inconclusive":
+            raise RuntimeError("missed loss")
+    print(
+        json.dumps(
+            {
+                "replay": result,
+                "deleted": len(rows),
+                "duplicated": len(rows),
+                "contradictions": len(changes) + 2,
+                "synthetic_continuity_positive": 1,
+                "synthetic_inconclusive": len(faults) + len(trace),
+            }
+        )
+    )
 
 
 if __name__ == "__main__":
