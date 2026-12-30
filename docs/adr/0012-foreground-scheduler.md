@@ -1,6 +1,6 @@
 # ADR 0012 — Foreground scheduling under the existing runtime owner
 
-Proposed for F2-B independent review.
+[Accepted for restricted synthetic execution](../architecture/F2_B_ACCEPTANCE.md).
 
 A due instant must survive restart without turning stored intent into permission. Put a synchronous foreground scheduler in Agent Runtime and its append-only journal in Knowledge and State. Share Application, MissionService and the existing SQLite owner. There is one scheduler worker and no background daemon. The scheduler has no model, tool, agent execution or restoration interface.
 

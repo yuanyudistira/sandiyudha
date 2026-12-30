@@ -1,6 +1,6 @@
 # F2-B — Durable execution scheduler and mission coordination
 
-Implemented for independent review in the restricted synthetic scope. Scheduling is opt-in and foreground only. The laptop must be running, awake and owned by the active host process. No OS startup task or service is installed.
+[Independent review accepted all 18 gates for restricted synthetic execution](../architecture/F2_B_ACCEPTANCE.md). Scheduling is opt-in and foreground only. The laptop must be running, awake and owned by the active host process. No OS startup task or service is installed.
 
 - [ADR 0012](../adr/0012-foreground-scheduler.md)
 - [Developer specification and CLI](../specifications/F2_B_DEVELOPER_SPEC.md)
