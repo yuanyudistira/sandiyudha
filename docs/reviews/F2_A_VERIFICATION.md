@@ -15,3 +15,7 @@ The successful worker sent one protected request and delivered the exact synthet
 Live SQLite, WAL and SHM scans checked fixture markers and captured SDK key, mapping ciphertext and token identifier bytes. Exported event data and child diagnostics were checked for private markers. These checks cover the observed encodings and scenarios. They cannot establish absence from memory, OS swap or arbitrary future logs.
 
 Reproduce with the locked development environment using pytest on tests/integration/test_durable.py and the pinned SDK Integration workflow for tests/integration/test_durable_sdk.py. Verify the exact branch head in [CI](https://github.com/yuanyudistira/sandiyudha/actions/workflows/ci.yml?query=branch%3Afeat%2Ff2a-durable-runtime) and [SDK Integration](https://github.com/yuanyudistira/sandiyudha/actions/workflows/sdk-integration.yml?query=branch%3Afeat%2Ff2a-durable-runtime). Independent architecture review remains pending.
+
+## R1 behavioral baseline
+
+On a4988d2 a competing CLI exited successfully while registration was blocked. During blocked generation it recovered the live attempt as INTERRUPTED. Exceptions before and after an observed effect and a False return after an effect all persisted FAILED. Independent SQLite edits to ADMITTED time, delivery time and terminal time passed verification. Changing the already bound start time was rejected. The [R1 matrix](../milestones/F2_A_ACCEPTANCE.md#r1-regressions) specifies the corrected outcomes.

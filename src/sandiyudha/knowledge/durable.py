@@ -164,6 +164,7 @@ _DELIVERIES = {
     "LOCAL_DELIVERY_STARTED": "STARTED",
     "LOCAL_DELIVERY_COMPLETED": "COMPLETED",
     "LOCAL_DELIVERY_FAILED": "FAILED",
+    "DELIVERY_UNCERTAIN": "UNCERTAIN",
 }
 _QUERY = """SELECT m.id,a.run,m.status,d.status,m.agent,a.started,a.ended
  FROM missions m JOIN attempts a ON a.mission=m.id JOIN deliveries d ON d.run=a.run"""
@@ -216,8 +217,8 @@ class SQLiteRepository:
                 self._verify()
                 for (run,) in db.execute("SELECT run FROM attempts WHERE ended IS NULL").fetchall():
                     self._uncertain(run)
-                    self._move(run, "INTERRUPTED")
-                    self._append(run, "RECOVERY")
+                    at = self._move(run, "INTERRUPTED")
+                    self._append(run, "RECOVERY", at)
             self._ready = True
         except StorageError:
             self.close()
@@ -263,7 +264,7 @@ class SQLiteRepository:
     def _migrate(self):
         db = self._db
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, 1, 2):
+        if version not in (0, 1, 2, 3):
             raise StorageError("STORAGE_VERSION")
         if version == 0:
             if db.execute("SELECT 1 FROM sqlite_master").fetchone():
@@ -276,7 +277,7 @@ class SQLiteRepository:
             version = 1
         actual = {r[0] for r in db.execute("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL")}
         expected = set(_SCHEMA)
-        if version == 2:
+        if version >= 2:
             expected.add(_V2)
         history = db.execute("SELECT version FROM migrations ORDER BY version").fetchall()
         if actual != expected or history != [(v,) for v in range(1, version + 1)]:
@@ -291,24 +292,38 @@ class SQLiteRepository:
         ):
             raise StorageError("STORAGE_CORRUPT")
 
-    def _append(self, run, kind):
+        if version < 3:
+            # Validate the legacy chain before projecting its authoritative times.
+            self._verify(upgrading=True)
+            for (run,) in db.execute("SELECT run FROM deliveries WHERE status='FAILED'").fetchall():
+                at = _now()
+                db.execute("UPDATE deliveries SET status='UNCERTAIN',at=? WHERE run=?", (at, run))
+                self._append(run, "DELIVERY_UNCERTAIN", at)
+            db.execute("INSERT INTO migrations VALUES(3,?)", (_now(),))
+            db.execute("PRAGMA user_version=3")
+
+    def _append(self, run, kind, at=None):
         db = self._db
         head = db.execute("SELECT seq,digest FROM head").fetchone()
         if not head:
             raise StorageError("STORAGE_INTEGRITY")
         seq, prev = head
         seq += 1
-        at = _now()
+        at = at or _now()
         binding = db.execute(_BINDING, (run,)).fetchone() if run else None
         digest = _digest(seq, run, kind, at, prev, binding)
         db.execute("INSERT INTO audit VALUES(?,?,?,?,?,?)", (seq, run, kind, at, prev, digest))
         db.execute("UPDATE head SET seq=?,digest=?", (seq, digest))
 
-    def _verify(self):
+    def _verify(self, *, upgrading=False):
         db = self._db
         seq, prev = 0, _ZERO
-        transitions = iter(db.execute("SELECT run,previous,current FROM transitions ORDER BY seq"))
+        transitions = iter(
+            db.execute("SELECT run,previous,current,at FROM transitions ORDER BY seq")
+        )
         states = {}
+        state_times = {}
+        delivery_times = {}
         deliveries = {}
         bindings = {}
         for n, run, kind, at, link, digest in db.execute("SELECT * FROM audit ORDER BY seq"):
@@ -324,19 +339,28 @@ class SQLiteRepository:
                 raise StorageError("STORAGE_INTEGRITY")
             seq, prev = n, digest
             if kind in _LEGAL or kind in _FINAL or kind == "INTERRUPTED":
-                if next(transitions, None) != (run, states.get(run), kind):
+                transition = next(transitions, None)
+                if not transition or transition[:3] != (run, states.get(run), kind):
+                    raise StorageError("STORAGE_INTEGRITY")
+                if upgrading:
+                    db.execute(
+                        "UPDATE transitions SET at=? WHERE run=? AND current=?", (at, run, kind)
+                    )
+                elif transition[3] != at:
                     raise StorageError("STORAGE_INTEGRITY")
                 states[run] = kind
+                state_times[run] = at
+                if kind == "CREATED":
+                    delivery_times[run] = at
             if kind in _DELIVERIES:
                 deliveries[run] = _DELIVERIES[kind]
-            if kind == "DELIVERY_UNCERTAIN":
-                deliveries[run] = "UNCERTAIN"
+                delivery_times[run] = at
         if next(transitions, None) is not None or db.execute(
             "SELECT seq,digest FROM head"
         ).fetchone() != (seq, prev):
             raise StorageError("STORAGE_INTEGRITY")
-        for run, status, mission, delivery, ended in db.execute("""
-             SELECT a.run,a.status,m.status,d.status,a.ended FROM attempts a
+        for run, status, mission, delivery, ended, delivered_at in db.execute("""
+             SELECT a.run,a.status,m.status,d.status,a.ended,d.at FROM attempts a
              JOIN missions m ON a.mission=m.id LEFT JOIN deliveries d ON d.run=a.run"""):
             if (
                 states.get(run) != status
@@ -344,6 +368,12 @@ class SQLiteRepository:
                 or deliveries.get(run, "NOT_ATTEMPTED") != delivery
                 or (ended is None) != (status == "RUNNING")
             ):
+                raise StorageError("STORAGE_INTEGRITY")
+            terminal = None if status == "RUNNING" else state_times[run]
+            if upgrading:
+                db.execute("UPDATE attempts SET ended=? WHERE run=?", (terminal, run))
+                db.execute("UPDATE deliveries SET at=? WHERE run=?", (delivery_times[run], run))
+            elif ended != terminal or delivered_at != delivery_times[run]:
                 raise StorageError("STORAGE_INTEGRITY")
         return True
 
@@ -377,7 +407,8 @@ class SQLiteRepository:
             "INSERT INTO transitions(run,previous,current,at) VALUES(?,?,?,?)",
             (run, old, status, at),
         )
-        self._append(run, status)
+        self._append(run, status, at)
+        return at
 
     def admit(self, mission_id, run_id, agent, principal, policy, profile, key):
         if (
@@ -402,17 +433,18 @@ class SQLiteRepository:
                 db.execute(
                     "INSERT INTO missions VALUES(?,?,?,?,?,'CREATED')", (mission_id, *binding)
                 )
+                at = _now()
                 db.execute("INSERT INTO idempotency VALUES(?,?)", (key, mission_id))
                 db.execute(
                     "INSERT INTO attempts VALUES(?,?,?,NULL,'CREATED')",
-                    (run_id, mission_id, _now()),
+                    (run_id, mission_id, at),
                 )
-                db.execute("INSERT INTO deliveries VALUES(?,'NOT_ATTEMPTED',?)", (run_id, _now()))
+                db.execute("INSERT INTO deliveries VALUES(?,'NOT_ATTEMPTED',?)", (run_id, at))
                 db.execute(
                     "INSERT INTO transitions(run,current,at) VALUES(?,'CREATED',?)",
-                    (run_id, _now()),
+                    (run_id, at),
                 )
-                self._append(run_id, "CREATED")
+                self._append(run_id, "CREATED", at)
                 self._move(run_id, "ADMITTED")
                 self._move(run_id, "RUNNING")
         if previous:
@@ -426,23 +458,25 @@ class SQLiteRepository:
                 "SELECT 1 FROM attempts WHERE run=? AND status='RUNNING'", (run_id,)
             ).fetchone():
                 raise StorageError("INVALID_TRANSITION")
+            at = _now()
             if kind.value in _DELIVERIES:
                 target = _DELIVERIES[kind.value]
                 old = "NOT_ATTEMPTED" if target == "STARTED" else "STARTED"
                 changed = db.execute(
                     "UPDATE deliveries SET status=?,at=? WHERE run=? AND status=?",
-                    (target, _now(), run_id, old),
+                    (target, at, run_id, old),
                 )
                 if changed.rowcount != 1:
                     raise StorageError("INVALID_DELIVERY")
-            self._append(run_id, kind.value)
+            self._append(run_id, kind.value, at)
 
     def _uncertain(self, run):
+        at = _now()
         if self._db.execute(
             "UPDATE deliveries SET status='UNCERTAIN',at=? WHERE run=? AND status='STARTED'",
-            (_now(), run),
+            (at, run),
         ).rowcount:
-            self._append(run, "DELIVERY_UNCERTAIN")
+            self._append(run, "DELIVERY_UNCERTAIN", at)
 
     def finish(self, run_id, status):
         with self._transaction() as db:

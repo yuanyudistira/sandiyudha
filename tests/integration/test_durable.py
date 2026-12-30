@@ -181,7 +181,7 @@ def test_migration_preserves_attempt_and_rolls_back_crash(tmp_path):
     c = sqlite3.connect(db)
     with c:
         c.execute("DROP INDEX IF EXISTS unfinished")
-        c.execute("DELETE FROM migrations WHERE version=2")
+        c.execute("DELETE FROM migrations WHERE version>=2")
         c.execute("PRAGMA user_version=1")
     c.close()
     crash = subprocess.run(  # noqa: S603
@@ -198,7 +198,7 @@ def test_migration_preserves_attempt_and_rolls_back_crash(tmp_path):
     )
     assert crash.returncode == 51
     with compose(state_dir=tmp_path) as app:
-        assert app.repository._db.execute("PRAGMA user_version").fetchone() == (2,)
+        assert app.repository._db.execute("PRAGMA user_version").fetchone() == (3,)
         assert app.repository.show(row.mission_id) == row and app.repository.events() == before
 
 
@@ -297,6 +297,10 @@ def test_sqlite_owner_crash_without_sdk(tmp_path):
     with compose(state_dir=tmp_path) as app:
         (row,) = app.repository.list_missions()
         assert row.status == "INTERRUPTED" and row.ended
+        evidence = app.repository._db.execute(
+            "SELECT at FROM audit WHERE kind IN ('INTERRUPTED','RECOVERY')"
+        ).fetchall()
+        assert evidence == [(row.ended,), (row.ended,)]
         with pytest.raises(MissionAdmissionError, match="DUPLICATE"):
             execute(app, key)
         assert not app.run_registry.is_registered(row.run_id)
@@ -326,3 +330,98 @@ if os.name == "posix":
                 store(tmp_path)
         finally:
             tmp_path.chmod(0o700)
+
+
+@pytest.mark.parametrize("point", ["register", "generate", "cancel", "release_host_identity"])
+def test_shutdown_holds_owner_until_return(tmp_path, point, monkeypatch):
+    from threading import Event
+
+    entered, release = Event(), Event()
+    app = compose(state_dir=tmp_path)
+    cancel = point == "cancel"
+    if cancel:
+        point = "generate"
+    target = {
+        "register": app.run_registry,
+        "generate": app.mock_model,
+        "release_host_identity": app.audit_log,
+    }[point]
+    original = getattr(target, point)
+
+    def block(*args, **kwargs):
+        entered.set()
+        assert release.wait(30)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(target, point, block)
+    with ThreadPoolExecutor(2) as pool:
+        pending = pool.submit(execute, app)
+        try:
+            assert entered.wait(10)
+            if cancel:
+                (row,) = app.repository.list_missions()
+                app.run_registry.get(row.run_id).limit_enforcer.cancel()
+            with pytest.raises(StorageError, match="RUNTIME_BUSY"):
+                app.close()
+            other = child("sandiyudha", "--state-dir", tmp_path, "missions", "list")
+            assert other.returncode and "OWNER_BUSY" in other.stderr
+            with pytest.raises(MissionAdmissionError, match="SHUTTING_DOWN"):
+                pool.submit(execute, app).result(timeout=3)
+            with pytest.raises(StorageError, match="RUNTIME_BUSY"):
+                app.close()
+        finally:
+            release.set()
+        assert pending.result(timeout=10).is_success != cancel
+    assert app.model_gateway.adapter_invocation_count == 1
+    app.close()
+    app.close()
+    other = child("sandiyudha", "--state-dir", tmp_path, "missions", "list")
+    expected = "CANCELLED" if cancel else "SUCCEEDED"
+    assert other.returncode == 0 and other.stdout.count(expected) == 1
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "UPDATE transitions SET at='changed' WHERE current='ADMITTED'",
+        "UPDATE deliveries SET at='changed'",
+        "UPDATE attempts SET ended='changed'",
+        "UPDATE attempts SET started='changed'",
+    ],
+)
+def test_time_integrity(tmp_path, mutation):
+    with compose(state_dir=tmp_path) as app:
+        assert execute(app).is_success
+        app.repository._db.execute(mutation)
+        with pytest.raises(StorageError, match="STORAGE_INTEGRITY"):
+            app.repository.verify()
+    with pytest.raises(StorageError, match="STORAGE_INTEGRITY"):
+        store(tmp_path)
+
+
+def test_v2_failure_reclassified_once(tmp_path):
+    from sandiyudha.contracts.events import EventType
+
+    mid, run, key = [uuid4().hex for _ in range(3)]
+    with compose(state_dir=tmp_path) as app:
+        repo = app.repository
+        repo.admit(mid, run, "demo.echo", "local_cli_user", "F0-2024-001", "mock", key)
+        repo.record(run, EventType.LOCAL_DELIVERY_STARTED)
+        repo.record(run, EventType.LOCAL_DELIVERY_FAILED)
+        repo.finish(run, "FAILED")
+        history = repo.events()
+        assert repo.show(mid).delivery == "FAILED"
+    with compose(state_dir=tmp_path) as app:
+        assert app.repository.show(mid).delivery == "FAILED"
+        db = app.repository._db
+        db.execute("DELETE FROM migrations WHERE version=3")
+        db.execute("PRAGMA user_version=2")
+        db.execute("UPDATE transitions SET at='legacy'")
+        db.execute("UPDATE deliveries SET at='legacy'")
+        db.execute("UPDATE attempts SET ended='legacy'")
+    for _ in range(2):
+        with compose(state_dir=tmp_path) as app:
+            assert app.repository.events() == [*history, "DELIVERY_UNCERTAIN"]
+            assert app.repository.show(mid).delivery == "UNCERTAIN"
+            assert app.repository.show(mid).ended != "legacy"
+            assert app.model_gateway.adapter_invocation_count == 0

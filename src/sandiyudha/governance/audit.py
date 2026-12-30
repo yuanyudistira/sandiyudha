@@ -127,7 +127,9 @@ class AuditLog:
 
     _BUILTIN_AGENTS = frozenset({"demo.echo", "demo.local_proxy"})
     _CAPABILITIES = frozenset({"tool:char_count"})
-    _DECISIONS = frozenset({"created", "started", "attempted", "completed", "failed", "denied"})
+    _DECISIONS = frozenset(
+        {"created", "started", "attempted", "completed", "failed", "denied", "uncertain"}
+    )
     _METADATA_VALUES: ClassVar[dict[str, frozenset[str]]] = {
         "model_alias": frozenset({"mock", "local-fast"}),
         "channel": frozenset({"CLI"}),
@@ -178,6 +180,7 @@ class AuditLog:
                 EventType.LOCAL_DELIVERY_STARTED,
                 EventType.LOCAL_DELIVERY_COMPLETED,
                 EventType.LOCAL_DELIVERY_FAILED,
+                EventType.DELIVERY_UNCERTAIN,
                 EventType.PRIVACY_CLEANED,
                 EventType.PRIVACY_CLEANUP_FAILED,
             }

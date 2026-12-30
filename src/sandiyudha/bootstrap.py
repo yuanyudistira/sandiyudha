@@ -75,6 +75,7 @@ class Application:
         self.close()
 
     def close(self):
+        self.mission_service.begin_shutdown()
         if self.repository is not None:
             self.repository.close()
 

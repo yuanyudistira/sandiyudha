@@ -61,7 +61,18 @@ def worker(path, url, fault, key):
 
     def sink(value):
         assert value == "synthetic.person@test.local"
+        if fault == "early_raise":
+            raise RuntimeError("private_failure")
         print("DELIVERED", flush=True)
+        if fault == "shutdown":
+            from sandiyudha.knowledge.durable import StorageError
+
+            with pytest.raises(StorageError, match="RUNTIME_BUSY"):
+                app.close()
+            other = child("sandiyudha", "--state-dir", path, "missions", "list")
+            assert other.returncode and "OWNER_BUSY" in other.stderr
+        if fault == "negative":
+            return False
         if fault == "uncertain":
             os._exit(47)
         if fault == "delivery_failure":
@@ -78,6 +89,9 @@ def worker(path, url, fault, key):
         if fault == "terminal":
             db.execute("""CREATE TEMP TRIGGER block BEFORE INSERT ON audit
             WHEN NEW.kind='SUCCEEDED' BEGIN SELECT RAISE(ABORT,'private_failure'); END""")
+        if fault == "before_callback":
+            db.execute("""CREATE TEMP TRIGGER block BEFORE UPDATE ON deliveries
+            WHEN NEW.status='STARTED' BEGIN SELECT RAISE(ABORT,'private_failure'); END""")
         if fault == "receipt":
             db.execute("""CREATE TEMP TRIGGER block BEFORE UPDATE ON deliveries
             WHEN NEW.status='COMPLETED' BEGIN SELECT RAISE(ABORT,'private_failure'); END""")
@@ -141,6 +155,7 @@ def check_bytes(file):
     ("fault", "requests", "effects", "delivery"),
     [
         ("ok", 1, 1, "COMPLETED"),
+        ("shutdown", 1, 1, "COMPLETED"),
         ("running", 0, 0, "NOT_ATTEMPTED"),
         ("uncertain", 1, 1, "UNCERTAIN"),
         ("audit", 0, 0, "NOT_ATTEMPTED"),
@@ -150,7 +165,10 @@ def check_bytes(file):
         ("terminal", 1, 1, "COMPLETED"),
         ("receipt", 1, 1, "UNCERTAIN"),
         ("cleanup", 1, 1, "COMPLETED"),
-        ("delivery_failure", 1, 1, "FAILED"),
+        ("delivery_failure", 1, 1, "UNCERTAIN"),
+        ("early_raise", 1, 0, "UNCERTAIN"),
+        ("negative", 1, 1, "UNCERTAIN"),
+        ("before_callback", 1, 0, "NOT_ATTEMPTED"),
     ],
 )
 def test_durable_http(tmp_path, fault, requests, effects, delivery):
@@ -178,7 +196,7 @@ def test_durable_http(tmp_path, fault, requests, effects, delivery):
             -700:
         ]
         assert result.stdout.count("DELIVERED") == effects
-        assert ("SUCCESS" in result.stdout.splitlines()) == (fault == "ok")
+        assert ("SUCCESS" in result.stdout.splitlines()) == (fault in ("ok", "shutdown"))
         assert len(calls) == requests
         for file in tmp_path.glob("runtime.sqlite3*"):
             check_bytes(file)
@@ -190,7 +208,7 @@ def test_durable_http(tmp_path, fault, requests, effects, delivery):
                 return
             (row,) = repo.list_missions()
             assert row.delivery == delivery
-            assert (row.status == "SUCCEEDED") == (fault == "ok")
+            assert (row.status == "SUCCEEDED") == (fault in ("ok", "shutdown"))
             if fault in ("running", "uncertain"):
                 assert row.status == "INTERRUPTED" and "RECOVERY" in repo.events()
             if fault == "protection":
