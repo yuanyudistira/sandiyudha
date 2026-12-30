@@ -6,7 +6,7 @@
 |-----------|-------|--------|-----------|
 | **F0** | Foundation & Architecture | ✅ Delivered | Mock demo, tests pass |
 | **F1** | Model & Privacy Integration | F1-B2 accepted for synthetic execution | Protected loopback only |
-| **F2** | Runtime & Governance | F2-A under review | Recovery and security audit |
+| **F2** | Runtime & Governance | F2-A accepted for synthetic execution | Recovery and security audit |
 | **F3** | First Vertical Slice | Planned | Human-reviewed output |
 | **F3.5** | Secure Mobile Command | Planned | Remote access tests |
 | **F4** | Experience & Distribution | Planned | Fresh laptop pilot |
@@ -71,14 +71,14 @@
 
 | Package | Scope | Status |
 |---|---|---|
-| [F2-A](milestones/F2_A.md) | Durable Runtime and Recovery | Implemented for independent review |
+| [F2-A](milestones/F2_A.md) | Durable Runtime and Recovery | Accepted for synthetic execution |
 | F2-B | Scheduler and Execution Coordination | Deferred |
 | F2-C | Human Approval and Governance | Deferred |
 | F2-D | Credential and Session Broker | Deferred |
 | F2.1 | Multi-Source Knowledge and Retrieval | Deferred |
 | F2.2 | Deep Research Agent | Deferred |
 
-Each later package requires separate authorization. The F2-A exit gate is the [acceptance matrix](milestones/F2_A_ACCEPTANCE.md).
+Each later package requires separate authorization. F2-B requires an approved master specification and must inherit the ownership, shutdown, recovery and delivery rules in the [F2-A acceptance record](architecture/F2_A_ACCEPTANCE.md).
 
 ## F3: First Vertical Slice
 

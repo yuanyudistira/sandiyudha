@@ -1,6 +1,6 @@
 # ADR 0011 — Durable state and recovery
 
-Proposed for F2-A architecture review.
+[Accepted for restricted synthetic execution](../architecture/F2_A_ACCEPTANCE.md).
 
 The host needs restart evidence without reviving execution authority. Keep coordination in MissionService and place a metadata repository in Knowledge and State. Use standard library SQLite locally with explicit transactions and an exclusive owner.lock held until connection close. POSIX uses nonblocking flock. Windows uses a nonblocking byte-range lock. A process ID guard rejects inherited connection use. Do not fork a runtime or move the files during use.
 
