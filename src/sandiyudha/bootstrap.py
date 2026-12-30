@@ -233,6 +233,9 @@ def compose(
     mission_service = MissionService(
         repository=repository,
         profile=config.privacy.mode,
+        stop_notice=repository.journal.stopping
+        if isinstance(repository, SQLiteRepository)
+        else None,
         policy=policy,
         registry=registry,
         evaluator=evaluator,

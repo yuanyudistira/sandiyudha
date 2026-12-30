@@ -58,11 +58,27 @@ def evidence(db):
     return result
 
 
+class StopNotice(Event):
+    """The signal handler writes only an irreversible flag, never the Event lock."""
+
+    interrupted = False
+
+    def notify(self, *_):
+        self.interrupted = True
+
+    def is_set(self):
+        return self.interrupted or super().is_set()
+
+    def wait(self, timeout=None):
+        return self.is_set() or super().wait(timeout) or self.is_set()
+
+
 class ScheduleJournal:
     def __init__(self, repo):
         self.repo = repo
         self.owner = uuid4().hex
-        self.stopping = Event()
+        self.stopping = StopNotice()
+        self.eligible_at_admission = None
 
     def definition(self, kind, values):
         seq = self.repo._append(None, kind, metadata=("definition", values))
@@ -111,9 +127,9 @@ class ScheduleJournal:
         if claim is None:
             if self.repo._db.execute("SELECT 1 FROM occurrences WHERE key=?", (key,)).fetchone():
                 raise StorageError("RESERVED_KEY")
-            return
+            return True
         row = self.repo._db.execute(
-            """SELECT q.id,q.owner,d.agent,d.principal,d.profile,q.state
+            """SELECT q.id,q.owner,d.agent,d.principal,d.profile,q.state,q.due,q.following,d.missed
           FROM queue q JOIN definitions d ON d.id=q.schedule AND d.revision=q.revision
           WHERE q.key=? AND d.enabled=1""",
             (key,),
@@ -122,9 +138,18 @@ class ScheduleJournal:
             self.stopping.is_set()
             or claim.owner != self.owner
             or claim.key != key
-            or row != (claim.occurrence, self.owner, agent, principal, profile, "RESERVED")
+            or not row
+            or row[:6] != (claim.occurrence, self.owner, agent, principal, profile, "RESERVED")
         ):
             raise StorageError("STALE_RESERVATION")
+        try:
+            eligible = self.eligible_at_admission(*row[6:]) if self.eligible_at_admission else False
+        except Exception:
+            # A broken trusted clock supplies no authority. Never export its error.
+            eligible = False
+        if not eligible:
+            self.step(claim.occurrence, "DENIED")
+        return eligible
 
     def terminal(self, mission, status, at):
         row = self.repo._db.execute(

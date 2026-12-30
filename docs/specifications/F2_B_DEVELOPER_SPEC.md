@@ -44,3 +44,11 @@ Set SCHEDULE_ID to a returned ID. An optional global --state-dir precedes the co
 A tick materializes bounded work and attempts at most one execution. IDLE can include housekeeping such as skipping or deferring. Run waits interruptibly for two seconds between cycles. Ctrl-C requests stop. Close through Application, wait for active callers after RUNTIME_BUSY and retry close. Never close the underlying repository independently. No execution is promised while the laptop sleeps, is off, or has no running host.
 
 See [time and missed schedules](F2_B_TIME.md), [state and recovery](F2_B_RECOVERY.md) and [security boundaries](../architecture/F2_B_THREAT_MODEL.md).
+
+## R1 admission and stop contract
+
+A reservation identifies work and conveys no continuing permission to execute. MissionService admission re-reads the host clock inside the SQLite transaction. No execution request can supply the admission timestamp. See the [eligibility rules](F2_B_TIME.md) and [terminal denial behavior](F2_B_RECOVERY.md).
+
+For foreground runs, Ctrl-C sets a sticky stop notice. The Python SIGINT handler writes one flag. It acquires no locks, calls no SQLite API and never closes the application. Host code checks the notice before new work and at cooperative limit checks. Only the current scheduled run observes it as cancellation. A manual call already executing retains its own cancellation state. The scheduled run detaches from the notice when its call returns. Restart requires a fresh host instance.
+
+Python runs the handler on the main interpreter thread. Native blocking work may delay signal delivery or the next cancellation check. An idle loop can take the remainder of the two-second wait to exit. Windows console routing depends on the terminal and process group. Tests use signal.raise_signal(SIGINT) on the main thread on both platforms, exercising the installed CLI handler without sending console events to unrelated processes. Console close, forced termination and power loss rely on durable crash recovery.

@@ -11,3 +11,7 @@ Store canonical UTC instants with +00:00. A one-time definition has no successor
 - Re-enabling skips disabled time strictly before the enable instant. Repeated enabling never resets the cursor. No catch-up-all or automatic post-admission retries.
 
 The host permits 64 logical definitions including disabled and exhausted ones. At most 16 pending, deferred or reserved items and eight definitions per cycle are selected. A definition produces at most two new range rows per cycle. Outstanding earlier work limits queue growth. The worker selects by due instant and insertion sequence. When MissionService is already executing, an untouched occurrence may be deferred once for five wall-clock seconds with its existing key. If still busy at eligibility, skip it. Deferral never follows reservation, failed admission, inference or delivery. Only new intended instants generate new execution identities.
+
+## Admission-time eligibility
+
+Selection and admission apply the same predicate at whole-second UTC precision. The second sample occurs within the admission transaction after integrity and reservation checks. Require due <= now, age <= 30 seconds for SKIP or <= 24 hours for COALESCE_ONE, and now strictly before the stored successor when one exists. Thus a coalesced occurrence becomes obsolete as soon as its successor is due, even inside the lookback. An unavailable or invalid clock fails closed. A clock rollback cannot turn a reservation into permission to run early. A later genuinely due instant uses a new occurrence. Monotonic execution limits remain independent.

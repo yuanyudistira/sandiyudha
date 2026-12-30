@@ -14,3 +14,12 @@ Use the [SDK-free scheduler suite](../../tests/integration/test_scheduler.py) al
 | CLI | cli, cli_invalid_data_redacted | Private state ownership applies to management commands. Invalid arguments are not echoed. |
 | Real reversible pipeline | scheduled_http | One protected request and one authorized local effect per genuinely due instant. No extra request or effect after restart. Durable privacy cleanup and terminal linkage verified. |
 | Recovery and leakage | scheduled_http fault variants | No dispatch on admission, audit or protection failure. Interrupted, uncertain, receipt loss and post-commit exits do not repeat. Check live SQLite sidecars, metadata and diagnostics for fixture markers and captured private SDK bytes. |
+
+## R1 acceptance cases
+
+| Test | Required behavior |
+|---|---|
+| test_reserved_http | Rollback, grace expiry, lookback expiry, supersession, disable and revision replacement yield no mission, HTTP or delivery. The inclusive grace boundary executes once. Reopen without replay and execute the next instant once. |
+| test_unavailable_admission_clock | Confirm the clock is read in a real SQLite transaction. A clock exception yields a single durable denial and no dispatch. |
+| test_cli_foreground_sigint | Two in-process SIGINTs through the foreground CLI handler cancel the blocked run. Another interpreter receives OWNER_BUSY. Release, record CANCELLED, restore the handler and restart without replay. |
+| test_stop_is_scoped_to_scheduled_call | A prior completed run and an unrelated manual call remain unaffected. Stop prevents new admission. A fresh runtime executes new work normally. |

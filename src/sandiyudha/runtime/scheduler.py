@@ -114,6 +114,7 @@ class Scheduler:
         self.profile = profile
         self.clock = clock or (lambda: datetime.now(UTC))
         self.stop = self.log.stopping
+        self.log.eligible_at_admission = self._eligible_at_admission
         self.guard = Lock()
         self.worker = Lock()
         self.active = 0
@@ -306,11 +307,21 @@ class Scheduler:
                     sid, rev, first.isoformat(), last.isoformat(), nxt and nxt.isoformat(), False
                 )
 
+    @staticmethod
+    def _eligible(now, due, following, missed):
+        window = LOOKBACK if missed == "COALESCE_ONE" else GRACE
+        return timedelta(0) <= now - datetime.fromisoformat(due) <= window and (
+            following is None or now < datetime.fromisoformat(following)
+        )
+
+    def _eligible_at_admission(self, due, following, missed):
+        return self._eligible(instant(self.clock()), due, following, missed)
+
     def reserve(self):
         now = instant(self.clock())
         with self.transaction() as db:
             row = db.execute(
-                """SELECT q.id,q.key,d.agent,d.profile,d.missed,q.due,q.state
+                """SELECT q.id,q.key,d.agent,d.profile,d.missed,q.due,q.state,q.following
                 FROM queue q JOIN definitions d ON q.schedule=d.id AND q.revision=d.revision
                 WHERE d.enabled=1 AND q.state IN ('PENDING','DEFERRED') AND q.due<=?
                 AND (q.until_time IS NULL OR q.until_time<=?) ORDER BY q.due,q.seq LIMIT 1""",
@@ -320,10 +331,8 @@ class Scheduler:
                 if db.execute("SELECT 1 FROM queue WHERE state='RESERVED'").fetchone():
                     self.repo._append(None, "SCHEDULER_DUPLICATE_PREVENTED")
                 return None
-            oid, key, agent, profile, missed, due, state = row
-            if now - datetime.fromisoformat(due) > (
-                LOOKBACK if missed == "COALESCE_ONE" else GRACE
-            ):
+            oid, key, agent, profile, missed, due, state, following = row
+            if not self._eligible(now, due, following, missed):
                 self.log.step(oid, "SKIPPED")
                 return None
             if self.service.executing:

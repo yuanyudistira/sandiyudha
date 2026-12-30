@@ -82,6 +82,7 @@ class LimitEnforcer:
         self._step_count = 0
         self._attempted_operations = 0  # F0-002: Track attempted, not just completed
         self._cancelled = False
+        self._stop_notice = None
         self._timed_out = False
         self._deadline_exceeded = False
         self._budget_violation: str | None = None  # F0-002: Store violation reason
@@ -99,7 +100,13 @@ class LimitEnforcer:
     @property
     def is_cancelled(self) -> bool:
         """Check if execution has been cancelled."""
-        return self._cancelled
+        return self._cancelled or (self._stop_notice is not None and self._stop_notice.is_set())
+
+    def bind_stop(self, notice):
+        """Observe the host stop notification only during the bound execution."""
+        if self.is_cancelled:
+            self.cancel()
+        self._stop_notice = notice
 
     @property
     def is_timed_out(self) -> bool:
@@ -249,7 +256,7 @@ class LimitEnforcer:
         Raises:
             LimitExceeded: If execution has been cancelled.
         """
-        if self._cancelled:
+        if self.is_cancelled:
             self._record_violation("CANCELLED")
             raise LimitExceeded("CANCELLED", "Execution was cancelled")
 

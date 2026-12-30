@@ -317,3 +317,76 @@ def test_scheduled_http(tmp_path, fault):
 
 if __name__ == "__main__":
     worker(Path(sys.argv[1]), *sys.argv[2:])
+
+
+@pytest.mark.parametrize(
+    ("scenario", "delay", "allowed"),
+    [
+        ("rollback", -1, False),
+        ("late", 31, False),
+        ("expired", 86401, False),
+        ("obsolete", 60, False),
+        ("delayed", 30, True),
+        ("disabled", 0, False),
+        ("replaced", 0, False),
+    ],
+)
+def test_reserved_http(tmp_path, scenario, delay, allowed):
+    from tests.integration.test_scheduler import START, definition
+
+    effects = []
+
+    def sink(value):
+        assert value == "synthetic.person@test.local"
+        effects.append(True)
+
+    now = START
+    interval = 172800 if scenario == "expired" else 60
+    missed = "COALESCE_ONE" if scenario in ("expired", "obsolete") else "SKIP"
+    with http_endpoint(body=protected_reply) as (url, calls):
+        cfg = protected_proxy_config(url, api_key="synthetic-test-key")
+        cfg = replace(cfg, privacy=replace(cfg.privacy, mode="reversible"))
+
+        def host():
+            return compose(cfg, state_dir=tmp_path, clock=lambda: now, local_sink=sink)
+
+        with host() as app:
+            s = app.scheduler
+            sid = s.create(definition("interval", seconds=interval, missed=missed))
+            s.materialize()
+            claim = s.reserve()
+            now = START + timedelta(seconds=delay)
+            if scenario in ("disabled", "replaced"):
+                s.enable(sid, False)
+                if scenario == "replaced":
+                    s.enable(sid, True)
+            try:
+                app.mission_service.execute(
+                    "synthetic", claim.agent, {}, idempotency_key=claim.key, claim=claim
+                )
+            except MissionAdmissionError:
+                assert not allowed
+            assert (len(calls), len(effects), len(app.repository.list_missions())) == (
+                int(allowed),
+            ) * 3
+            assert not app.run_registry.active_count
+            (item,) = s.history(sid)
+            assert item.id == claim.occurrence
+            if scenario in ("disabled", "replaced"):
+                assert item.status == "CANCELLED"
+            elif allowed:
+                assert item.status == "SUCCEEDED" and item.delivery == "COMPLETED"
+            else:
+                assert item.status == "DENIED" and "OCCURRENCE_DENIED" in app.repository.events()
+            assert app.repository.verify()
+        now = START
+        with host() as app:
+            assert app.scheduler.tick() == "IDLE"
+            assert len(calls) == len(effects) == int(allowed)
+            if scenario == "disabled":
+                app.scheduler.enable(sid, True)
+            now = START + timedelta(seconds=interval)
+            assert app.scheduler.tick() == "SUCCEEDED"
+            assert app.scheduler.tick() == "IDLE"
+            assert len(calls) == len(effects) == int(allowed) + 1
+            assert app.repository.verify()

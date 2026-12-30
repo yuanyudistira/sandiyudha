@@ -445,14 +445,17 @@ class SQLiteRepository:
         with self._transaction(scheduling=claim is not None) as db:
             if claim is not None:
                 self._verify()
-            self.journal.validate(claim, key, agent, principal, profile)
+            eligible = self.journal.validate(claim, key, agent, principal, profile)
             previous = db.execute(
                 """SELECT agent,principal,policy,profile FROM missions m
                 JOIN idempotency i ON i.mission=m.id WHERE i.key=?""",
                 (key,),
             ).fetchone()
             binding = (agent, principal, policy, profile)
-            if previous:
+            if not eligible:
+                # Commit the terminal denial before reporting it to MissionService.
+                reason = "SCHEDULE_DENIED"
+            elif previous:
                 reason = "DUPLICATE" if previous == binding else "CONFLICT"
                 self._append(None, reason)
             else:
@@ -477,7 +480,7 @@ class SQLiteRepository:
                 self._move(run_id, "RUNNING")
                 if claim is not None and self.journal.stopping.is_set():
                     raise StorageError("SHUTTING_DOWN")
-        if previous:
+        if not eligible or previous:
             raise StorageError(reason)
 
     def record(self, run_id, kind):

@@ -12,3 +12,9 @@ The supported deployment is a trusted local host, private F2-A directory and one
 | Diagnostic leakage | CLI output is limited to metadata, outcome or host codes. No model content, SDK key, mapping, restored text or exception details belong in the scheduling tables. |
 
 SQLite is unencrypted. The chain cannot defeat privileged rewriting or rollback. Verification is linear in history and runs before scheduling changes. History and revisions are not pruned. Synthetic operation limits bound live work, not total disk growth. The clock, host and local account are trusted. Disk exhaustion can prevent even error logging. A blocked synchronous callback may delay shutdown. There is no exactly-once delivery guarantee. All [F2-A deferred controls](F2_A_ACCEPTANCE.md) remain deferred, including automated Windows ACL enforcement, external anchoring, production key custody, retention, isolation and confinement.
+
+## R1 boundary checks
+
+A delayed holder could otherwise spend an obsolete reservation after a clock adjustment. The host checks the chained due instant, successor and policy against its own clock again during admission. Unavailable time denies execution. This assumes a trusted host clock and does not authenticate wall time against an external authority.
+
+A signal can interrupt code holding a lock. The SIGINT handler only writes a stop flag. The host binds cancellation observation to the scheduled enforcer for the lifetime of that execution and detaches it before a successor can start. The owner lock and active-call count remain authoritative while the run drains. Cooperative stop cannot forcibly interrupt a native operation or guarantee that a callback had no effect.

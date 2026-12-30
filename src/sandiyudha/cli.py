@@ -285,7 +285,7 @@ def cmd_scheduler(args):
             scheduler = app.scheduler
             if args.command == "scheduler":
                 if args.action == "run":
-                    previous = signal.signal(signal.SIGINT, lambda *_: scheduler.stop.set())
+                    previous = signal.signal(signal.SIGINT, scheduler.stop.notify)
                     try:
                         scheduler.run()
                     finally:

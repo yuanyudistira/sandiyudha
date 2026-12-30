@@ -490,3 +490,104 @@ def test_scheduler_blob_mutation_fails_safely(tmp_path):
         with pytest.raises(StorageError, match="STORAGE_INTEGRITY"):
             app.scheduler.tick()
         assert not app.model_gateway.adapter_invocation_count
+
+
+def test_cli_foreground_sigint(tmp_path, monkeypatch):
+    import signal
+    from argparse import Namespace
+
+    from sandiyudha import cli
+
+    app = build(tmp_path)
+    sid = app.scheduler.create(definition())
+    monkeypatch.setattr(cli, "compose", lambda **kw: app)
+    original = app.mock_model.generate
+    entered, release = Event(), Event()
+    observed = []
+
+    def block(*args, **kwargs):
+        signal.raise_signal(signal.SIGINT)
+        signal.raise_signal(signal.SIGINT)
+        entered.set()
+        assert release.wait(20)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(app.mock_model, "generate", block)
+
+    def inspect():
+        try:
+            assert entered.wait(10)
+            (row,) = app.repository.list_missions()
+            observed.append(app.run_registry.get(row.run_id).limit_enforcer.is_cancelled)
+            other = child("sandiyudha", "--state-dir", tmp_path, "scheduler", "tick")
+            assert other.returncode and "OWNER_BUSY" in other.stderr
+            with pytest.raises(StorageError, match="SHUTTING_DOWN"):
+                app.scheduler.tick()
+        finally:
+            release.set()
+
+    old = signal.getsignal(signal.SIGINT)
+    with ThreadPoolExecutor(1) as pool:
+        observer = pool.submit(inspect)
+        assert (
+            cli.cmd_scheduler(Namespace(command="scheduler", action="run", state_dir=tmp_path)) == 0
+        )
+        observer.result()
+    assert signal.getsignal(signal.SIGINT) == old
+    app.close()
+    assert observed == [True]
+    assert not app.run_registry.active_count
+    with build(tmp_path) as new:
+        assert new.scheduler.history(sid)[0].status == "CANCELLED"
+        assert new.scheduler.tick() == "IDLE" and new.model_gateway.adapter_invocation_count == 0
+        assert new.repository.verify()
+
+
+def test_stop_is_scoped_to_scheduled_call(tmp_path, monkeypatch):
+    from sandiyudha.runtime.mission_service import MissionAdmissionError
+
+    with build(tmp_path) as app:
+        app.scheduler.create(definition())
+        assert app.scheduler.tick() == "SUCCEEDED"
+        (first,) = app.repository.list_missions()
+        previous = app.run_registry.get(first.run_id)
+        original = app.mock_model.generate
+
+        def stop_during_manual_call(*args, **kwargs):
+            app.scheduler.stop.notify()
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(app.mock_model, "generate", stop_during_manual_call)
+        assert app.mission_service.execute("synthetic", "demo.echo", {}).is_success
+        assert not previous.limit_enforcer.is_cancelled
+        with pytest.raises(MissionAdmissionError, match="SHUTTING_DOWN"):
+            app.mission_service.execute("synthetic", "demo.echo", {})
+    with build(tmp_path) as new:
+        new.scheduler.create(definition())
+        assert new.scheduler.tick() == "SUCCEEDED"
+        assert new.model_gateway.adapter_invocation_count == 1
+
+
+def test_unavailable_admission_clock(tmp_path):
+    from sandiyudha.runtime.mission_service import MissionAdmissionError
+
+    with build(tmp_path) as app:
+        s = app.scheduler
+        sid = s.create(definition())
+        s.materialize()
+        claim = s.reserve()
+        observed = []
+
+        def unavailable():
+            observed.append(app.repository._db.in_transaction)
+            raise ValueError("private_failure")
+
+        s.clock = unavailable
+        with pytest.raises(MissionAdmissionError, match=r"^SCHEDULE_DENIED$"):
+            app.mission_service.execute(
+                "synthetic", claim.agent, {}, claim=claim, idempotency_key=claim.key
+            )
+        assert observed == [True]
+        assert s.history(sid)[0].status == "DENIED"
+        assert not app.repository.list_missions() and not app.model_gateway.adapter_invocation_count
+        assert app.repository.events().count("OCCURRENCE_DENIED") == 1

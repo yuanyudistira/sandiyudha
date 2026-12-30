@@ -140,6 +140,7 @@ class MissionService:
         reversible_policy=None,
         repository=None,
         profile="mock",
+        stop_notice=None,
     ):
         """
         Initialize the mission service.
@@ -157,6 +158,7 @@ class MissionService:
         self._scheduled_limit = None
         self._scheduled_id = None
         self._repository = repository
+        self._stop_notice = stop_notice
         self._profile = profile
         self._local_sink = local_sink
         self._reversible_policy = reversible_policy
@@ -249,7 +251,7 @@ class MissionService:
     ) -> MissionOutcome:
         """Count the entire synchronous call, including registration and final cleanup."""
         with self._lifecycle:
-            if self._closing:
+            if self._closing or (self._stop_notice is not None and self._stop_notice.is_set()):
                 raise MissionAdmissionError("SHUTTING_DOWN")
             if self._scheduled_id is not None or (
                 claim is not None and (self._executing or self._repository is None)
@@ -265,6 +267,8 @@ class MissionService:
             with self._lifecycle:
                 self._executing -= 1
                 if claim is not None:
+                    if self._scheduled_limit is not None:
+                        self._scheduled_limit.bind_stop(None)
                     self._scheduled_limit = None
                     self._scheduled_id = None
 
@@ -368,6 +372,7 @@ class MissionService:
                             if self._closing:
                                 raise StorageError("SHUTTING_DOWN")
                             self._scheduled_limit = limit_enforcer
+                            limit_enforcer.bind_stop(self._stop_notice)
                         if (
                             not self._policy.is_agent_allowed(agent_id)
                             or not self._registry.is_registered(agent_id)

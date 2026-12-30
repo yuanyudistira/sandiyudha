@@ -27,3 +27,11 @@ Admission, protection and mandatory request-audit failures produced zero request
 Separate subprocesses died before reservation commit, after reservation, during admission before linkage, during execution and after terminal commit. Only the rolled-back pending case proceeded on a subsequent explicit tick. Other cases produced review-required, interrupted or completed evidence without replay. See the [matrix](../milestones/F2_B_ACCEPTANCE.md) for coverage.
 
 Verify the published SHA in [CI](https://github.com/yuanyudistira/sandiyudha/actions/workflows/ci.yml?query=branch%3Afeat%2Ff2b-execution-scheduler) and [SDK Integration](https://github.com/yuanyudistira/sandiyudha/actions/workflows/sdk-integration.yml?query=branch%3Afeat%2Ff2b-execution-scheduler). The branch is for independent review only.
+
+## R1 corrective verification
+
+Behavioral baseline f4f9f8c0e442ee8127f4f9bd965607bac775fdfb produced one persisted mission, one protected HTTP request and one local effect in each of four ineligible cases. The trusted clock had moved one second before due, 31 seconds past due under SKIP, 86401 seconds past due under COALESCE_ONE with a two-day interval, or exactly to the next 60-second occurrence under COALESCE_ONE. Two SIGINTs in a blocked foreground operation left the registered limit enforcer reporting false for cancellation.
+
+After correction, the four time cases produced zero missions, requests and deliveries and preserved the original occurrence as DENIED. Disablement and replacement preserved CANCELLED. A 30-second delay succeeded. Each case reopened without replay and executed its next eligible instant once using the installed SDK and loopback receiver. A separate faulty clock probe observed an active SQLite transaction and a committed denial.
+
+The foreground regression observed cancellation before operation release, verified OWNER_BUSY from a second interpreter and observed CANCELLED after release. Reopening at the same instant produced no execution. The [acceptance matrix](../milestones/F2_B_ACCEPTANCE.md#r1-acceptance-cases) covers stop isolation and clock faults. No schema or SDK changes were required.
