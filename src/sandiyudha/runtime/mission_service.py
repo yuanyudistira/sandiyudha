@@ -43,6 +43,7 @@ from sandiyudha.runtime.run_registry import (
 if TYPE_CHECKING:
     from sandiyudha.governance.audit import AuditLog
     from sandiyudha.governance.policy import Policy
+    from sandiyudha.knowledge.scheduling import Reservation
     from sandiyudha.observability.evaluation import Evaluator
     from sandiyudha.runtime.registry import AgentRegistry
 
@@ -139,6 +140,7 @@ class MissionService:
         reversible_policy=None,
         repository=None,
         profile="mock",
+        stop_notice=None,
     ):
         """
         Initialize the mission service.
@@ -153,7 +155,10 @@ class MissionService:
         self._lifecycle = Lock()
         self._closing = False
         self._executing = 0
+        self._scheduled_limit = None
+        self._scheduled_id = None
         self._repository = repository
+        self._stop_notice = stop_notice
         self._profile = profile
         self._local_sink = local_sink
         self._reversible_policy = reversible_policy
@@ -214,10 +219,23 @@ class MissionService:
         if not mission.transition_to(new_status):
             raise MissionAdmissionError("INVALID_TRANSITION")
 
+    @property
+    def executing(self):
+        with self._lifecycle:
+            return self._executing > 0
+
+    def cancel_occurrence(self, occurrence: str) -> None:
+        """Only signal the matching admitted call, never a successor."""
+        with self._lifecycle:
+            if self._scheduled_id == occurrence and self._scheduled_limit is not None:
+                self._scheduled_limit.cancel()
+
     def begin_shutdown(self) -> None:
         """Seal admission immediately. The owner must retry close after callers drain."""
         with self._lifecycle:
             self._closing = True
+            if self._scheduled_limit is not None:
+                self._scheduled_limit.cancel()
             if self._executing or self._run_registry.active_count:
                 raise StorageError("RUNTIME_BUSY")
 
@@ -229,19 +247,30 @@ class MissionService:
         limits: ExecutionLimits | None = None,
         *,
         idempotency_key: str | None = None,
+        claim: Reservation | None = None,
     ) -> MissionOutcome:
         """Count the entire synchronous call, including registration and final cleanup."""
         with self._lifecycle:
-            if self._closing:
+            if self._closing or (self._stop_notice is not None and self._stop_notice.is_set()):
                 raise MissionAdmissionError("SHUTTING_DOWN")
+            if self._scheduled_id is not None or (
+                claim is not None and (self._executing or self._repository is None)
+            ):
+                raise MissionAdmissionError("WORKER_BUSY")
+            self._scheduled_id = claim.occurrence if claim else None
             self._executing += 1
         try:
             return self._execute(
-                goal, agent_id, input_data, limits, idempotency_key=idempotency_key
+                goal, agent_id, input_data, limits, idempotency_key=idempotency_key, claim=claim
             )
         finally:
             with self._lifecycle:
                 self._executing -= 1
+                if claim is not None:
+                    if self._scheduled_limit is not None:
+                        self._scheduled_limit.bind_stop(None)
+                    self._scheduled_limit = None
+                    self._scheduled_id = None
 
     def _execute(
         self,
@@ -251,6 +280,7 @@ class MissionService:
         limits: ExecutionLimits | None = None,
         *,
         idempotency_key: str | None = None,
+        claim: Reservation | None = None,
     ) -> MissionOutcome:
         """
         Execute a mission through the full governance pipeline.
@@ -337,6 +367,22 @@ class MissionService:
 
             if repo is not None:
                 try:
+                    if claim is not None:
+                        with self._lifecycle:
+                            if self._closing:
+                                raise StorageError("SHUTTING_DOWN")
+                            self._scheduled_limit = limit_enforcer
+                            limit_enforcer.bind_stop(self._stop_notice)
+                        if (
+                            not self._policy.is_agent_allowed(agent_id)
+                            or not self._registry.is_registered(agent_id)
+                            or self._registry.get(agent_id) is not agent
+                            or granted_capabilities
+                            != self._policy.get_granted_capabilities(agent_id)
+                            or active_run.policy_version != self._policy.version
+                        ):
+                            raise StorageError("SCHEDULE_DENIED")
+                        limit_enforcer.check_all()
                     repo.admit(
                         mission.mission_id,
                         active_run.run_id,
@@ -345,6 +391,7 @@ class MissionService:
                         self._policy.version,
                         self._profile,
                         uuid4().hex if idempotency_key is None else idempotency_key,
+                        claim,
                     )
                 except StorageError as error:
                     self._run_registry.complete(active_run.run_id, RunState.DENIED)

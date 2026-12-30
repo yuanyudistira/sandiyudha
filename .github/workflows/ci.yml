@@ -77,10 +77,11 @@ jobs:
         shell: bash
         run: |
           uv run --no-sync python -c "import importlib.util; assert importlib.util.find_spec('sandiraksa') is None"
-          uv run --no-sync pytest tests/integration/test_durable.py --junitxml=durable.xml
+          uv run --no-sync pytest tests/integration/test_durable.py tests/integration/test_scheduler.py --junitxml=durable.xml
           uv run --no-sync python - <<'PY'
           from xml.etree.ElementTree import parse
           cases = parse("durable.xml").findall(".//testcase")
+          assert any(case.attrib["name"].startswith("test_process_death") for case in cases)
           assert cases and all(case.find("skipped") is None for case in cases)
           PY
 

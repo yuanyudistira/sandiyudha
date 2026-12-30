@@ -4,6 +4,7 @@ import json
 import os
 import sys
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -30,6 +31,8 @@ def worker(path, url, fault, key):
 
     from sandiyudha.gateway.privacy_scope import ReversiblePrivacyScope
 
+    scheduled = fault.startswith("scheduled_")
+    fault = fault.removeprefix("scheduled_")
     random_bytes = secrets.token_bytes
     private = []
 
@@ -107,16 +110,38 @@ def worker(path, url, fault, key):
                 os._exit(46)
 
             EphemeralMappingStore.store_or_get = crash
-        try:
-            outcome = app.mission_service.execute(
-                "synthetic", PROTECTED_PROXY_AGENT_ID, {}, idempotency_key=key
-            )
-        except MissionAdmissionError as exc:
-            print(exc.reason_code)
-            return
+        if scheduled:
+            from tests.integration.test_scheduler import START, definition
+
+            scheduler = app.scheduler
+            now = START - timedelta(seconds=1)
+            scheduler.clock = lambda: now
+            if not scheduler.list():
+                scheduler.create(definition("interval", seconds=60))
+                assert scheduler.tick() == "IDLE"
+            if fault == "finished":
+                finish = app.repository.finish
+
+                def terminate(*args, **kw):
+                    finish(*args, **kw)
+                    os._exit(48)
+
+                app.repository.finish = terminate
+            now = START + timedelta(seconds=int(key))
+            print(scheduler.tick())
+            assert app.repository.verify()
+        else:
+            try:
+                outcome = app.mission_service.execute(
+                    "synthetic", PROTECTED_PROXY_AGENT_ID, {}, idempotency_key=key
+                )
+            except MissionAdmissionError as exc:
+                print(exc.reason_code)
+                return
         assert not app.run_registry.active_count
-        print("SUCCESS" if outcome.is_success else "UNSUCCESSFUL")
-        if fault == "ok":
+        if not scheduled:
+            print("SUCCESS" if outcome.is_success else "UNSUCCESSFUL")
+        if fault == "ok" and (not scheduled or private):
             assert len(private) >= 4
             assert {"runtime.sqlite3", "runtime.sqlite3-wal", "runtime.sqlite3-shm"} <= {
                 f.name for f in path.iterdir()
@@ -151,6 +176,21 @@ def check_bytes(file):
         assert file.stat().st_mode & 0o077 == 0
 
 
+def protected_reply(raw):
+    from sandiraksa.sdk import REVERSIBLE_TOKEN_PATTERN
+
+    messages = json.loads(raw)["messages"]
+    assert len(messages) == 3
+    assert all(REVERSIBLE_TOKEN_PATTERN.search(msg["content"]) for msg in messages)
+    assert all(v not in raw for v in (b"synthetic.person", b"3171231505950001", b"+628123456789"))
+    token = next(
+        m[0]
+        for m in REVERSIBLE_TOKEN_PATTERN.finditer(messages[0]["content"])
+        if "EMAIL" in m["type"]
+    )
+    return json.dumps(completion(content=token)).encode()
+
+
 @pytest.mark.parametrize(
     ("fault", "requests", "effects", "delivery"),
     [
@@ -172,25 +212,9 @@ def check_bytes(file):
     ],
 )
 def test_durable_http(tmp_path, fault, requests, effects, delivery):
-    from sandiraksa.sdk import REVERSIBLE_TOKEN_PATTERN
-
     key = uuid4().hex
 
-    def reply(raw):
-        messages = json.loads(raw)["messages"]
-        assert len(messages) == 3
-        assert all(REVERSIBLE_TOKEN_PATTERN.search(msg["content"]) for msg in messages)
-        assert all(
-            v not in raw for v in (b"synthetic.person", b"3171231505950001", b"+628123456789")
-        )
-        token = next(
-            m[0]
-            for m in REVERSIBLE_TOKEN_PATTERN.finditer(messages[0]["content"])
-            if "EMAIL" in m["type"]
-        )
-        return json.dumps(completion(content=token)).encode()
-
-    with http_endpoint(body=reply) as (url, calls):
+    with http_endpoint(body=protected_reply) as (url, calls):
         result = child(MODULE, tmp_path, url, fault, key)
         assert result.returncode == {"running": 46, "uncertain": 47}.get(fault, 0), result.stderr[
             -700:
@@ -236,5 +260,133 @@ def test_durable_http(tmp_path, fault, requests, effects, delivery):
                 assert marker not in output.stdout + output.stderr
 
 
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "ok",
+        "uncertain",
+        "negative",
+        "audit",
+        "shutdown",
+        "admission",
+        "protection",
+        "running",
+        "finished",
+        "receipt",
+    ],
+)
+def test_scheduled_http(tmp_path, fault):
+    with http_endpoint(body=protected_reply) as (url, calls):
+
+        def cycle(name, offset, effects, code=0):
+            result = child(MODULE, tmp_path, url, "scheduled_" + name, str(offset))
+            assert result.returncode == code, result.stderr[-300:]
+            assert result.stdout.count("DELIVERED") == effects
+            for marker in ("synthetic.person", "[[SR_", "private_failure", "synthetic-test-key"):
+                assert marker not in result.stdout + result.stderr
+            return result.stdout
+
+        count = int(fault not in ("audit", "admission", "protection", "running"))
+        first = cycle(
+            fault, 0, count, {"uncertain": 47, "running": 46, "finished": 48}.get(fault, 0)
+        )
+        for file in tmp_path.glob("runtime.sqlite3*"):
+            check_bytes(file)
+        assert len(calls) == count
+        if fault == "ok":
+            assert "LIVE_FILES" in first and "SUCCEEDED" in first
+        assert "IDLE" in cycle("ok", 0, 0) and len(calls) == count
+        with compose(state_dir=tmp_path) as app:
+            (sched,) = app.scheduler.list()
+            (occ,) = app.scheduler.history(sched.id)
+            assert app.repository.verify()
+            if fault == "finished":
+                assert occ.status == "SUCCEEDED" and occ.delivery == "COMPLETED"
+            if fault in ("uncertain", "negative", "receipt"):
+                assert occ.delivery == "UNCERTAIN"
+            if fault == "ok":
+                assert occ.delivery == "COMPLETED" and "PRIVACY_CLEANED" in app.repository.events()
+        if fault == "ok":
+            assert "SUCCEEDED" in cycle("ok", 60, 1)
+            assert "IDLE" in cycle("ok", 60, 0) and len(calls) == 2
+            with compose(state_dir=tmp_path) as app:
+                history = app.scheduler.history(sched.id)
+                assert len({r.mission for r in history}) == len({r.id for r in history}) == 2
+                assert app.repository.verify()
+
+
 if __name__ == "__main__":
     worker(Path(sys.argv[1]), *sys.argv[2:])
+
+
+@pytest.mark.parametrize(
+    ("scenario", "delay", "allowed"),
+    [
+        ("rollback", -1, False),
+        ("late", 31, False),
+        ("expired", 86401, False),
+        ("obsolete", 60, False),
+        ("delayed", 30, True),
+        ("disabled", 0, False),
+        ("replaced", 0, False),
+    ],
+)
+def test_reserved_http(tmp_path, scenario, delay, allowed):
+    from tests.integration.test_scheduler import START, definition
+
+    effects = []
+
+    def sink(value):
+        assert value == "synthetic.person@test.local"
+        effects.append(True)
+
+    now = START
+    interval = 172800 if scenario == "expired" else 60
+    missed = "COALESCE_ONE" if scenario in ("expired", "obsolete") else "SKIP"
+    with http_endpoint(body=protected_reply) as (url, calls):
+        cfg = protected_proxy_config(url, api_key="synthetic-test-key")
+        cfg = replace(cfg, privacy=replace(cfg.privacy, mode="reversible"))
+
+        def host():
+            return compose(cfg, state_dir=tmp_path, clock=lambda: now, local_sink=sink)
+
+        with host() as app:
+            s = app.scheduler
+            sid = s.create(definition("interval", seconds=interval, missed=missed))
+            s.materialize()
+            claim = s.reserve()
+            now = START + timedelta(seconds=delay)
+            if scenario in ("disabled", "replaced"):
+                s.enable(sid, False)
+                if scenario == "replaced":
+                    s.enable(sid, True)
+            try:
+                app.mission_service.execute(
+                    "synthetic", claim.agent, {}, idempotency_key=claim.key, claim=claim
+                )
+            except MissionAdmissionError:
+                assert not allowed
+            assert (len(calls), len(effects), len(app.repository.list_missions())) == (
+                int(allowed),
+            ) * 3
+            assert not app.run_registry.active_count
+            (item,) = s.history(sid)
+            assert item.id == claim.occurrence
+            if scenario in ("disabled", "replaced"):
+                assert item.status == "CANCELLED"
+            elif allowed:
+                assert item.status == "SUCCEEDED" and item.delivery == "COMPLETED"
+            else:
+                assert item.status == "DENIED" and "OCCURRENCE_DENIED" in app.repository.events()
+            assert app.repository.verify()
+        now = START
+        with host() as app:
+            assert app.scheduler.tick() == "IDLE"
+            assert len(calls) == len(effects) == int(allowed)
+            if scenario == "disabled":
+                app.scheduler.enable(sid, True)
+            now = START + timedelta(seconds=interval)
+            assert app.scheduler.tick() == "SUCCEEDED"
+            assert app.scheduler.tick() == "IDLE"
+            assert len(calls) == len(effects) == int(allowed) + 1
+            assert app.repository.verify()
