@@ -15,6 +15,10 @@ For new features require exact agreement on each finite synthetic expectation, z
 
 Branch `feat/f3b1-local-model-integration`. Implementation and evidence checkpoint `f65f972f39c2614e101cd19445d8b5e82d9e8d94`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783109590) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783109468) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783116894) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783109949) passed. 23 focused tests. Both regular suites passed 600 with 24 SDK-conditional skips covered by the SDK matrix. 36/36 F3-A and 39/39 critical. Mock batch median 5.45 ms, P95 8.26 ms, maximum 10.35 ms, peak Python allocation 29,879 bytes. Actual inference BLOCKED. See [F3-B1](milestones/F3_B1.md). Next F3-B2.
 
+### 1 F3-B2
 
-### F3-B2
-Manual text review in development. Next run the reserved holdout and inherited workflows.
+Branch `feat/f3b2-manual-text-review`. Implementation and evidence checkpoint `4fcfc75854fd109bb8c8c75ecb09c220047158dc`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783863845) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783865851) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783875860) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783864129) passed. 41 focused tests. 8/8 reserved cases, 36/36 F3-A and 39/39 critical. Batch median 22.46 ms, P95 23.02 ms, maximum 23.18 ms, peak Python allocation 32,796 bytes. Only pinned LAB-1 policy reads allowed in the guarded workload. See [F3-B2](milestones/F3_B2.md). Next F3-C.
+
+
+### F3_C
+Implementation in progress. Verify all gates before advancing.

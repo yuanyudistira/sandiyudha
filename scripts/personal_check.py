@@ -10,6 +10,7 @@ from personal_holdout import CASES
 
 from sandiyudha.agents.review import catalog
 from sandiyudha.personal.extract import Rejected, extract
+from sandiyudha.personal.feeds import run_feed
 from sandiyudha.personal.manual import review
 
 POLICY = str(Path(catalog.__file__).with_name("policy.json"))
@@ -49,6 +50,17 @@ def run():
             raise AssertionError("HOLDOUT")
         if result != review(text):
             raise AssertionError("CONSISTENCY")
+    expected = {
+        "email": ("pending", "meeting", "notice"),
+        "approval": ("vpn", "priv"),
+        "calendar": ("follow_up", "review"),
+        "message": ("change", "retirement"),
+        "security": ("high", "low"),
+    }
+    for key, labels in expected.items():
+        rows = run_feed(key)
+        if tuple(row.label for row in rows) != labels or rows != run_feed(key):
+            raise AssertionError("FEED")
     for invalid in ("vpn canary@example.invalid", "vpn 0", "vpn 2 2 2"):
         try:
             extract(invalid)
