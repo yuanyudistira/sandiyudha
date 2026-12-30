@@ -16,6 +16,7 @@ from sandiyudha.personal.desktop import Workspace
 from sandiyudha.personal.extract import Rejected, extract
 from sandiyudha.personal.feeds import run_feed
 from sandiyudha.personal.manual import review
+from sandiyudha.personal.supervisor import briefing
 
 POLICY = str(Path(catalog.__file__).with_name("policy.json"))
 
@@ -52,6 +53,13 @@ def run():
             result.risks,
         ) != (category, hours, expiry, disposition, risks) or gap not in result.missing:
             raise AssertionError("HOLDOUT")
+        expected_positions = [("category", 1)]
+        if hours is not None:
+            expected_positions.append(("hours", 3))
+        if expiry is not None:
+            expected_positions.append(("expiry", 6 if hours is not None else 3))
+        if result.evidence[: len(expected_positions)] != tuple(expected_positions):
+            raise AssertionError("SOURCE_OFFSET")
         if result != review(text):
             raise AssertionError("CONSISTENCY")
     expected = {
@@ -94,6 +102,30 @@ def run():
     if "M1" not in view.run():
         raise AssertionError("WORKSPACE")
     view.close()
+    final = briefing()
+    if len(final.messages) != 5 or len(final.rows) != 11 or final.follow_up != ("E1", "M1", "S1"):
+        raise AssertionError("DELEGATION")
+    if any(m.correlation != final.correlation for m in final.messages):
+        raise AssertionError("TRACE")
+    if [r.advisory for r in final.rows if r.source == "approval"] != [
+        "REQUEST_CLARIFICATION",
+        "RECOMMEND_DENIAL",
+    ]:
+        raise AssertionError("ADVICE")
+    if [r.record for r in final.rows] != [
+        "E1",
+        "E2",
+        "E3",
+        "A1",
+        "A2",
+        "M1",
+        "M2",
+        "S1",
+        "S2",
+        "N1",
+        "N2",
+    ]:
+        raise AssertionError("SOURCE_ORDER")
     for invalid in ("vpn canary@example.invalid", "vpn 0", "vpn 2 2 2"):
         try:
             extract(invalid)
@@ -117,7 +149,8 @@ if __name__ == "__main__":
     if attempts:
         raise AssertionError("UNEXPECTED_OPERATION")
     print(
-        "Personal check PASS 8/8 holdout 20 batches, zero guarded attempts, median ms",
+        "Personal check PASS 5/5 agents 11/11 records 8/8 holdout 20 batches, "
+        "zero guarded attempts, median ms",
         median(times),
         "p95 ms",
         sorted(times)[18],

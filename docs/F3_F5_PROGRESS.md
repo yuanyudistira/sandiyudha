@@ -31,6 +31,10 @@ Branch `feat/f3d-proactive-assistant`. Implementation and evidence checkpoint `3
 
 Branch `feat/f35-secure-mobile-command`. Implementation and evidence checkpoint `e94a1b3c1599a85a1eacf0fe06da9b565a79d40f`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52785908072) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52785908491) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52785916072) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52785908104) passed. 73 focused tests. Session isolation, revocation, rate limiting, cancellation and local command UI. 36/36 and 39/39. Batch median 51.81 ms, P95 52.06 ms, max 52.47 ms, peak 65,839 bytes. Remote transport blocked. See [F3.5](milestones/F3_5.md). Next F4.
 
+### 5 F4
 
-### F4
+Branch `feat/f4-desktop-experience`. Implementation and evidence checkpoint `a5acf87221579683416bb579410c0a209b30423a`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52786702108) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52786703637) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52786710128) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52786702191) passed. 76 focused tests. Windows Tk workspace and three actual captures. F3-A 36/36 and 39/39. Batch median 46.89 ms, P95 48.15 ms, max 52.52 ms, peak 65,539 bytes. Packaging procedures prepared. See [F4](milestones/F4.md). Next F5.
+
+
+### F5
 Implementation in progress. Verify all gates before advancing.

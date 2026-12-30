@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from sandiyudha.personal import daily
+from sandiyudha.personal import supervisor
 from sandiyudha.personal.daily import Daily
 from sandiyudha.personal.extract import Rejected
 
@@ -33,7 +33,7 @@ def test_fault_no_retry(monkeypatch):
     def fail(*a, **kw):
         raise RuntimeError("TEST_CANARY")
 
-    monkeypatch.setattr(daily, "run_feed", fail)
+    monkeypatch.setattr(supervisor, "run_feed", fail)
     with pytest.raises(Rejected, match=r"^REJECTED$"):
         clock.tick(NOW)
     assert clock.tick(NOW) is None
@@ -42,14 +42,14 @@ def test_fault_no_retry(monkeypatch):
 
 def test_cancel_during_run(monkeypatch):
     clock = Daily(NOW)
-    old = daily.run_feed
+    old = supervisor.run_feed
 
     def cancel(*a, **kw):
         result = old(*a, **kw)
         clock.cancel()
         return result
 
-    monkeypatch.setattr(daily, "run_feed", cancel)
+    monkeypatch.setattr(supervisor, "run_feed", cancel)
     with pytest.raises(Rejected):
         clock.tick(NOW)
     assert clock.status == "CANCELLED" and clock.tick(NOW) is None
@@ -57,13 +57,13 @@ def test_cancel_during_run(monkeypatch):
 
 def test_busy(monkeypatch):
     clock = Daily(NOW)
-    old = daily.run_feed
+    old = supervisor.run_feed
 
     def repeat(*a, **kw):
         assert clock.tick(NOW + timedelta(days=1)) is None
         return old(*a, **kw)
 
-    monkeypatch.setattr(daily, "run_feed", repeat)
+    monkeypatch.setattr(supervisor, "run_feed", repeat)
     assert clock.tick(NOW)
 
 

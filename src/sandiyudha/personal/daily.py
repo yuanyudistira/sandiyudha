@@ -6,7 +6,7 @@ from threading import Event, Lock
 from uuid import uuid4
 
 from sandiyudha.personal.extract import Rejected
-from sandiyudha.personal.feeds import Finding, run_feed
+from sandiyudha.personal.feeds import Finding
 from sandiyudha.runtime.scheduler import Schedule, Scheduler, instant, span
 
 SOURCES = ("email", "approval", "calendar", "security", "message")
@@ -21,12 +21,9 @@ class Briefing:
 
 
 def collect(cancel):
-    items = []
-    for key in SOURCES:
-        if cancel.is_set():
-            raise Rejected()
-        items.extend(run_feed(key, cancel=cancel))
-    return tuple(items)
+    from sandiyudha.personal.supervisor import briefing
+
+    return briefing(cancel).rows
 
 
 class Daily:
