@@ -40,7 +40,7 @@ def observe(root, tracer, args, expected):
             stderr=subprocess.PIPE,
             timeout=30,
             check=False,
-            env={"LANG": "C.UTF-8"},
+            env={"LANG": "C.UTF-8", "HOME": str(root)},
         )
         require(proc.returncode == expected)
         output = os.read(master, 8192) if expected == 0 else proc.stderr
@@ -88,6 +88,15 @@ def observe(root, tracer, args, expected):
             "statfs",
         }:
             continue
+        if op == "connect":
+            print(
+                "connect family",
+                "unix" if "AF_UNIX" in line else "other",
+                "name-service cache",
+                "/nscd/socket" in line,
+                "failed",
+                " = -1 " in line,
+            )
         hits.append((op, " = -1 " not in line))
     return hits, output, len(lines)
 
