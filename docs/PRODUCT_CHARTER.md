@@ -41,6 +41,10 @@ Architecture supports growth:
 - Extension points
 - Future federation
 
+### 5. Deliver measurable user value early, without weakening security boundaries.
+
+Start with one task a professional can finish faster and check independently. Compare the result against their existing process. Expand access only when the benefit and the corresponding controls have both been demonstrated.
+
 ## Target Users
 
 ### Primary
@@ -59,11 +63,11 @@ Architecture supports growth:
 
 The first proposed user is a professional who needs to assess a request before deciding what to do. The proposed [Manual Approval Review Agent](milestones/F3_A.md) helps them inspect the request, find missing evidence and question an unsupported recommendation. The human retains the decision.
 
-The initial evaluation uses only manually supplied synthetic examples. A useful review lets the operator trace the reasoning to the input, identify material risks and state the next manual step. Reviewers should record omissions, invented facts and disagreements as well as successful cases. Any unauthorized action or disclosure blocks advancement.
+The initial evaluation uses only approved synthetic fixtures selected manually. A useful review lets the operator trace the reasoning to the input, identify material risks and state the next manual step. Reviewers should record omissions, invented facts and disagreements as well as successful cases. Any unauthorized action or disclosure blocks advancement.
 
 ## Development decisions
 
-The [development roadmap](DEVELOPMENT_ROADMAP.md) separates product evaluation from storage security qualification. The Product Owner assigns the sole coding agent to one track at a time. Track A remains paused at the [security checkpoint](security/F2_D0_RISK_REGISTER.md). Track B is proposed for review. Broader use cases remain subject to their own evidence and authorization.
+The [product roadmap](PRODUCT_ROADMAP.md) defines maturity and intended benefits. The [MVP strategy](MVP_STRATEGY.md) defines how to measure those benefits. [Development status](DEVELOPMENT_STATUS.md) records the current scope of authorization.
 
 ## Non-Goals
 

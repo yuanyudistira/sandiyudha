@@ -16,13 +16,14 @@ Build a secure, local-first, privacy-preserving, extensible personal agentic AI 
 - Build Personal
 - Secure by Design
 - Scale When Needed
+- Deliver measurable user value early, without weakening security boundaries.
 
 ## Current development status
 
 The [accepted main baseline](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9) includes F2-C for restricted synthetic execution. The CLI demo uses mocks. The protected synthetic model path and local governance fixture have separate, limited acceptance scopes.
 
 - **Track A** is paused at the [F2-D0 Phase 2.2 security checkpoint](docs/security/F2_D0_RISK_REGISTER.md). Windows native qualification and application enforcement are on HOLD. F2-D1 is NO-GO.
-- **Track B** proposes [F3-A, Manual Approval Review Agent](docs/milestones/F3_A.md) as the first product milestone. It is awaiting review and separate implementation authorization.
+- **Track B** is active for documentation and architecture only. It proposes [F3-A, Manual Approval Review Agent](docs/milestones/F3_A.md) as the first product milestone. It is awaiting review and separate implementation authorization.
 
 There is no production activation, live connector or permission to process real data.
 
@@ -110,7 +111,7 @@ SandiYudha is designed with security-by-default principles:
 - **Fail closed** — Security failures reject rather than bypass
 - **Least privilege** — Capabilities granted by host, not requested by agent
 - **Metadata-only audit** — No raw payloads in logs
-- **No external calls in F0** — Mock mode only
+- **Restricted execution** — Only accepted synthetic paths within their specific boundaries. No external inference or production access.
 
 See [SECURITY.md](SECURITY.md) for security policy and architecture.
 
@@ -136,7 +137,7 @@ sandiyudha/
 
 ## Development Roadmap
 
-The [MVP-first roadmap](docs/DEVELOPMENT_ROADMAP.md) records accepted capabilities, proposed manual review, deferred integrations and the security conditions for moving between tracks. The Product Owner schedules one engineering track at a time.
+Start with [development status](docs/DEVELOPMENT_STATUS.md) for the current authorization and [product roadmap](docs/PRODUCT_ROADMAP.md) for the progression from manual assistance to a digital workforce. See [MVP evaluation](docs/MVP_STRATEGY.md), [engineering roadmap](docs/DEVELOPMENT_ROADMAP.md) and [developer workflow](docs/DEVELOPER_WORKFLOW.md).
 
 ## Contributing
 
