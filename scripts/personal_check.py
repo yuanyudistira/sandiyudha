@@ -2,6 +2,7 @@
 
 import sys
 import tracemalloc
+from datetime import UTC, datetime
 from pathlib import Path
 from statistics import median
 from time import perf_counter_ns
@@ -9,6 +10,7 @@ from time import perf_counter_ns
 from personal_holdout import CASES
 
 from sandiyudha.agents.review import catalog
+from sandiyudha.personal.daily import Daily
 from sandiyudha.personal.extract import Rejected, extract
 from sandiyudha.personal.feeds import run_feed
 from sandiyudha.personal.manual import review
@@ -61,6 +63,15 @@ def run():
         rows = run_feed(key)
         if tuple(row.label for row in rows) != labels or rows != run_feed(key):
             raise AssertionError("FEED")
+    now = datetime(2030, 1, 1, tzinfo=UTC)
+    plan = Daily(now)
+    report = plan.tick(now)
+    if (
+        len(report.rows) != 11
+        or report.follow_up != ("E1", "M1", "S1")
+        or plan.tick(now) is not None
+    ):
+        raise AssertionError("SCHEDULE")
     for invalid in ("vpn canary@example.invalid", "vpn 0", "vpn 2 2 2"):
         try:
             extract(invalid)

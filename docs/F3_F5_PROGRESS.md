@@ -19,6 +19,10 @@ Branch `feat/f3b1-local-model-integration`. Implementation and evidence checkpoi
 
 Branch `feat/f3b2-manual-text-review`. Implementation and evidence checkpoint `4fcfc75854fd109bb8c8c75ecb09c220047158dc`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783863845) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783865851) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783875860) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52783864129) passed. 41 focused tests. 8/8 reserved cases, 36/36 F3-A and 39/39 critical. Batch median 22.46 ms, P95 23.02 ms, maximum 23.18 ms, peak Python allocation 32,796 bytes. Only pinned LAB-1 policy reads allowed in the guarded workload. See [F3-B2](milestones/F3_B2.md). Next F3-C.
 
+### 2 F3-C
 
-### F3_C
+Branch `feat/f3c-connected-assistant`. Implementation and evidence checkpoint `4546741440c9c8c1bd931f38df2e052b2e9fede1`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52784605078) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52784607237) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52784634780) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52784604885) passed. 58 focused tests. Five simulated sources, 11 records, cancellation and cursor denial. F3-A 36/36, 39/39. Batch median 37.00 ms, P95 39.93 ms, max 40.40 ms, peak 61,505 bytes. Live connectors BLOCKED. See [F3-C](milestones/F3_C.md). Next F3-D.
+
+
+### F3_D
 Implementation in progress. Verify all gates before advancing.
