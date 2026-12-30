@@ -15,7 +15,12 @@ def require(ok):
 
 
 def admission(host, goal, name, data, options):
-    require(type(name) is str and name == AGENT_ID and host._profile == PROFILE)
+    require(
+        type(name) is str
+        and name == AGENT_ID
+        and type(host._profile) is str
+        and host._profile == PROFILE
+    )
     require(type(goal) is str and goal == "synthetic" and all(x is None for x in options))
     require(
         type(host._audit_log) is ReviewAudit
@@ -38,7 +43,8 @@ def registration(agent, manifest, grants):
         and manifest.trust_level is TrustLevel.BUILTIN
         and not manifest.capabilities
         and not manifest.requested_permissions
-        and grants == frozenset()
+        and type(grants) is frozenset
+        and not grants
     )
 
 
@@ -75,7 +81,7 @@ def validate(result, case_id, run):
     require(
         type(result) is AgentResult
         and result.__pydantic_extra__ is None
-        and not result.__pydantic_private__
+        and result.__pydantic_private__ is None
     )
     expected = assess(*select(case_id))
     require(len(canonical(expected)) <= 4096)

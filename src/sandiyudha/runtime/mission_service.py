@@ -253,15 +253,8 @@ class MissionService:
         _execution=None,
     ) -> MissionOutcome:
         """Count the entire synchronous call, including registration and final cleanup."""
-        if self._profile == review.PROFILE or agent_id == review.AGENT_ID:
-            try:
-                selector = review.admission(
-                    self, goal, agent_id, input_data, (limits, idempotency_key, claim, _execution)
-                )
-            except Exception:
-                raise MissionAdmissionError("REVIEW_UNAVAILABLE") from None
-            input_data = {"case_id": selector}
-            limits = ExecutionLimits(max_steps=1, timeout_seconds=5)
+        if (self._profile == review.PROFILE or agent_id == review.AGENT_ID) and claim is not None:
+            raise MissionAdmissionError("REVIEW_UNAVAILABLE")
         with self._lifecycle:
             if self._closing or (self._stop_notice is not None and self._stop_notice.is_set()):
                 raise MissionAdmissionError("SHUTTING_DOWN")
@@ -326,6 +319,15 @@ class MissionService:
         """
         start_time = time.monotonic()
 
+        if self._profile == review.PROFILE or agent_id == review.AGENT_ID:
+            try:
+                selector = review.admission(
+                    self, goal, agent_id, input_data, (limits, idempotency_key, claim, _execution)
+                )
+            except Exception:
+                raise MissionAdmissionError("REVIEW_UNAVAILABLE") from None
+            input_data = {"case_id": selector}
+            limits = ExecutionLimits(max_steps=1, timeout_seconds=5)
         reviewing = self._profile == review.PROFILE
         selected = input_data["case_id"] if reviewing else None
         # Create host-established principal

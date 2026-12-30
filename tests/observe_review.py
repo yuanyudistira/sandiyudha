@@ -14,7 +14,7 @@ def require(ok):
         raise RuntimeError("INCONCLUSIVE_OR_BOUNDARY_FAILURE")
 
 
-def observe(root, tracer, args, expected):
+def observe(root, tracer, args, expected, *, home=True):
     trace = root / "trace"
     master, slave = os.openpty()
     try:
@@ -40,7 +40,7 @@ def observe(root, tracer, args, expected):
             stderr=subprocess.PIPE,
             timeout=30,
             check=False,
-            env={"LANG": "C.UTF-8", "HOME": str(root)},
+            env={"LANG": "C.UTF-8", "HOME": str(root)} if home else {"LANG": "C.UTF-8"},
         )
         require(proc.returncode == expected)
         output = os.read(master, 8192) if expected == 0 else proc.stderr
@@ -118,6 +118,13 @@ def main():
         require({"socket", "execve", "write"} <= {op for op, ok in hits if ok})
         (root / "marker").unlink()
         print("positive controls: socket, file write and child exec observed")
+        # Startup diagnostic only, never run a mission without an isolated HOME.
+        print("diagnostic: no HOME, importing CLI only, no request")
+        diagnostic, _, _ = observe(
+            root, tracer, ["-c", "import sandiyudha.cli;print('ok')"], 0, home=False
+        )
+        print("diagnostic operations", diagnostic)
+        require(all(op == "socket" or (op == "connect" and not ok) for op, ok in diagnostic))
         count = 0
         for key in ["list", *(f"C{i:02}" for i in range(36, 0, -1)), "C37"]:
             args = ["-m", "sandiyudha", "review"] + (["list"] if key == "list" else ["run", key])
@@ -133,6 +140,15 @@ def main():
                 require(b"END OF ADVICE" in out and key.encode() in out)
             count += n
         print("38 independent traces, unexpected attempts 0, unexpected effects 0, records", count)
+        for failure, exit_code in (("KeyboardInterrupt", 130), ("RuntimeError", 1)):
+            probe = (
+                "from sandiyudha.agents.review.agent import ManualApprovalReviewAgent as A;"
+                "from sandiyudha.cli import main;"
+                f"A.execute=lambda *a: (_ for _ in ()).throw({failure}('TEST_CANARY'));main()"
+            )
+            hits, _, _ = observe(root, tracer, ["-c", probe, "review", "run", "C35"], exit_code)
+            require(not hits and not list(root.iterdir()))
+        print("two fault traces complete, no unexpected calls")
         print("scope: installed Python -I -B command through exit, traced syscall classes only")
 
 

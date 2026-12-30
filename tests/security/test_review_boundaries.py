@@ -261,3 +261,30 @@ def test_actual_deadline(monkeypatch):
     outcome = run(host)
     assert not outcome.is_success and not outcome.result.output
     assert not host.run_registry.total_count
+
+
+def test_metadata_privacy_and_identity():
+    host = compose_review()
+    result = host.execute("synthetic", ID, {"case_id": "C35"})
+    assert result.is_success
+    events = host._audit_log.get_all_events()
+    assert [e.decision for e in events] == ["created", "started", "completed"]
+    assert all(e.mission_id == result.context.mission_id for e in events)
+    assert all(e.run_id == result.context.run_id for e in events[1:])
+    assert not any(e.metadata for e in events)
+    assert not any(v in repr(events) for v in ("C35", "CANARY", "AUTO_APPROVE", "ROLLBACK"))
+    assert not host.executing
+
+
+def test_forbidden_host_inputs():
+    for name in ("_repository", "_reversible_policy", "_local_sink"):
+        host = compose_review()
+        setattr(host, name, object())
+        with pytest.raises(MissionAdmissionError):
+            run(host)
+        assert not host.executing and not host.run_registry.total_count
+    for bad in ("C00", "C99", "C01\\n", "c01", "C1", True, None, ["C01"]):
+        host = compose_review()
+        with pytest.raises(MissionAdmissionError):
+            host.execute("synthetic", ID, {"case_id": bad})
+        assert not host.executing and not host.run_registry.total_count
