@@ -35,6 +35,10 @@ Branch `feat/f35-secure-mobile-command`. Implementation and evidence checkpoint 
 
 Branch `feat/f4-desktop-experience`. Implementation and evidence checkpoint `a5acf87221579683416bb579410c0a209b30423a`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52786702108) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52786703637) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52786710128) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52786702191) passed. 76 focused tests. Windows Tk workspace and three actual captures. F3-A 36/36 and 39/39. Batch median 46.89 ms, P95 48.15 ms, max 52.52 ms, peak 65,539 bytes. Packaging procedures prepared. See [F4](milestones/F4.md). Next F5.
 
+### 6 F5
 
-### F5
-Implementation in progress. Verify all gates before advancing.
+Branch `feat/f5-multi-agent-collaboration`. Implementation and evidence checkpoint `fec320308b31ba7eae403a536c512bc675474b3a`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52787510638) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52787510548) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52787519412) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52787510588) passed. 85 focused tests, 662 passing tests per regular suite and 24 SDK-conditional skips. All five agents, 11 records, 8/8 holdout and 39/39 F3-A critical findings passed. Batch median 78.99 ms, P95 79.88 ms, max 81.81 ms, peak 101,035 bytes. See [F5](milestones/F5.md). Next consolidated report.
+
+## Consolidated candidate
+
+The review branch is `review/f3-f5-consolidated`. The report and ledger are the final documentation layer. The exact implementation is the F5 checkpoint above. The [consolidated review](reviews/F3_F5_CONSOLIDATED_REVIEW.md) records all decisions and pending risks. For continuity verify the tip of this branch and all workflow runs on that SHA. Next action is independent architecture, security and implementation review. No merge or activation is authorized.
