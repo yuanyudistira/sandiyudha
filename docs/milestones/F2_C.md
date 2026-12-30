@@ -1,6 +1,6 @@
 # F2-C · Synthetic approval review
 
-Implementation submitted for independent review. No production permissions. See [ADR 0013](../adr/0013-action-bound-approval.md), [security assumptions](../architecture/F2_C_THREAT_MODEL.md) and [operator procedure](../specifications/F2_C_DEVELOPER_SPEC.md).
+[Independent review](../architecture/F2_C_ACCEPTANCE.md) accepted the architecture in principle for restricted synthetic execution. Formal acceptance and Product Owner merge authorization remain pending. See the [verification report](../reviews/F2_C_VERIFICATION.md). No production permissions. See [ADR 0013](../adr/0013-action-bound-approval.md), [security assumptions](../architecture/F2_C_THREAT_MODEL.md) and [operator procedure](../specifications/F2_C_DEVELOPER_SPEC.md).
 
 ## Acceptance matrix and implementation verification
 
