@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
+from sandiyudha.contracts.approval import AGENT, CAP, Decision
+
 
 class PolicyDenied(Exception):
     """Raised when policy denies an action."""
@@ -136,6 +138,15 @@ class Policy:
                 "AGENT_DENIED",
                 reason_code="AGENT_DENIED",
             )
+
+    def decide_tool(self, agent_id: str, capability_id: str) -> Decision:
+        if not self.is_capability_allowed(agent_id, capability_id):
+            return Decision.DENY
+        if (agent_id, capability_id) == (AGENT, CAP):
+            return Decision.REQUIRE_APPROVAL
+        if (agent_id, capability_id) == ("demo.echo", "tool:char_count"):
+            return Decision.ALLOW
+        return Decision.DENY
 
     def check_capability(self, agent_id: str, capability_id: str) -> None:
         """

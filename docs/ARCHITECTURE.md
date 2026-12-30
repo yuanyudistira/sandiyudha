@@ -273,3 +273,7 @@ sequenceDiagram
 - [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md) — Security details
 - [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) — Milestone planning
 - [ADR-0001](adr/0001-local-first-modular-monolith.md) — Architecture decision
+
+## F2-C synthetic approval preview
+
+[ADR 0013](adr/0013-action-bound-approval.md) keeps waiting in SQLite v5. Governance binds the operator decision to one synthetic proposal. MissionService admits a fresh attempt and the Integration Gateway validates consumption before dispatch. See the [developer contract](specifications/F2_C_DEVELOPER_SPEC.md).

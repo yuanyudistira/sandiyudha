@@ -2,7 +2,7 @@ name: SDK Integration
 
 on:
   push:
-    branches: ['feat/*privacy*', 'feat/*sdk*', 'feat/f2a-durable-runtime', 'feat/f2b-execution-scheduler']
+    branches: ['feat/*privacy*', 'feat/*sdk*', 'feat/f2a-durable-runtime', 'feat/f2b-execution-scheduler', 'feat/f2c-human-approval-governance']
     paths:
       - 'src/sandiyudha/**'
       - 'tests/**'
@@ -171,12 +171,13 @@ jobs:
             tests/integration/test_reversible_mission.py \
             tests/security/test_reversible_privacy_gateway.py \
             tests/unit/test_privacy_adapter.py tests/unit/test_restoration_gate.py tests/unit/test_privacy_scope.py \
-            tests/integration/test_durable_sdk.py \
+            tests/integration/test_approvals.py tests/integration/test_durable_sdk.py \
             tests/unit/test_privacy_evidence.py
           uv run --no-sync python - <<'PY'
           from xml.etree.ElementTree import parse
 
           cases = parse("sdk-results.xml").findall(".//testcase")
+          assert any(case.attrib["name"]=="test_governed" for case in cases)
           assert any(case.attrib["name"]=="test_governed_http[success]" for case in cases)
           assert any(case.attrib["name"].startswith("test_durable_http[ok-") for case in cases)
           assert any(case.attrib["name"]=="test_scheduled_http[ok]" for case in cases)

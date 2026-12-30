@@ -13,7 +13,8 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
-from sandiyudha.contracts.agent import TrustLevel
+from sandiyudha.contracts.agent import AgentResult, TrustLevel
+from sandiyudha.contracts.approval import AGENT, CAP, Decision
 from sandiyudha.contracts.tool import ToolRequest, ToolResult
 from sandiyudha.runtime.run_registry import RunAuthorizationError
 
@@ -23,6 +24,33 @@ if TYPE_CHECKING:
     from sandiyudha.governance.audit import AuditLog
     from sandiyudha.governance.policy import Policy
     from sandiyudha.runtime.run_registry import ActiveRunRegistry
+
+
+class AgentTools:
+    """Expose only ordinary ToolRequest dispatch to built-ins."""
+
+    __slots__ = ("__dispatcher",)
+
+    def __init__(self, dispatcher: MockToolDispatcher):
+        self.__dispatcher = dispatcher
+
+    def invoke(self, request: ToolRequest, run_id: str) -> ToolResult:
+        return self.__dispatcher.invoke(request, run_id)
+
+
+class SyntheticGrant:
+    """Process-local fixture. Never changes access rights."""
+
+    version = "1"
+
+    def __init__(self, sink):
+        self._sink = sink
+        self.effects = []
+
+    def apply(self, action):
+        if self._sink is not None and self._sink(action) is False:
+            raise RuntimeError("SINK_UNCERTAIN")
+        self.effects.append(action)
 
 
 class MockToolDispatcher:
@@ -49,6 +77,7 @@ class MockToolDispatcher:
         policy: Policy,
         audit_log: AuditLog | None = None,
         run_registry: ActiveRunRegistry | None = None,
+        action_sink=None,
     ):
         """
         Initialize the mock tool dispatcher.
@@ -58,6 +87,9 @@ class MockToolDispatcher:
             audit_log: Audit log for recording events.
             run_registry: Active run registry for authorization.
         """
+        self._grant_adapter = SyntheticGrant(action_sink)
+        self.action_invocations = 0
+        self.action_gate = None
         self._policy = policy
         self._audit_log = audit_log
         self._run_registry = run_registry
@@ -142,6 +174,14 @@ class MockToolDispatcher:
                 error_message="CONFIGURATION_ERROR",
             )
 
+        if request.capability_id == CAP:
+            self._run_registry.record_denied_operation(run_id, "HOST_EXECUTION_REQUIRED")
+            if self.action_gate:
+                repo = self.action_gate.repo
+                with repo._transaction():
+                    repo._append(None, "APPROVAL_BINDING_DENIED")
+            return ToolResult.denied(request.request_id, CAP, "HOST_EXECUTION_REQUIRED")
+
         # F0-002/F0-003: Authorize and RESERVE budget through run registry
         try:
             active_run = self._run_registry.authorize_tool_operation(run_id, request.capability_id)
@@ -193,9 +233,8 @@ class MockToolDispatcher:
         try:
             if (
                 active_run.trust_level != TrustLevel.BUILTIN
-                or not self._policy.is_capability_allowed(
-                    active_run.agent_id, request.capability_id
-                )
+                or self._policy.decide_tool(active_run.agent_id, request.capability_id)
+                != Decision.ALLOW
             ):
                 self._run_registry.record_denied_operation(run_id, "CAPABILITY_NOT_GRANTED")
                 if self._audit_log:
@@ -257,6 +296,30 @@ class MockToolDispatcher:
             # F0-002: Always record operation if budget was reserved
             if budget_reserved:
                 self._run_registry.record_tool_operation(run_id)
+
+    def dispatch_approved(self, run_id, intent):
+        """Accept only host-bound execution with a committed, unused attempt link."""
+        gate = self.action_gate
+        if not gate:
+            raise ValueError("ACTION_DENIED")
+        self._run_registry.authorize_tool_operation(run_id, CAP)
+        try:
+            p = gate.start(intent, run_id)
+            if p is None:
+                raise ValueError("ACTION_DENIED")
+            if not gate.checkpoint(intent, run_id) or not gate.valid_run(run_id):
+                gate.receipt(run_id, "ACTION_FAILED")
+                raise ValueError("ACTION_DENIED")
+            self.action_invocations += 1
+            try:
+                gate.apply(p.action)
+            except Exception:
+                gate.receipt(run_id, "ACTION_UNCERTAIN")
+                raise ValueError("ACTION_UNCERTAIN") from None
+            gate.receipt(run_id, "ACTION_COMPLETED")
+            return AgentResult.success(run_id, AGENT, {"effect": "COMPLETED"}, step_count=1)
+        finally:
+            self._run_registry.record_tool_operation(run_id)
 
     def is_tool_available(self, capability_id: str) -> bool:
         """Check if a tool is available."""

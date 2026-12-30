@@ -171,7 +171,15 @@ def test_metadata_backends(tmp_path):
             assert repo.verify()
 
 
+def revert_v5(db):
+    db.execute("DROP TABLE approval_events")
+    db.execute("DROP TABLE proposals")
+    db.execute("DELETE FROM migrations WHERE version=5")
+    db.execute("PRAGMA user_version=4")
+
+
 def revert_v4(db):
+    revert_v5(db)
     db.execute("DROP VIEW definitions")
     db.execute("DROP VIEW queue")
     db.execute("DROP TABLE steps")
@@ -209,7 +217,7 @@ def test_migration_preserves_attempt_and_rolls_back_crash(tmp_path):
     )
     assert crash.returncode == 51
     with compose(state_dir=tmp_path) as app:
-        assert app.repository._db.execute("PRAGMA user_version").fetchone() == (4,)
+        assert app.repository._db.execute("PRAGMA user_version").fetchone() == (5,)
         assert app.repository.show(row.mission_id) == row and app.repository.events() == before
 
 

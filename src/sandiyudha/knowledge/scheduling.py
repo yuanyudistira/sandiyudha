@@ -47,6 +47,8 @@ def evidence(db):
 
     result = {}
     for name, query in (
+        ("proposal", "SELECT * FROM proposals"),
+        ("approval", "SELECT * FROM approval_events"),
         ("definition", "SELECT * FROM schedules"),
         ("occurrence", "SELECT * FROM occurrences"),
         ("step", "SELECT * FROM steps"),
