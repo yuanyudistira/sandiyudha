@@ -60,6 +60,8 @@ graph TB
     Tools --> Policy
     Tools --> Audit
 
+    Runner --> State
+    Audit --> State
     Status --> State
 ```
 
@@ -127,7 +129,7 @@ graph TB
 
 **Components:**
 - `InMemoryStateStore` — Run-scoped state (F0)
-- Future: SQLite persistence (F2+)
+- MissionRepository with transient or durable SQLite metadata, recovery and event integrity under [ADR 0011](adr/0011-durable-state-and-recovery.md)
 
 **Security:**
 - State scoped by run_id

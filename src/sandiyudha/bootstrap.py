@@ -36,6 +36,7 @@ from sandiyudha.gateway.privacy_adapter import (
 from sandiyudha.governance.audit import AuditLog
 from sandiyudha.governance.policy import Policy
 from sandiyudha.integrations.tools import MockToolDispatcher
+from sandiyudha.knowledge.durable import MissionRepository, SQLiteRepository
 from sandiyudha.knowledge.state import InMemoryStateStore
 from sandiyudha.observability.evaluation import Evaluator
 from sandiyudha.runtime.mission_service import MissionService
@@ -65,9 +66,27 @@ class Application:
     run_registry: ActiveRunRegistry
     mission_service: MissionService
     status_projector: StatusProjector
+    repository: MissionRepository | None = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+    def close(self):
+        self.mission_service.begin_shutdown()
+        if self.repository is not None:
+            self.repository.close()
 
 
-def compose(config: Config | None = None, *, local_sink=None) -> Application:
+def compose(
+    config: Config | None = None,
+    *,
+    local_sink=None,
+    state_dir=None,
+    repository: MissionRepository | None = None,
+) -> Application:
     """
     Wire all dependencies and return the application.
 
@@ -200,7 +219,14 @@ def compose(config: Config | None = None, *, local_sink=None) -> Application:
         )
 
     # F0-001: MissionService is the single execution entry point
+    if state_dir is not None:
+        if repository is not None:
+            raise ConfigError("AMBIGUOUS_STORAGE")
+        repository = SQLiteRepository(state_dir)
+    audit_log.repository = repository
     mission_service = MissionService(
+        repository=repository,
+        profile=config.privacy.mode,
         policy=policy,
         registry=registry,
         evaluator=evaluator,
@@ -211,6 +237,7 @@ def compose(config: Config | None = None, *, local_sink=None) -> Application:
     )
 
     return Application(
+        repository=repository,
         config=config,
         policy=policy,
         audit_log=audit_log,

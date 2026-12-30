@@ -192,6 +192,7 @@ class ModelGatewayFacade:
             raise ModelDenied("CONFIGURATION_ERROR")
         started = time.monotonic()
         run = None
+        protecting = False
         attempted = False
         try:
             try:
@@ -263,6 +264,7 @@ class ModelGatewayFacade:
             # F1-B: Apply privacy protection to all message content before adapter invocation
             # F1B1-003: Validate protection evidence before model dispatch
             # F1B1-R1 Fix #5: Check limits between messages for multi-message requests
+            protecting = True
             adapter = self._privacy_adapter
             if self._reversible:
                 from sandiraksa.sdk import (
@@ -381,12 +383,24 @@ class ModelGatewayFacade:
                 }
                 if len(approved) != 1:
                     raise ModelDenied("INVALID_TOKEN_EVIDENCE")
+            protecting = False
+            if self._audit_log:
+                self._audit_log.log_model_attempt(run.run_id, self._policy.version)
+            run.limit_enforcer.check_all()
+            if timeout is not None:
+                timeout = min(
+                    timeout,
+                    run.limit_enforcer.remaining_seconds,
+                    registration.timeout_seconds - (time.monotonic() - started),
+                )
+                if timeout <= 0:
+                    raise ModelDenied("TIMEOUT")
+            if self._reversible and not scope.is_usable():
+                raise ModelDenied("INVALID_SCOPE")
             attempted = True
             run.model_attempts += 1
             self._last_adapter_invoked = True
             self._adapter_invocation_count += 1
-            if self._audit_log:
-                self._audit_log.log_model_attempt(run.run_id, self._policy.version)
             if timeout is None:
                 response = self._mock_adapter.generate(backend_request)
             else:
@@ -426,6 +440,8 @@ class ModelGatewayFacade:
                 if run is not None:
                     registry.record_denied_operation(run.run_id, reason)
                 if self._audit_log:
+                    if protecting:
+                        self._audit_log.log_privacy_denied(run_id, self._policy.version)
                     self._audit_log.log_model_denied(run_id, reason, self._policy.version)
             raise ModelDenied(reason) from None
         finally:

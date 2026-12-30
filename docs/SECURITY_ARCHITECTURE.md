@@ -257,3 +257,7 @@ They do NOT provide:
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Overall architecture
 - [ADR-0005](adr/0005-secure-remote-command.md) — Remote access design
+
+## F2-A host persistence
+
+[Storage classification](specifications/F2_A_STORAGE.md) restricts durable records to synthetic mission metadata. The host retains all live authority in memory. [Recovery](specifications/F2_A_RECOVERY.md) never dispatches or restores. The [audit threat model](architecture/F2_A_AUDIT.md) describes the limits of local integrity verification.

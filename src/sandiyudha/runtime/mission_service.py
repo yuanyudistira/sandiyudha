@@ -14,8 +14,11 @@ F0-011 remediation: Centralized mission state transitions.
 from __future__ import annotations
 
 import time
+from contextlib import suppress
 from dataclasses import dataclass
+from threading import Lock
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 from sandiyudha.contracts.agent import AgentResult, AgentStatus
 from sandiyudha.contracts.events import AuditEvent, EventType
@@ -29,6 +32,7 @@ from sandiyudha.contracts.mission import (
 )
 from sandiyudha.governance.limits import LimitEnforcer, LimitExceeded, Limits
 from sandiyudha.governance.policy import PolicyDenied
+from sandiyudha.knowledge.durable import StorageError
 from sandiyudha.observability.evaluation import EvaluationResult
 from sandiyudha.runtime.run_registry import (
     ActiveRun,
@@ -133,6 +137,8 @@ class MissionService:
         run_registry: ActiveRunRegistry | None = None,
         local_sink=None,
         reversible_policy=None,
+        repository=None,
+        profile="mock",
     ):
         """
         Initialize the mission service.
@@ -144,6 +150,11 @@ class MissionService:
             audit_log: Audit log for recording events.
             run_registry: Active run registry (creates default if None).
         """
+        self._lifecycle = Lock()
+        self._closing = False
+        self._executing = 0
+        self._repository = repository
+        self._profile = profile
         self._local_sink = local_sink
         self._reversible_policy = reversible_policy
         self._policy = policy
@@ -203,12 +214,43 @@ class MissionService:
         if not mission.transition_to(new_status):
             raise MissionAdmissionError("INVALID_TRANSITION")
 
+    def begin_shutdown(self) -> None:
+        """Seal admission immediately. The owner must retry close after callers drain."""
+        with self._lifecycle:
+            self._closing = True
+            if self._executing or self._run_registry.active_count:
+                raise StorageError("RUNTIME_BUSY")
+
     def execute(
         self,
         goal: str,
         agent_id: str,
         input_data: dict[str, Any],
         limits: ExecutionLimits | None = None,
+        *,
+        idempotency_key: str | None = None,
+    ) -> MissionOutcome:
+        """Count the entire synchronous call, including registration and final cleanup."""
+        with self._lifecycle:
+            if self._closing:
+                raise MissionAdmissionError("SHUTTING_DOWN")
+            self._executing += 1
+        try:
+            return self._execute(
+                goal, agent_id, input_data, limits, idempotency_key=idempotency_key
+            )
+        finally:
+            with self._lifecycle:
+                self._executing -= 1
+
+    def _execute(
+        self,
+        goal: str,
+        agent_id: str,
+        input_data: dict[str, Any],
+        limits: ExecutionLimits | None = None,
+        *,
+        idempotency_key: str | None = None,
     ) -> MissionOutcome:
         """
         Execute a mission through the full governance pipeline.
@@ -242,7 +284,13 @@ class MissionService:
         self._validate_principal(principal)
 
         # Create mission
-        if self._reversible_policy is not None and (goal != "synthetic" or input_data != {}):
+        repo = self._repository
+        admitted = False
+        if idempotency_key is not None and repo is None:
+            raise MissionAdmissionError("STORAGE_REQUIRED")
+        if (self._reversible_policy is not None or repo is not None) and (
+            goal != "synthetic" or input_data != {}
+        ):
             raise MissionDenied("SYNTHETIC_WORKLOAD_REQUIRED")
         mission = Mission(goal=goal)
 
@@ -287,6 +335,21 @@ class MissionService:
                 limit_enforcer=limit_enforcer,
             )
 
+            if repo is not None:
+                try:
+                    repo.admit(
+                        mission.mission_id,
+                        active_run.run_id,
+                        agent_id,
+                        principal.principal_id,
+                        self._policy.version,
+                        self._profile,
+                        uuid4().hex if idempotency_key is None else idempotency_key,
+                    )
+                except StorageError as error:
+                    self._run_registry.complete(active_run.run_id, RunState.DENIED)
+                    raise MissionAdmissionError(error.args[0]) from None
+                admitted = True
             active_run.local_sink = self._local_sink
             self._audit_log.bind_host_identity(mission.mission_id, active_run.run_id)
 
@@ -364,13 +427,27 @@ class MissionService:
                 if self._reversible_policy is not None:
                     self._deliver(active_run, context)
                     self._cleanup_privacy(active_run)
-                    if active_run.privacy_events != [
+                    if [
+                        e
+                        for e in active_run.privacy_events
+                        if e != EventType.LOCAL_DELIVERY_STARTED
+                    ] != [
                         EventType.RESTORATION_AUTHORIZED,
                         EventType.RESTORATION_COMPLETED,
                         EventType.LOCAL_DELIVERY_COMPLETED,
                         EventType.PRIVACY_CLEANED,
                     ]:
                         raise MissionDenied("PRIVACY_EVIDENCE_INCOMPLETE")
+                if repo is not None:
+                    limit_enforcer.check_all()
+                    if (
+                        active_run.model_completed != 1
+                        or active_run.has_budget_violation()
+                        or not active_run.is_active()
+                    ):
+                        raise MissionDenied("INCOMPLETE_EXECUTION")
+                    repo.finish(active_run.run_id, "SUCCEEDED")
+                    admitted = False
                 self._transition_mission(mission, MissionStatus.SUCCEEDED)
                 self._run_registry.complete(active_run.run_id, RunState.COMPLETED)
             elif result.status == AgentStatus.DENIED:
@@ -421,7 +498,11 @@ class MissionService:
                 context=context,
             )
 
+        except MissionAdmissionError:
+            raise
         except PolicyDenied:
+            if repo is not None:
+                repo.denied()
             duration_ms = int((time.monotonic() - start_time) * 1000)
             # F0-011: CREATED->DENIED is valid
             self._transition_mission(mission, MissionStatus.DENIED)
@@ -555,6 +636,17 @@ class MissionService:
             try:
                 if active_run:
                     self._cleanup_privacy(active_run)
+                    if admitted:
+                        status = {RunState.DENIED: "DENIED", RunState.CANCELLED: "CANCELLED"}.get(
+                            active_run.state, "FAILED"
+                        )
+                        if limit_enforcer.is_cancelled:
+                            status = "CANCELLED"
+                        elif limit_enforcer.remaining_seconds <= 0:
+                            status = "TIMED_OUT"
+                        # A failed terminal transaction stays unfinished for recovery.
+                        with suppress(StorageError):
+                            repo.finish(active_run.run_id, status)
             finally:
                 self._audit_log.release_host_identity(
                     mission.mission_id,
@@ -568,7 +660,12 @@ class MissionService:
                 run_id=run.run_id,
                 mission_id=run.mission_id,
                 policy_version=run.policy_version,
-                decision="failed" if event == EventType.PRIVACY_CLEANUP_FAILED else "completed",
+                decision={
+                    EventType.LOCAL_DELIVERY_STARTED: "started",
+                    EventType.LOCAL_DELIVERY_FAILED: "failed",
+                    EventType.DELIVERY_UNCERTAIN: "uncertain",
+                    EventType.PRIVACY_CLEANUP_FAILED: "failed",
+                }.get(event, "completed"),
             )
         )
         run.privacy_events.append(event)
@@ -622,8 +719,18 @@ class MissionService:
         self._record_privacy(run, EventType.RESTORATION_COMPLETED)
         if gate.authorize_restoration(request, context, scope):
             raise MissionDenied("RESTORATION_DENIED")
-        if self._local_sink(str(restored.restored_text)) is False:
-            raise MissionDenied("LOCAL_DELIVERY_FAILED")
+        if self._repository is not None:
+            self._record_privacy(run, EventType.LOCAL_DELIVERY_STARTED)
+            if gate.authorize_restoration(request, context, scope):
+                self._record_privacy(run, EventType.LOCAL_DELIVERY_FAILED)
+                raise MissionDenied("RESTORATION_DENIED")
+        try:
+            if self._local_sink(str(restored.restored_text)) is False:
+                raise MissionDenied("LOCAL_DELIVERY_FAILED")
+        except Exception:
+            if self._repository is not None:
+                self._record_privacy(run, EventType.DELIVERY_UNCERTAIN)
+            raise MissionDenied("LOCAL_DELIVERY_FAILED") from None
         self._record_privacy(run, EventType.LOCAL_DELIVERY_COMPLETED)
 
     def _evaluate_with_host_evidence(
