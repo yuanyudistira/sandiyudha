@@ -55,19 +55,15 @@ Architecture supports growth:
 - Research assistance
 - Routine task automation
 
-## Success Criteria
+## First product outcome
 
-### F0 (Foundation)
-- ✅ Working CLI with mock model
-- ✅ Security-by-default architecture
-- ✅ Demo agent execution
-- ✅ Comprehensive testing
+The first proposed user is a professional who needs to assess a request before deciding what to do. The proposed [Manual Approval Review Agent](milestones/F3_A.md) helps them inspect the request, find missing evidence and question an unsupported recommendation. The human retains the decision.
 
-### F1+ (Future)
-- Real model integration with privacy
-- Durable state management
-- Vertical agent slices
-- Mobile remote access
+The initial evaluation uses only manually supplied synthetic examples. A useful review lets the operator trace the reasoning to the input, identify material risks and state the next manual step. Reviewers should record omissions, invented facts and disagreements as well as successful cases. Any unauthorized action or disclosure blocks advancement.
+
+## Development decisions
+
+The [development roadmap](DEVELOPMENT_ROADMAP.md) separates product evaluation from storage security qualification. The Product Owner assigns the sole coding agent to one track at a time. Track A remains paused at the [security checkpoint](security/F2_D0_RISK_REGISTER.md). Track B is proposed for review. Broader use cases remain subject to their own evidence and authorization.
 
 ## Non-Goals
 
@@ -92,7 +88,7 @@ Architecture supports growth:
 
 ### Operational
 - Single-user focus initially
-- No production data in F0
+- Synthetic data only within the currently accepted scope
 - No push without authorization
 
 ## Stakeholders

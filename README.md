@@ -17,32 +17,14 @@ Build a secure, local-first, privacy-preserving, extensible personal agentic AI 
 - Secure by Design
 - Scale When Needed
 
-## Current Status: F0 Foundation
+## Current development status
 
-**Version:** 0.1.0 (Development Foundation)
+The [accepted main baseline](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9) includes F2-C for restricted synthetic execution. The CLI demo uses mocks. The protected synthetic model path and local governance fixture have separate, limited acceptance scopes.
 
-This is the F0 milestone — establishing the architectural foundation. The system operates in **mock mode only** without external model calls or production integrations.
+- **Track A** is paused at the [F2-D0 Phase 2.2 security checkpoint](docs/security/F2_D0_RISK_REGISTER.md). Windows native qualification and application enforcement are on HOLD. F2-D1 is NO-GO.
+- **Track B** proposes [F3-A, Manual Approval Review Agent](docs/milestones/F3_A.md) as the first product milestone. It is awaiting review and separate implementation authorization.
 
-### What's Implemented
-
-- ✅ Seven logical architectural pillars
-- ✅ Typed Pydantic contracts
-- ✅ Policy-aware model and tool gateways
-- ✅ Bounded agent execution runtime
-- ✅ Metadata-only audit logging
-- ✅ Mock model and privacy gates
-- ✅ Demo reference agent
-- ✅ Working CLI
-
-### What's Deferred
-
-- ⏳ LiteLLM Proxy integration (F1)
-- ⏳ SandiRaksa Privacy SDK (F1)
-- ⏳ Durable state storage (F2)
-- ⏳ Local credential store (F2)
-- ⏳ Local HTTP API (F3)
-- ⏳ Mobile remote access (F3.5)
-- ⏳ Desktop UI (F4)
+There is no production activation, live connector or permission to process real data.
 
 ## Quick Start
 
@@ -154,16 +136,7 @@ sandiyudha/
 
 ## Development Roadmap
 
-| Milestone | Scope | Status |
-|-----------|-------|--------|
-| F0 | Foundation & Architecture | ✅ Current |
-| F1 | Model & Privacy Integration | Planned |
-| F2 | Runtime & Governance | Planned |
-| F3 | First Vertical Slice | Planned |
-| F3.5 | Secure Mobile Command | Planned |
-| F4 | Experience & Distribution | Planned |
-
-See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for details.
+The [MVP-first roadmap](docs/DEVELOPMENT_ROADMAP.md) records accepted capabilities, proposed manual review, deferred integrations and the security conditions for moving between tracks. The Product Owner schedules one engineering track at a time.
 
 ## Contributing
 

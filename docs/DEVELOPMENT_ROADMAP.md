@@ -1,218 +1,62 @@
-# SandiYudha Development Roadmap
+# SandiYudha development roadmap
 
-## Milestone Overview
+**Decision requested from independent review** — Can a local operator evaluate one useful approval recommendation with synthetic inputs while Windows storage qualification stays paused? The proposed next engineering milestone is [Track B, F3-A — Manual Approval Review Agent](milestones/F3_A.md). This revision authorizes documentation only.
 
-| Milestone | Scope | Status | Exit Gate |
-|-----------|-------|--------|-----------|
-| **F0** | Foundation & Architecture | ✅ Delivered | Mock demo, tests pass |
-| **F1** | Model & Privacy Integration | F1-B2 accepted for synthetic execution | Protected loopback only |
-| **F2** | Runtime & Governance | F2-A through F2-C accepted for restricted synthetic execution. F2-C merge pending | Recovery, scheduling and security audit |
-| **F3** | First Vertical Slice | Planned | Human-reviewed output |
-| **F3.5** | Secure Mobile Command | Planned | Remote access tests |
-| **F4** | Experience & Distribution | Planned | Fresh laptop pilot |
-| **F5+** | Integration & Collaboration | Planned | Operational acceptance |
+## Why start with manual review?
 
-## F0: Foundation & Architecture Bootstrap ✅
+An operator deciding whether a request is justified needs to see the requested action, supporting evidence, missing information and risks. A manually supplied synthetic request lets the operator evaluate that recommendation before investing in inbox access, credential custody or deployment. A successful demonstration ends when the operator can independently judge the recommendation.
 
-**Status:** Delivered
+The [product charter](PRODUCT_CHARTER.md) retains the longer-term vision of a local-first personal agent platform. The first product decision is whether the review helps. Connector availability and platform feature counts do not answer that question.
 
-### Delivered
+## What is available on main?
 
-- [x] Installable Python package
-- [x] Seven logical pillars
-- [x] Typed Pydantic contracts
-- [x] Policy engine (deny by default)
-- [x] Mock model gateway
-- [x] Mock privacy gate
-- [x] Agent registry (BUILTIN only)
-- [x] Bounded runner (limits)
-- [x] Metadata-only audit
-- [x] Demo agent (demo.echo)
-- [x] Working CLI
-- [x] Architecture documentation
-- [x] ADR-0001 through ADR-0005
-- [x] Unit/integration/security tests
-- [x] GitHub Actions CI
+The accepted development starting point is [32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9), the F2-C merge. Earlier review records describe the decisions at their respective revisions. Their restrictions continue to apply.
 
-### Limitations
-
-- Mock mode only
-- No real privacy detection
-- In-memory state only
-- Cooperative limits (not isolation)
-
-## F1: Model & Privacy Integration
-
-**Status:** [F1-B2 accepted](milestones/F1_B2.md) for the fixed synthetic mission. The [architecture record](architecture/F1_B2_ACCEPTANCE.md) tracks deferred production controls.
-
-### Scope
-
-- Local LiteLLM Proxy integration
-- SandiRaksa headless interface
-- Real classification/minimization
-- Provider credential handling
-- Network isolation testing
-
-### Exit Gate
-
-- Mock upstream proves sanitized-only egress
-- No live confidential data
-- Real calls disabled until approved
-
-### Key Work
-
-- [x] LiteLLM Proxy adapter for the synthetic loopback receiver
-- [x] SandiRaksa SDK integration
-- [x] Privacy gate with real detection on synthetic data
-- [ ] Credential secure storage design
-- [ ] Network egress controls
-
-## F2: Runtime & Governance
-
-| Package | Scope | Status |
+| Milestone | Delivered scope | Boundary that carries forward |
 |---|---|---|
-| [F2-A](milestones/F2_A.md) | Durable Runtime and Recovery | Accepted for synthetic execution |
-| [F2-B](milestones/F2_B.md) | Scheduler and Execution Coordination | Accepted for synthetic execution |
-| [F2-C](milestones/F2_C.md) | Human Approval and Governance | [Architecture accepted](architecture/F2_C_ACCEPTANCE.md) for restricted synthetic execution. Product Owner merge authorization pending |
-| F2-D | Credential and Session Broker | Deferred |
-| F2.1 | Multi-Source Knowledge and Retrieval | Deferred |
-| F2.2 | Deep Research Agent | Deferred |
+| [F0](milestones/F0.md) | Typed contracts, seven architectural pillars, local CLI and mock demonstration | Host assigns trust and capabilities. Policy denies by default. |
+| [F1 through F1-B2](architecture/F1_B2_ACCEPTANCE.md) | Model and privacy gateways, protected synthetic loopback path | Fixed mission only. No live confidential input or external inference. |
+| [F2-A](architecture/F2_A_ACCEPTANCE.md) | Durable recovery and exclusive runtime ownership | Retain ownership through cleanup. Never replay uncertain effects. |
+| [F2-B](architecture/F2_B_ACCEPTANCE.md) | Foreground scheduling and execution coordination | Scheduling grants no human authority. Preserve occurrence identity and fresh admission. |
+| [F2-C](architecture/F2_C_ACCEPTANCE.md) | Action-bound local approval and explicit execution for the synthetic fixture | Approval alone has no effect. SQLite v5 and existing private storage prerequisites remain in force. |
 
-Each later package requires separate authorization. F2-C must preserve the [F2-B execution and recovery guarantees](architecture/F2_B_ACCEPTANCE.md#f2-c-inheritance). A schedule never constitutes human approval.
+## One coding agent, two tracks
 
-## F3: First Vertical Slice
+The Product Owner selects one track at a time. Pause the current track, record its exact revision, open findings and review disposition, then explicitly authorize the next scope. No concurrent engineering, background lab campaign or implicit branch integration.
 
-**Status:** Planned
+| Track | Current position | Next decision |
+|---|---|---|
+| A · Security | F2-D0 Phase 2.2 preparation accepted as a resumable checkpoint on `feat/f2d0-windows-storage-security` at [c93ebd921986b7d0c3d2d739f2031fc4f03e14f6](https://github.com/yuanyudistira/sandiyudha/commit/c93ebd921986b7d0c3d2d739f2031fc4f03e14f6). Paused, unmerged. | Follow the [risk register](security/F2_D0_RISK_REGISTER.md) and [resume checklist](security/F2_D0_RESUME_CHECKLIST.md). Native qualification and application enforcement remain on HOLD. F2-D1 is NO-GO. |
+| B · Product | MVP-first roadmap under review on `docs/mvp-first-roadmap` from accepted main. | Review the [F3-A proposal](milestones/F3_A.md). Separate Product Owner authorization is required before implementation. |
 
-### Scope
+Track A retains P22-01 (notification excludes the requested lock), P22-02 (lock released before SQLite) and P22-03 (18 reported versus 19 observed fault scenarios). The independent checkpoint decision covers preparation only. A Track B demonstration cannot close those findings.
 
-- Generic email review using synthetic data
-- Approved read-only connector
-- End-to-end agent workflow
+## Proposed product sequence
 
-### Exit Gate
+1. **Review the scope.** Confirm who makes the decision, what counts as useful evidence, and which actions must remain impossible. Reject any plan that depends on unqualified persistent storage or new authority.
+2. **F3-A, if authorized.** Demonstrate a single manually initiated, synthetic review locally. The operator compares the result with a reference assessment and may disagree. Capture the reasons for errors and omissions using synthetic examples.
+3. **Decide from evidence.** Review missed risks, invented facts, inappropriate recommendations and operator feedback. Choose whether to refine the manual experience, stop, or separately propose a broader milestone. No automatic progression to a connector or pilot.
+4. **Revisit security before crossing a boundary.** If a use case requires live inputs, sensitive persistence, credentials, delegated identity, external processing or operational effects, stop and seek a new decision. Schedule the necessary security work sequentially. An unresolved prerequisite blocks the affected scope.
 
-- Human-reviewed recommendation
-- No automatic approval
-- Synthetic data only initially
+## Security dependencies
 
-### Key Work
+| Proposed expansion | Prerequisites for a future decision |
+|---|---|
+| Windows storage enforcement | Isolated qualification VM, trusted guest broker, independent live collector, continuous observation, effective access, atomic sidecar protection, separate-UID POSIX tests, applicable LR-01 through LR-05 evidence and independent review. |
+| Credential or session custody | Separate F2-D1 decision after required storage guarantees and credential threat review. No persistent secrets in the MVP. |
+| Mailbox, document connector or live data | Data authorization, purpose and retention limits, scoped read access, identity, revocation, qualified storage where required and privacy review. Even read-only access is a separate capability. |
+| External inference or action | Separate authorization, protected gateway path, destination and egress controls, auditable action binding, recovery and appropriate human oversight. Existing synthetic acceptance does not transfer. |
+| Production or release | Explicit security and operational acceptance for the target platform, deployment, rollback and support. Merge and activation require their own decisions. |
 
-- [ ] Email review agent
-- [ ] Read-only email connector
-- [ ] Review workflow
-- [ ] Human approval integration
+## Longer-term backlog
 
-## F3.5: Secure Mobile Command
+These items retain their planning context without committed dates or implementation authorization.
 
-**Status:** Planned
+- **F2.1 and F2.2** — Multi-source knowledge, retrieval and deep research. These labels are distinct from F2-D0 engineering phases 2.1 and 2.2.
+- **Later F3** — Reconsider generic email review and an approved read-only connector after manual review evidence and the relevant security gates.
+- **F3.5** — Secure mobile command subject to authenticated ingress, private transport, device revocation, lost-device tests and recovery.
+- **F4** — Desktop experience and distribution subject to fresh-machine installation, upgrade, isolation and rollback checks.
+- **F5+** — Integration, collaboration and authenticated cross-device workflows subject to explicit security and operational review.
+- **Unscheduled** — Multi-model routing, marketplace, workflow designer, analytics, enterprise SSO, compliance reporting and automated testing agents.
 
-### Scope
-
-- Responsive web UI
-- Authenticated command ingress
-- Private network access (Tailscale Serve)
-- Mission submission/status/cancellation
-- Limited remote approvals
-
-### Exit Gate
-
-- Remote access threat model complete
-- Negative tests for unauthorized access
-- Lost-device revocation
-- No public endpoint exposure
-- Offline/recovery tests
-
-### Key Work
-
-- [ ] Local HTTP API (loopback)
-- [ ] Authentication system
-- [ ] Session management
-- [ ] Responsive web UI
-- [ ] VPN integration documentation
-- [ ] Remote access tests
-
-### Security Requirements
-
-- Opt-in, off by default
-- HTTPS with valid certificates
-- Session-based auth
-- Rate limiting
-- Safe audit (no payloads)
-- Device/session revocation
-- Kill switch
-
-## F4: Experience & Distribution
-
-**Status:** Planned
-
-### Scope
-
-- Local desktop UI
-- Packaging (installer)
-- Install/uninstall workflow
-- Agent catalog with trusted packages
-
-### Exit Gate
-
-- Fresh laptop pilot succeeds
-- Upgrade path works
-- Isolation between versions
-
-### Key Work
-
-- [ ] Desktop UI framework
-- [ ] Package installer
-- [ ] Agent catalog
-- [ ] Update mechanism
-
-## F5+: Integration & Collaboration
-
-**Status:** Planned
-
-### Scope
-
-- Existing private agent adapters
-- Local multi-agent workflows
-- Cross-device A2A (authenticated)
-
-### Exit Gate
-
-- Explicit security acceptance
-- Operational readiness
-
-## Non-Goals for F0
-
-The following are explicitly NOT in scope for F0:
-
-- Production LLM calls
-- Real sensitive data
-- Multi-user support
-- Cloud deployment
-- Public API
-- Mobile application
-- Container orchestration
-- Database migrations
-- MCP servers
-- A2A transport
-- Frontend frameworks
-
-## Deferred Backlog
-
-Features recognized but not scheduled:
-
-- Multi-model routing
-- Agent marketplace
-- Workflow designer
-- Advanced analytics
-- Enterprise SSO
-- Compliance reporting
-- Automated testing agents
-
-## Principles
-
-1. **Working vertical slices over broad infrastructure**
-2. **Security gates at each milestone**
-3. **No committed dates**
-4. **Explicit approval for production data**
-5. **Architecture review before F1**
+[Architecture](ARCHITECTURE.md) · [Security architecture](SECURITY_ARCHITECTURE.md) · [F2-C threat model](architecture/F2_C_THREAT_MODEL.md)
