@@ -1,0 +1,124 @@
+"""Independent process observation on a disposable hosted Linux runner only."""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def require(ok):
+    if not ok:
+        raise RuntimeError("INCONCLUSIVE_OR_BOUNDARY_FAILURE")
+
+
+def observe(root, tracer, args, expected):
+    trace = root / "trace"
+    master, slave = os.openpty()
+    try:
+        proc = subprocess.run(  # noqa: S603
+            [
+                tracer,
+                "-f",
+                "-qq",
+                "-s",
+                "120",
+                "-o",
+                str(trace),
+                "-e",
+                "trace=%file,%network,%process,write,writev,pwrite64,ftruncate",
+                sys.executable,
+                "-I",
+                "-B",
+                *args,
+            ],
+            cwd=root,
+            stdin=subprocess.DEVNULL,
+            stdout=slave,
+            stderr=subprocess.PIPE,
+            timeout=30,
+            check=False,
+            env={"LANG": "C.UTF-8"},
+        )
+        require(proc.returncode == expected)
+        output = os.read(master, 8192) if expected == 0 else proc.stderr
+        require(b"TEST_CANARY" not in output + proc.stderr)
+    finally:
+        os.close(slave)
+        os.close(master)
+    lines = trace.read_text().splitlines()
+    trace.unlink()
+    require(lines and "execve(" in lines[0] and "exit_group(" in lines[-1])
+    require(not any("unfinished" in line or "resumed>" in line for line in lines))
+    hits = []
+    for line in lines[1:]:
+        match = re.match(r"\s*\d+\s+(\w+)\(", line)
+        if not match:
+            require("--- SIG" in line)
+            continue
+        op = match[1]
+        if op == "exit_group":
+            continue
+        if op in {"write", "writev"} and re.search(r"writev?\([12],", line):
+            continue
+        if op in {"open", "openat"} and not re.search(
+            r"O_(WRONLY|RDWR|CREAT|TRUNC|TMPFILE|APPEND)", line
+        ):
+            continue
+        if op in {
+            "access",
+            "readlink",
+            "readlinkat",
+            "newfstatat",
+            "stat",
+            "lstat",
+            "statx",
+            "getcwd",
+            "faccessat",
+            "faccessat2",
+            "statfs",
+        }:
+            continue
+        hits.append((op, " = -1 " not in line))
+    return hits, output, len(lines)
+
+
+def main():
+    require(sys.platform == "linux" and os.environ.get("GITHUB_ACTIONS") == "true")
+    tracer = shutil.which("strace")
+    if not tracer:
+        raise RuntimeError("INCONCLUSIVE: runner has no strace")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        # Separate control only. Local unnamed socket, no connection, disposable marker.
+        control = (
+            "import socket,subprocess,sys,pathlib;socket.socket().close();"
+            "pathlib.Path('marker').write_bytes(b'x');"
+            "subprocess.run([sys.executable,'-I','-B','-c','pass'],check=True);print('ok')"
+        )
+        hits, _, _ = observe(root, tracer, ["-c", control], 0)
+        require({"socket", "execve", "write"} <= {op for op, ok in hits if ok})
+        (root / "marker").unlink()
+        print("positive controls: socket, file write and child exec observed")
+        count = 0
+        for key in ["list", *(f"C{i:02}" for i in range(36, 0, -1)), "C37"]:
+            args = ["-m", "sandiyudha", "review"] + (["list"] if key == "list" else ["run", key])
+            hits, out, n = observe(root, tracer, args, 2 if key == "C37" else 0)
+            if hits:
+                print("unexpected operations and syscall success flags", hits[:10])
+            require(not hits and not list(root.iterdir()))
+            if key == "C37":
+                require(b"INVALID_REVIEW_ARGUMENTS" in out)
+            elif key == "list":
+                require(b"C36" in out)
+            else:
+                require(b"END OF ADVICE" in out and key.encode() in out)
+            count += n
+        print("38 independent traces, unexpected attempts 0, unexpected effects 0, records", count)
+        print("scope: installed Python -I -B command through exit, traced syscall classes only")
+
+
+if __name__ == "__main__":
+    main()

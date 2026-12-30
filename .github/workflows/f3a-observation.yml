@@ -1,0 +1,20 @@
+name: F3-A observation
+on:
+  push:
+    branches: [feat/f3a-manual-approval-review]
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca
+        with:
+          version: "0.7.12"
+      - run: uv sync --locked --no-editable --python 3.12
+      - name: Observe installed offline review commands
+        run: .venv/bin/python -I -B tests/observe_review.py

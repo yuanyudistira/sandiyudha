@@ -368,9 +368,15 @@ class HostParser(argparse.ArgumentParser):
 
 def main() -> None:
     """Main entry point for CLI."""
+    argv = sys.argv[1:]
+    if argv and (argv[0] == "review" or (argv[0].startswith("-") and "review" in argv)):
+        from sandiyudha.experience.review import command
+
+        sys.exit(command(argv))
+
     parser = HostParser(
         prog="sandiyudha",
-        description="SandiYudha — Secure Personal Agentic AI Platform",
+        description="SandiYudha â€” Secure Personal Agentic AI Platform",
     )
 
     parser.add_argument(
