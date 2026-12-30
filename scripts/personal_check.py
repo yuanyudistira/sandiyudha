@@ -10,6 +10,7 @@ from time import perf_counter_ns
 from personal_holdout import CASES
 
 from sandiyudha.agents.review import catalog
+from sandiyudha.personal.command import Console, Denied
 from sandiyudha.personal.daily import Daily
 from sandiyudha.personal.extract import Rejected, extract
 from sandiyudha.personal.feeds import run_feed
@@ -72,6 +73,19 @@ def run():
         or plan.tick(now) is not None
     ):
         raise AssertionError("SCHEDULE")
+    console = Console()
+    operator = console.open("operator")
+    observer = console.open("observer")
+    mission = console.submit(operator, "security")
+    try:
+        console.status(observer, mission)
+    except Denied:
+        pass
+    else:
+        raise AssertionError("ISOLATION")
+    if console.run(operator, mission).state != "COMPLETED":
+        raise AssertionError("MISSION")
+    console.kill()
     for invalid in ("vpn canary@example.invalid", "vpn 0", "vpn 2 2 2"):
         try:
             extract(invalid)

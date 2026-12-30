@@ -23,6 +23,10 @@ Branch `feat/f3b2-manual-text-review`. Implementation and evidence checkpoint `4
 
 Branch `feat/f3c-connected-assistant`. Implementation and evidence checkpoint `4546741440c9c8c1bd931f38df2e052b2e9fede1`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52784605078) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52784607237) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52784634780) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52784604885) passed. 58 focused tests. Five simulated sources, 11 records, cancellation and cursor denial. F3-A 36/36, 39/39. Batch median 37.00 ms, P95 39.93 ms, max 40.40 ms, peak 61,505 bytes. Live connectors BLOCKED. See [F3-C](milestones/F3_C.md). Next F3-D.
 
+### 3 F3-D
 
-### F3_D
+Branch `feat/f3d-proactive-assistant`. Implementation and evidence checkpoint `362bc8cb46cb2abdf239e6976a19ab932bc63eb7`. [CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52785213010) 8 jobs, [SDK](https://github.com/yuanyudistira/sandiyudha/actions/runs/52785213831) 6 jobs, [observation](https://github.com/yuanyudistira/sandiyudha/actions/runs/52785219462) and [forward regression](https://github.com/yuanyudistira/sandiyudha/actions/runs/52785213061) passed. 65 focused tests. In-memory scheduling, no replay, daily briefing and pause. 36/36 and 39/39. Batch median 66.79 ms, P95 68.78 ms, max 73.39 ms, peak 65,717 bytes. Durable restart blocked. See [F3-D](milestones/F3_D.md). Next F3.5.
+
+
+### F3_5
 Implementation in progress. Verify all gates before advancing.
