@@ -15,7 +15,10 @@ from threading import RLock
 from typing import Protocol
 from uuid import UUID
 
+from sandiyudha.contracts.approval import AGENT
 from sandiyudha.contracts.events import EventType
+from sandiyudha.knowledge.approvals import DDL as APPROVAL_DDL
+from sandiyudha.knowledge.approvals import ApprovalLedger
 from sandiyudha.knowledge.scheduling import DDL, Reservation, ScheduleJournal, evidence
 
 
@@ -45,10 +48,11 @@ class MissionRepository(Protocol):
         profile: str,
         key: str,
         claim: Reservation | None = None,
+        execution=None,
     ) -> None: ...
     def denied(self) -> None: ...
     def record(self, run_id: str, kind: EventType) -> None: ...
-    def finish(self, run_id: str, status: str) -> None: ...
+    def finish(self, run_id: str, status: str, *, proposal=None) -> bool | None: ...
     def list_missions(self) -> list[MissionRecord]: ...
     def show(self, mission_id: str) -> MissionRecord: ...
     def verify(self) -> bool: ...
@@ -154,7 +158,7 @@ _BINDING = """SELECT m.id,m.agent,m.principal,m.policy,m.profile,i.key,a.started
  FROM attempts a JOIN missions m ON a.mission=m.id JOIN idempotency i ON i.mission=m.id
  WHERE a.run=?"""
 _ZERO = "0" * 64
-_AGENTS = {"demo.echo", "demo.local_proxy", "demo.protected_proxy"}
+_AGENTS = {AGENT, "demo.echo", "demo.local_proxy", "demo.protected_proxy"}
 _PROFILES = {"mock", "sandiraksa", "reversible"}
 _FINAL = {"SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELLED", "DENIED"}
 _LEGAL = {
@@ -191,6 +195,8 @@ class SQLiteRepository:
         self._lock = RLock()
         self._ready = False
         self.journal = ScheduleJournal(self)
+        self.approval_log = ApprovalLedger(self)
+        self.action_gate = None
         self._pid = os.getpid()
         self._owner = None
         self._db = None
@@ -270,7 +276,7 @@ class SQLiteRepository:
     def _migrate(self):
         db = self._db
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, 1, 2, 3, 4):
+        if version not in (0, 1, 2, 3, 4, 5):
             raise StorageError("STORAGE_VERSION")
         if version == 0:
             if db.execute("SELECT 1 FROM sqlite_master").fetchone():
@@ -287,6 +293,8 @@ class SQLiteRepository:
             expected.add(_V2)
         if version >= 4:
             expected.update(DDL)
+        if version >= 5:
+            expected.update(APPROVAL_DDL)
         history = db.execute("SELECT version FROM migrations ORDER BY version").fetchall()
         if actual != expected or history != [(v,) for v in range(1, version + 1)]:
             raise StorageError("STORAGE_SCHEMA")
@@ -315,6 +323,12 @@ class SQLiteRepository:
                 db.execute(statement)
             db.execute("INSERT INTO migrations VALUES(4,?)", (_now(),))
             db.execute("PRAGMA user_version=4")
+
+        if version < 5:
+            for statement in APPROVAL_DDL:
+                db.execute(statement)
+            db.execute("INSERT INTO migrations VALUES(5,?)", (_now(),))
+            db.execute("PRAGMA user_version=5")
 
     def _append(self, run, kind, at=None, *, metadata=None):
         db = self._db
@@ -430,10 +444,13 @@ class SQLiteRepository:
         )
         self._append(run, status, at)
         if status not in _LEGAL:
+            self.approval_log.reconcile(run)
             self.journal.terminal(mission, status, at)
         return at
 
-    def admit(self, mission_id, run_id, agent, principal, policy, profile, key, claim=None):
+    def admit(
+        self, mission_id, run_id, agent, principal, policy, profile, key, claim=None, execution=None
+    ):
         if (
             not all(map(_identifier, (mission_id, run_id, key)))
             or agent not in _AGENTS
@@ -443,7 +460,7 @@ class SQLiteRepository:
         ):
             raise StorageError("INVALID_ADMISSION")
         with self._transaction(scheduling=claim is not None) as db:
-            if claim is not None:
+            if claim is not None or execution is not None:
                 self._verify()
             eligible = self.journal.validate(claim, key, agent, principal, profile)
             previous = db.execute(
@@ -451,8 +468,23 @@ class SQLiteRepository:
                 JOIN idempotency i ON i.mission=m.id WHERE i.key=?""",
                 (key,),
             ).fetchone()
+            reason = None
             binding = (agent, principal, policy, profile)
-            if not eligible:
+            if execution is not None and not (
+                agent == AGENT
+                and profile == "mock"
+                and claim is None
+                and self.action_gate
+                and self.action_gate.allowed(execution, run_id)
+                and execution.proposal.id == key
+            ):
+                reason = "APPROVAL_DENIED"
+            elif (
+                execution is None
+                and db.execute("SELECT 1 FROM proposals WHERE id=?", (key,)).fetchone()
+            ):
+                raise StorageError("RESERVED_KEY")
+            elif not eligible:
                 # Commit the terminal denial before reporting it to MissionService.
                 reason = "SCHEDULE_DENIED"
             elif previous:
@@ -477,10 +509,12 @@ class SQLiteRepository:
                 self._move(run_id, "ADMITTED")
                 if claim is not None:
                     self.journal.step(claim.occurrence, "ADMITTED", mission=mission_id)
+                if execution is not None:
+                    self.approval_log.record(execution.proposal, "APPROVAL_CONSUMED", run_id)
                 self._move(run_id, "RUNNING")
                 if claim is not None and self.journal.stopping.is_set():
                     raise StorageError("SHUTTING_DOWN")
-        if not eligible or previous:
+        if reason:
             raise StorageError(reason)
 
     def record(self, run_id, kind):
@@ -511,10 +545,10 @@ class SQLiteRepository:
         ).rowcount:
             self._append(run, "DELIVERY_UNCERTAIN", at)
 
-    def finish(self, run_id, status):
+    def finish(self, run_id, status, *, proposal=None):
         with self._transaction() as db:
             row = db.execute(
-                """SELECT a.status,m.profile,d.status FROM attempts a
+                """SELECT a.status,m.profile,d.status,m.agent FROM attempts a
                 JOIN missions m ON m.id=a.mission JOIN deliveries d ON d.run=a.run WHERE a.run=?""",
                 (run_id,),
             ).fetchone()
@@ -530,6 +564,25 @@ class SQLiteRepository:
                         )
                     ]
                     required = ["PRIVACY_CHECKED", "MODEL_REQUEST", "MODEL_RESPONSE"]
+                    if row[3] == AGENT:
+                        self._verify()
+                        if (
+                            row[1] != "mock"
+                            or not self.action_gate
+                            or not self.action_gate.valid_run(run_id)
+                        ):
+                            raise StorageError("APPROVAL_DENIED")
+                        consumed = self.approval_log.for_run(run_id)
+                        if proposal is not None and not consumed:
+                            if not self.approval_log.propose(run_id, proposal):
+                                # Commit observed expiry even when proposal creation fails.
+                                self._append(run_id, "PROPOSAL_UNAVAILABLE")
+                                return False
+                        elif (
+                            not consumed or consumed.outcome != "COMPLETED" or proposal is not None
+                        ):
+                            raise StorageError("MISSING_ACTION_RECEIPT")
+                        required = []
                     if row[1] == "reversible":
                         if row[2] != "COMPLETED":
                             raise StorageError("DELIVERY_INCOMPLETE")

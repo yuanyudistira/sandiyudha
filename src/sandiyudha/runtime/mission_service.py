@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from sandiyudha.contracts.agent import AgentResult, AgentStatus
+from sandiyudha.contracts.approval import AGENT, Grant
 from sandiyudha.contracts.events import AuditEvent, EventType
 from sandiyudha.contracts.mission import (
     ExecutionLimits,
@@ -248,6 +249,7 @@ class MissionService:
         *,
         idempotency_key: str | None = None,
         claim: Reservation | None = None,
+        _execution=None,
     ) -> MissionOutcome:
         """Count the entire synchronous call, including registration and final cleanup."""
         with self._lifecycle:
@@ -261,7 +263,13 @@ class MissionService:
             self._executing += 1
         try:
             return self._execute(
-                goal, agent_id, input_data, limits, idempotency_key=idempotency_key, claim=claim
+                goal,
+                agent_id,
+                input_data,
+                limits,
+                idempotency_key=idempotency_key,
+                claim=claim,
+                _execution=_execution,
             )
         finally:
             with self._lifecycle:
@@ -281,6 +289,7 @@ class MissionService:
         *,
         idempotency_key: str | None = None,
         claim: Reservation | None = None,
+        _execution=None,
     ) -> MissionOutcome:
         """
         Execute a mission through the full governance pipeline.
@@ -316,6 +325,14 @@ class MissionService:
         # Create mission
         repo = self._repository
         admitted = False
+        if (agent_id == AGENT or _execution is not None) and (
+            agent_id != AGENT
+            or self._profile != "mock"
+            or not repo
+            or not repo.action_gate
+            or (_execution is not None and claim is not None)
+        ):
+            raise MissionAdmissionError("APPROVAL_UNAVAILABLE")
         if idempotency_key is not None and repo is None:
             raise MissionAdmissionError("STORAGE_REQUIRED")
         if (self._reversible_policy is not None or repo is not None) and (
@@ -392,6 +409,7 @@ class MissionService:
                         self._profile,
                         uuid4().hex if idempotency_key is None else idempotency_key,
                         claim,
+                        _execution,
                     )
                 except StorageError as error:
                     self._run_registry.complete(active_run.run_id, RunState.DENIED)
@@ -429,7 +447,10 @@ class MissionService:
 
             # Phase 4: Execute agent
             # F0-001: This is the only execution path
-            result = agent.execute(context, input_data)
+            if _execution is not None:
+                result = repo.action_gate.dispatcher.dispatch_approved(context.run_id, _execution)
+            else:
+                result = agent.execute(context, input_data)
 
             # Phase 5: Post-execution limit check
             # F0-002: Check limits after execution (agent may have violated)
@@ -488,12 +509,26 @@ class MissionService:
                 if repo is not None:
                     limit_enforcer.check_all()
                     if (
-                        active_run.model_completed != 1
+                        (agent_id != AGENT and active_run.model_completed != 1)
+                        or (
+                            agent_id == AGENT
+                            and _execution is not None
+                            and active_run.tool_operations != 1
+                        )
                         or active_run.has_budget_violation()
                         or not active_run.is_active()
                     ):
                         raise MissionDenied("INCOMPLETE_EXECUTION")
-                    repo.finish(active_run.run_id, "SUCCEEDED")
+                    if agent_id == AGENT and _execution is None:
+                        if (
+                            repo.finish(
+                                active_run.run_id, "SUCCEEDED", proposal=Grant.parse(result.output)
+                            )
+                            is False
+                        ):
+                            raise MissionDenied("PROPOSAL_UNAVAILABLE")
+                    else:
+                        repo.finish(active_run.run_id, "SUCCEEDED")
                     admitted = False
                 self._transition_mission(mission, MissionStatus.SUCCEEDED)
                 self._run_registry.complete(active_run.run_id, RunState.COMPLETED)

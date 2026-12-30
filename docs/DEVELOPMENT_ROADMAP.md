@@ -73,12 +73,12 @@
 |---|---|---|
 | [F2-A](milestones/F2_A.md) | Durable Runtime and Recovery | Accepted for synthetic execution |
 | [F2-B](milestones/F2_B.md) | Scheduler and Execution Coordination | Accepted for synthetic execution |
-| F2-C | Human Approval and Governance | Deferred |
+| [F2-C](milestones/F2_C.md) | Human Approval and Governance | Synthetic implementation under review |
 | F2-D | Credential and Session Broker | Deferred |
 | F2.1 | Multi-Source Knowledge and Retrieval | Deferred |
 | F2.2 | Deep Research Agent | Deferred |
 
-Each later package requires separate authorization. F2-C requires an approved master specification and must preserve the [F2-B execution and recovery guarantees](architecture/F2_B_ACCEPTANCE.md#f2-c-inheritance). A schedule never constitutes human approval.
+Each later package requires separate authorization. F2-C must preserve the [F2-B execution and recovery guarantees](architecture/F2_B_ACCEPTANCE.md#f2-c-inheritance). A schedule never constitutes human approval.
 
 ## F3: First Vertical Slice
 

@@ -21,7 +21,7 @@ from sandiyudha.contracts.tool import ToolRequest
 if TYPE_CHECKING:
     from sandiyudha.contracts.mission import RunContext
     from sandiyudha.gateway.model import ModelGatewayFacade
-    from sandiyudha.integrations.tools import MockToolDispatcher
+    from sandiyudha.integrations.tools import AgentTools
 
 
 class DemoEchoAgent:
@@ -45,7 +45,7 @@ class DemoEchoAgent:
     def __init__(
         self,
         model_gateway: ModelGatewayFacade,
-        tool_dispatcher: MockToolDispatcher,
+        tool_dispatcher: AgentTools,
     ):
         """
         Initialize the demo agent.

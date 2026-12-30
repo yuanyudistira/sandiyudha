@@ -157,10 +157,16 @@ class Scheduler:
             yield db
             self.check()
 
-    def create(self, spec: Schedule) -> str:
+    def create(self, spec: Schedule, *, proposal=False) -> str:
         if type(spec) is not Schedule or self.profile not in ("mock", "sandiraksa", "reversible"):
             raise StorageError("INVALID_SCHEDULE")
-        agent = "demo.echo" if self.profile == "mock" else "demo.protected_proxy"
+        from sandiyudha.contracts.approval import AGENT
+
+        if type(proposal) is not bool or (proposal and not self.repo.action_gate):
+            raise StorageError("INVALID_SCHEDULE")
+        agent = (
+            AGENT if proposal else "demo.echo" if self.profile == "mock" else "demo.protected_proxy"
+        )
         sid = uuid4().hex
         with self.transaction() as db:
             if db.execute("SELECT count(*) FROM definitions").fetchone()[0] >= CAPACITY:
@@ -208,6 +214,15 @@ class Scheduler:
                 "SCHEDULE_ENABLED" if enabled else "SCHEDULE_DISABLED",
                 (sid, row[2] + 1, *row[3:-2], int(enabled)),
             )
+            ledger = self.repo.approval_log
+            for (pid,) in db.execute(
+                "SELECT p.id FROM proposals p JOIN occurrences o ON o.id=p.occurrence "
+                "WHERE o.schedule=?",
+                (sid,),
+            ).fetchall():
+                v = ledger.view(pid)
+                if v.state in ("PENDING", "APPROVED"):
+                    ledger.record(v.proposal, "APPROVAL_REVOKED")
             self.repo._append(None, "SCHEDULE_MODIFIED")
             if enabled and row[-1]:
                 # Disabled time cannot create catch-up authority.
@@ -228,7 +243,9 @@ class Scheduler:
                 for row in db.execute("""
               SELECT d.id,d.revision,d.enabled,d.zone,d.missed,d.next_due,
               (SELECT count(*) FROM queue WHERE schedule=d.id AND state IN ('PENDING','DEFERRED')),
-              (SELECT coalesce(m.status,q.state) FROM queue q LEFT JOIN missions m ON q.mission=m.id
+              (SELECT CASE WHEN EXISTS(SELECT 1 FROM proposals p WHERE p.parent=q.mission)
+                THEN 'PROPOSAL_CREATED' ELSE
+                coalesce(m.status,q.state) END FROM queue q LEFT JOIN missions m ON q.mission=m.id
                WHERE q.schedule=d.id ORDER BY q.seq DESC LIMIT 1),
               (SELECT v.status FROM queue q JOIN attempts a ON a.mission=q.mission
                JOIN deliveries v ON v.run=a.run
@@ -241,7 +258,9 @@ class Scheduler:
               d.agent,d.principal,
               (SELECT at FROM audit JOIN schedules USING(seq) WHERE id=d.id AND revision=1),
               (SELECT at FROM audit WHERE seq=d.seq),
-              (SELECT m.status FROM queue q JOIN missions m ON q.mission=m.id
+              (SELECT CASE WHEN EXISTS(SELECT 1 FROM proposals p WHERE p.parent=q.mission)
+                THEN 'PROPOSAL_CREATED' ELSE
+                m.status END FROM queue q JOIN missions m ON q.mission=m.id
                WHERE q.schedule=d.id ORDER BY q.seq DESC LIMIT 1)
               FROM definitions d ORDER BY d.seq""")
             ]
@@ -257,7 +276,10 @@ class Scheduler:
             return [
                 Occurrence(*row)
                 for row in db.execute(
-                    """SELECT q.id,q.due,coalesce(a.status,q.state),q.mission,v.status
+                    """SELECT q.id,q.due,
+                CASE WHEN EXISTS(SELECT 1 FROM proposals p WHERE p.parent=q.mission)
+                THEN 'PROPOSAL_CREATED' ELSE
+                coalesce(a.status,q.state) END,q.mission,v.status
               FROM queue q LEFT JOIN attempts a ON a.mission=q.mission
                LEFT JOIN deliveries v ON v.run=a.run
               WHERE q.schedule=? ORDER BY q.seq""",
@@ -377,6 +399,8 @@ class Scheduler:
                 return fallback
             if status == "RUNNING":
                 raise StorageError("RECOVERY_REQUIRED")
+            if claim.agent == "demo.access" and status == "SUCCEEDED":
+                return "PROPOSAL_CREATED"
             return status or state
 
     def _work(self, continuous):

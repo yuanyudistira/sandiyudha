@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sandiyudha.agents.demo import DemoEchoAgent
+from sandiyudha.agents.demo.access import AccessAgent
 from sandiyudha.agents.demo.protected_proxy import (
     PROTECTED_PROXY_AGENT_ID,
     PROTECTED_PROXY_MODEL_ALIAS,
@@ -21,6 +22,7 @@ from sandiyudha.agents.demo.protected_proxy import (
 from sandiyudha.agents.demo.proxy import PROXY_AGENT_ID, PROXY_MODEL_ALIAS, LocalProxyDemoAgent
 from sandiyudha.config import Config, ConfigError
 from sandiyudha.contracts.agent import TrustLevel
+from sandiyudha.contracts.approval import AGENT, CAP
 from sandiyudha.experience.status import StatusProjector
 from sandiyudha.gateway.adapters import LiteLLMProxyAdapter
 from sandiyudha.gateway.mock import MockModelAdapter
@@ -33,9 +35,10 @@ from sandiyudha.gateway.privacy_adapter import (
     PrivacyAdapterConfigError,
     SandiRaksaTextPrivacyAdapter,
 )
+from sandiyudha.governance.approvals import ActionGate, ApprovalAdmin
 from sandiyudha.governance.audit import AuditLog
 from sandiyudha.governance.policy import Policy
-from sandiyudha.integrations.tools import MockToolDispatcher
+from sandiyudha.integrations.tools import AgentTools, MockToolDispatcher
 from sandiyudha.knowledge.durable import MissionRepository, SQLiteRepository
 from sandiyudha.knowledge.state import InMemoryStateStore
 from sandiyudha.observability.evaluation import Evaluator
@@ -69,6 +72,7 @@ class Application:
     status_projector: StatusProjector
     repository: MissionRepository | None = None
     scheduler: Scheduler | None = None
+    approvals: ApprovalAdmin | None = None
 
     def __enter__(self):
         return self
@@ -91,6 +95,8 @@ def compose(
     local_sink=None,
     state_dir=None,
     clock=None,
+    approval_clock=None,
+    action_sink=None,
     repository: MissionRepository | None = None,
 ) -> Application:
     """
@@ -141,6 +147,16 @@ def compose(
         permissions["allowed_capabilities"] = {
             "demo.echo": {"tool:char_count"},
             PROTECTED_PROXY_AGENT_ID: {"privacy:restore"},
+        }
+    access = (
+        (state_dir is not None or isinstance(repository, SQLiteRepository))
+        and config.privacy.mode == "mock"
+        and config.model.mode == "mock"
+    )
+    if access:
+        permissions = {
+            "allowed_agents": {"demo.echo", AGENT},
+            "allowed_capabilities": {"demo.echo": {"tool:char_count"}, AGENT: {CAP}},
         }
     # Governance layer
     policy = Policy(
@@ -200,6 +216,7 @@ def compose(
     # Runtime layer
     registry = AgentRegistry()
     tool_dispatcher = MockToolDispatcher(
+        action_sink=action_sink,
         policy=policy,
         audit_log=audit_log,
         run_registry=run_registry,
@@ -213,7 +230,7 @@ def compose(
     # Register built-in agents
     demo_agent = DemoEchoAgent(
         model_gateway=model_gateway,
-        tool_dispatcher=tool_dispatcher,
+        tool_dispatcher=AgentTools(tool_dispatcher),
     )
     registry.register(demo_agent, trust_level=TrustLevel.BUILTIN)
     if proxy_enabled:
@@ -245,7 +262,18 @@ def compose(
         run_registry=run_registry,
     )
 
+    approvals = None
+    if access:
+        agent = AccessAgent()
+        registry.register(agent, trust_level=TrustLevel.BUILTIN)
+        if approval_clock is not None:
+            repository.approval_log.clock = approval_clock
+        authority = object()
+        gate = ActionGate(repository, mission_service, tool_dispatcher, agent, authority)
+        repository.action_gate = tool_dispatcher.action_gate = gate
+        approvals = ApprovalAdmin(gate, authority)
     return Application(
+        approvals=approvals,
         scheduler=Scheduler(repository, mission_service, config.privacy.mode, clock)
         if isinstance(repository, SQLiteRepository)
         else None,

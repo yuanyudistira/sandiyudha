@@ -279,6 +279,42 @@ def cmd_mission_demo(args: argparse.Namespace) -> int:
             app.close()
 
 
+def cmd_approvals(args):
+    try:
+        with compose(state_dir=args.state_dir or default_directory()) as app:
+            admin = app.approvals
+            if not admin:
+                raise StorageError("APPROVAL_DENIED")
+            if args.action == "propose":
+                print(admin.propose().proposal.id)
+            elif args.action in ("list", "show"):
+                for v in admin.list() if args.action == "list" else [admin.show(args.id)]:
+                    print(
+                        v.proposal.canonical(),
+                        v.proposal.digest,
+                        v.workflow,
+                        v.state,
+                        v.outcome,
+                        v.run,
+                    )
+            elif args.action == "approve":
+                admin.approve(args.id, args.binding)
+            elif args.action == "reject":
+                admin.reject(args.id)
+            elif args.action == "revoke":
+                admin.revoke(args.id)
+            elif args.action == "execute":
+                if not admin.execute(args.id):
+                    raise StorageError("ACTION_DENIED")
+                print("COMPLETED")
+            return 0
+    except StorageError as exc:
+        print(str(exc), file=sys.stderr)
+    except Exception:
+        print("APPROVAL_DENIED", file=sys.stderr)
+    return 1
+
+
 def cmd_scheduler(args):
     try:
         with compose(state_dir=args.state_dir or default_directory()) as app:
@@ -293,7 +329,7 @@ def cmd_scheduler(args):
                 else:
                     outcome = scheduler.tick()
                     print(outcome)
-                    return 0 if outcome in ("IDLE", "SUCCEEDED") else 1
+                    return 0 if outcome in ("IDLE", "SUCCEEDED", "PROPOSAL_CREATED") else 1
             elif args.action == "create":
                 local = datetime.fromisoformat(args.start)
                 if local.tzinfo is not None or local.isoformat() != args.start:
@@ -306,7 +342,7 @@ def cmd_scheduler(args):
                     args.zone,
                     args.missed,
                 )
-                print(scheduler.create(spec))
+                print(scheduler.create(spec, proposal=args.proposal))
             elif args.action in ("enable", "disable"):
                 scheduler.enable(args.id, args.action == "enable")
             else:
@@ -325,7 +361,7 @@ def cmd_scheduler(args):
 
 class HostParser(argparse.ArgumentParser):
     def error(self, message):
-        if "scheduler" in sys.argv or "schedules" in sys.argv:
+        if "approvals" in sys.argv or "scheduler" in sys.argv or "schedules" in sys.argv:
             self.exit(2, "INVALID_SCHEDULE_ARGUMENTS\n")
         super().error(message)
 
@@ -347,6 +383,14 @@ def main() -> None:
     # Create subparsers for commands
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
+    approvals = subparsers.add_parser("approvals").add_subparsers(dest="action", required=True)
+    for op in ("list", "show", "propose", "approve", "reject", "revoke", "execute"):
+        cmd = approvals.add_parser(op)
+        if op not in ("list", "propose"):
+            cmd.add_argument("id")
+        if op == "approve":
+            cmd.add_argument("--binding", required=True)
+        cmd.set_defaults(func=cmd_approvals)
     schedules = subparsers.add_parser("schedules").add_subparsers(dest="action", required=True)
     create = schedules.add_parser("create")
     create.add_argument("kind")
@@ -355,6 +399,7 @@ def main() -> None:
     create.add_argument("--seconds", default="0")
     create.add_argument("--days", default="")
     create.add_argument("--missed", default="SKIP")
+    create.add_argument("--proposal", action="store_true")
     create.set_defaults(func=cmd_scheduler)
     schedules.add_parser("list").set_defaults(func=cmd_scheduler)
     for action in ("show", "enable", "disable"):

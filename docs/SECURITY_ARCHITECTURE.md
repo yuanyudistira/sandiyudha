@@ -265,3 +265,7 @@ They do NOT provide:
 ## F2-B scheduler
 
 A schedule conveys timing only. MissionService establishes current authority at execution. The [scheduler threat model](architecture/F2_B_THREAT_MODEL.md) describes the chained projections and trust boundary. The [recovery protocol](specifications/F2_B_RECOVERY.md) preserves single-owner shutdown and forbids replay of ambiguous effects.
+
+## Local approval preview
+
+The trusted local operator independently reviews, decides and requests execution. Scheduled work can only propose. See the [F2-C threat model](architecture/F2_C_THREAT_MODEL.md) for trust assumptions and recovery limits.

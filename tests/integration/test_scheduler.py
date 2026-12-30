@@ -402,7 +402,7 @@ def test_upgrade_from_v3(tmp_path):
     with build(tmp_path) as app:
         assert app.repository.events() == before
         assert app.repository.list_missions() == rows
-        assert app.repository._db.execute("PRAGMA user_version").fetchone() == (4,)
+        assert app.repository._db.execute("PRAGMA user_version").fetchone() == (5,)
         assert app.scheduler.tick() == "IDLE"
 
 
