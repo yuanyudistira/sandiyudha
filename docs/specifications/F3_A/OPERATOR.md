@@ -19,7 +19,7 @@ Use a real terminal. Redirection and pipelines are refused. Require exit 0 and E
 
 ## Automated evaluation
 
-Use the [automated evaluation instructions](EVALUATION.md) to run the installed synthetic CLI and generate the four sanitized reports. Start with `uv run --no-sync python scripts/evaluate_f3a.py --quick` from a terminal. The [acceptance amendment](EVALUATION_AMENDMENT.md) is proposed. Human evaluation is DEFERRED and human utility and time reduction are NOT MEASURED.
+Use the [automated evaluation instructions](EVALUATION.md) to run the installed synthetic CLI and generate the four sanitized reports. Start with `uv run --no-sync python scripts/evaluate_f3a.py --quick` from a terminal. The [acceptance amendment](EVALUATION_AMENDMENT.md) is accepted for F3-A. Human evaluation is DEFERRED and human utility and time reduction are NOT MEASURED.
 
 ## Preserved human trial procedure
 

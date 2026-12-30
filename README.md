@@ -20,10 +20,10 @@ Build a secure, local-first, privacy-preserving, extensible personal agentic AI 
 
 ## Current development status
 
-The [accepted main baseline](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9) includes F2-C for restricted synthetic execution. The CLI demo uses mocks. The protected synthetic model path and local governance fixture have separate, limited acceptance scopes.
+The [inherited F2-C baseline](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9) covers restricted synthetic execution. The CLI demo uses mocks. The protected synthetic model path and local governance fixture have separate, limited acceptance scopes.
 
 - **Track A** is paused at the [F2-D0 Phase 2.2 security checkpoint](docs/security/F2_D0_RISK_REGISTER.md). Windows native qualification and application enforcement are on HOLD. F2-D1 is NO-GO.
-- **Track B** includes a restricted [Manual Approval Review Agent](docs/milestones/F3_A.md) candidate on this branch. Run `uv run sandiyudha review list` and `uv run sandiyudha review run C03` in an approved interactive terminal. Only fixed synthetic examples are accepted. See the [quick start](docs/specifications/F3_A/OPERATOR.md) and [verification evidence](docs/specifications/F3_A/VERIFICATION.md). Independent review and human evaluation are pending.
+- **Track B** has an accepted [Manual Approval Review Agent](docs/milestones/F3_A.md) prototype for 36 synthetic cases. It provides advice only. Run `uv run sandiyudha review list` and `uv run sandiyudha review run C03` in an approved interactive terminal. Only fixed synthetic examples are accepted. See the [quick start](docs/specifications/F3_A/OPERATOR.md) and [verification evidence](docs/specifications/F3_A/VERIFICATION.md). The [acceptance record](docs/architecture/F3_A_ACCEPTANCE.md) covers automated evaluation. Human evaluation is deferred. Usability and time savings remain unmeasured.
 
 There is no production activation, live connector or permission to process real data.
 

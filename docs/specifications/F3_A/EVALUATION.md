@@ -1,10 +1,10 @@
 # F3-A automated product evaluation
 
-[Evaluation script](../../../scripts/evaluate_f3a.py) · [Transport](../../../scripts/f3a_terminal.py) · [Tests](../../../tests/unit/test_evaluate_f3a.py) · [Governance proposal](EVALUATION_AMENDMENT.md)
+[Evaluation script](../../../scripts/evaluate_f3a.py) · [Transport](../../../scripts/f3a_terminal.py) · [Tests](../../../tests/unit/test_evaluate_f3a.py) · [Accepted amendment](EVALUATION_AMENDMENT.md)
 
 ## Recorded full run
 
-The [Linux benchmark](https://github.com/yuanyudistira/sandiyudha/actions/runs/52772430509) evaluated the technically accepted application 8ac8cadddcf1bd5413331dfbb3a66f1c6e689395 using [harness revision e1b70a1](https://github.com/yuanyudistira/sandiyudha/commit/e1b70a1ccfa591534900919df0e224430ff34400). The evidence publication copies its four generated files unchanged. A subsequent run on the documentation commit will have different timing samples.
+The [Linux benchmark](https://github.com/yuanyudistira/sandiyudha/actions/runs/52772430509) evaluated the technically accepted application 8ac8cadddcf1bd5413331dfbb3a66f1c6e689395 using [harness revision e1b70a1](https://github.com/yuanyudistira/sandiyudha/commit/e1b70a1ccfa591534900919df0e224430ff34400). The evidence publication copies its four generated files unchanged. The [candidate rerun](https://github.com/yuanyudistira/sandiyudha/actions/runs/52773556860) confirmed the functional results with separate timing samples.
 
 - [Generated report](benchmark/report.md) and [environment and aggregate results](benchmark/summary.json)
 - [Per-case gates and timing](benchmark/results.csv) and [raw numeric measurements](benchmark/performance.csv)

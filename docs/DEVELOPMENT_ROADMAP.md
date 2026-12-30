@@ -1,8 +1,8 @@
 # SandiYudha development roadmap
 
-The next engineering proposal is [F3-A](milestones/F3_A.md). Review the [current authorization](DEVELOPMENT_STATUS.md) before work. The [product roadmap](PRODUCT_ROADMAP.md) owns outcomes and priorities. This document records engineering sequence and inherited commitments.
+[F3-A](milestones/F3_A.md) is accepted within its synthetic boundary. The next proposed work is an F3-B architecture review. Review the [current authorization](DEVELOPMENT_STATUS.md) before work. The [product roadmap](PRODUCT_ROADMAP.md) owns outcomes and priorities. This document records engineering sequence and inherited commitments.
 
-## What is available on main?
+## Accepted engineering scope
 
 The accepted development starting point is [32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9), the F2-C merge. Earlier review records describe the decisions at their respective revisions. Their restrictions continue to apply.
 
@@ -13,12 +13,13 @@ The accepted development starting point is [32a48ee0b7f4a12a3a1ede7de63b5a562e42
 | [F2-A](architecture/F2_A_ACCEPTANCE.md) | Durable recovery and exclusive runtime ownership | Retain ownership through cleanup. Never replay uncertain effects. |
 | [F2-B](architecture/F2_B_ACCEPTANCE.md) | Foreground scheduling and execution coordination | Scheduling grants no human authority. Preserve occurrence identity and fresh admission. |
 | [F2-C](architecture/F2_C_ACCEPTANCE.md) | Action-bound local approval and explicit execution for the synthetic fixture | Approval alone has no effect. SQLite v5 and existing private storage prerequisites remain in force. |
+| [F3-A](architecture/F3_A_ACCEPTANCE.md) | Deterministic review of 36 synthetic cases and automated comparison with the independent oracle | Advisory output only. Human evaluation deferred. A new source tree requires a separately reviewed benchmark strategy. |
 
 ## Engineering sequence
 
-1. **Track B, design now.** Freeze the synthetic boundary, rule precedence, dataset and [measurement method](MVP_STRATEGY.md). Seek independent review and explicit authorization before implementation.
-2. **Manual evaluation, if authorized.** Establish negative controls first. Deliver one deterministic workflow via the existing runtime. Compare unaided and assisted decisions. Record missed requirements and operator corrections. Stop, refine or request a new scope based on evidence.
-3. **Local inference, by separate decision.** Restricted F3-B preparation may reuse the synthetic benchmark without waiting for unrelated platform work. Compare with deterministic advice. Local model execution needs its own review.
+1. **Accepted F3-A.** Preserve the frozen benchmark, negative controls and independent observation. Keep the [human protocol](MVP_STRATEGY.md) for later use.
+2. **Proposed F3-B design.** Define admission and minimization for approved unseen synthetic inputs, a new independent holdout and the comparison with unaided review. Review risks and seek separate authorization before implementation.
+3. **Inference requires its own decision.** Specify isolation, resource limits, failure handling and a deterministic comparator before any model trial.
 4. **Connected and proactive use, by separate decisions.** Place connector authorization before retrieval and eligibility, cancellation and recovery tests before scheduling. Revisit [security dependencies](architecture/MILESTONE_DEPENDENCIES.md) whenever the data, identity, storage, network or effect boundary changes.
 5. **Switch tracks explicitly.** Use the [single-agent handoff](DEVELOPER_WORKFLOW.md). Never fold paused infrastructure into a product change.
 

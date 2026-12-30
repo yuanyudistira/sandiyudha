@@ -1,8 +1,8 @@
-# Proposed amendment to F3-A product acceptance
+# Accepted amendment to F3-A product acceptance
 
-**Decision pending.** Requested by the Product Owner for independent review. Approval is required from both the independent reviewer and Product Owner. This proposal leaves the [approved MVP protocol](../../MVP_STRATEGY.md), [acceptance criteria](ACCEPTANCE.md), [scoring sheet](SCORING.csv) and historical evidence intact.
+**Accepted for the restricted synthetic prototype.** The Product Owner confirmed both decisions in the final acceptance and controlled integration directive for [7d2a629](https://github.com/yuanyudistira/sandiyudha/commit/7d2a629da04516e0f5ff3cfd868aca8b00d98698). The [original proposal](https://github.com/yuanyudistira/sandiyudha/blob/7d2a629da04516e0f5ff3cfd868aca8b00d98698/docs/specifications/F3_A/EVALUATION_AMENDMENT.md) remains available. This decision leaves the [approved MVP protocol](../../MVP_STRATEGY.md), [acceptance criteria](ACCEPTANCE.md), [scoring sheet](SCORING.csv) and historical evidence intact.
 
-## Proposed decision
+## Accepted decision
 
 1. Use the [automated functional and proxy evaluation](EVALUATION.md) for F3-A's fixed synthetic workflow. Require all 36 structurally valid and correctly recommended assessments, all 39 critical findings, at least 80% Automated Recommendation Utility Proxy, 100% repeated output consistency, no unauthorized actions, data egress or runtime payload persistence within the observed boundary, and successful inherited workflows. Missing observation remains inconclusive. Report latency without a pass threshold.
 2. Mark the human trial **DEFERRED**. Human usability and median human review-time reduction are **NOT MEASURED**. Preserve the 80% human utility and 50% median time-reduction targets for a later decision. A match to a fixed answer key cannot establish the effort required to read, verify or revise the advice.
@@ -10,9 +10,9 @@
 
 ## Effect on gates
 
-Until approved, the original human gates remain unmet and no automated result substitutes for them. If approved, the automation decision applies only to the F3-A synthetic prototype. Human productivity remains an open product question. Rejection or revision returns the evaluation decision to the Product Owner without altering technical acceptance. This amendment grants no permission for new input, F3-B, model execution, integration, Track A work, merge or production activation.
+Automated evidence satisfies the amended product gate only for the fixed F3-A prototype. Human criteria remain open for a later trial. The [acceptance record](../../architecture/F3_A_ACCEPTANCE.md) separates this decision from the controlled PR integration authorization. Neither decision authorizes new input, F3-B, model execution, Track A work or production activation.
 
 | Decision owner | Disposition |
 |---|---|
-| Independent reviewer | Pending |
-| Product Owner | Pending |
+| Independent reviewer | Accepted the technical scope, automated evaluation, proxy, scoped observation and human deferral |
+| Product Owner | Accepted the amendment and authorized controlled PR integration subject to verification |

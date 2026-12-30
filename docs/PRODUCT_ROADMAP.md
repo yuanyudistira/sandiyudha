@@ -18,7 +18,7 @@ Record comparator, workload, sample size and quality floor before each trial. Fa
 
 | Milestone | Intended product outcome |
 |---|---|
-| [F3-A](milestones/F3_A.md) | Manual Approval Review Agent using approved synthetic requests and deterministic processing. |
+| [F3-A](milestones/F3_A.md) | [Accepted restricted prototype](architecture/F3_A_ACCEPTANCE.md) using deterministic processing of fixed synthetic requests. Human benefit remains unmeasured. |
 | F3-B | Approved local inference and first usable Personal Review Assistant. |
 | F3-C | Approved read-only connectors and Connected Assistant. |
 | F3-D | Scheduled reviews and Proactive Assistant. |
@@ -28,7 +28,7 @@ Record comparator, workload, sample size and quality floor before each trial. Fa
 | F4 | Desktop experience and distribution. |
 | F5+ | Digital workforce and authenticated agent collaboration. |
 
-These are proposals. [Security dependencies](architecture/MILESTONE_DEPENDENCIES.md) and [current decisions](DEVELOPMENT_STATUS.md) determine what may proceed.
+F3-B and later milestones remain proposals. Revisit the [deferred human trial](specifications/F3_A/EVALUATION_AMENDMENT.md) when approved unseen manual inputs are available. [Security dependencies](architecture/MILESTONE_DEPENDENCIES.md) and [current decisions](DEVELOPMENT_STATUS.md) determine what may proceed.
 
 ## Initial agent backlog
 
