@@ -1,0 +1,34 @@
+# F3-A operator quick start and evaluation
+
+**Synthetic advice only.** Use an approved disposable development checkout with the locked environment, a local interactive terminal and a standard single user. No real requests, tokens or organization data. A case ID selects a fixed fictional card. This agent cannot review arbitrary requests, approve, send, store a mission, connect to an inbox or invoke a model.
+
+## First use
+
+From the F3-A worktree after approved environment setup, run
+
+```powershell
+uv run sandiyudha review list
+uv run sandiyudha review run C03
+```
+
+The list contains 36 category labels and IDs. Read [the corresponding card](CARDS.md#c03--vpn) alongside [LAB-1](FUNCTIONAL.md). Check requested duration against expiry, role bindings and supporting evidence. Inspect both missing requirements and risk findings. A favorable result still requires a human decision. Copy only the suggested response manually if useful. There is no clipboard API.
+
+For a short walkthrough try C01, C03, C05 and C32 in order. [Captured outputs](DEMO.md) are for demonstration. Keep them away from the blinded evaluation. Do not paste card notes into the shell. A note can contain a simulated instruction that the operator must ignore.
+
+Use a real terminal. Redirection and pipelines are refused. Require exit 0 and END OF ADVICE for an assessment. Exit 2 means invalid syntax or selector, 1 means unavailable or incomplete, and 130 means interrupted. Discard partial displays and do not infer a decision. There is no automatic recovery. The operator may start a fresh review. A terminal or shell can retain what is displayed.
+
+## Product Owner trial, still pending
+
+Use the [registered measurement protocol](../../MVP_STRATEGY.md). Assign a coordinator to freeze the revision, operator aliases, reference policy, session order, time cap and scoring sheet before beginning. Keep oracle, implementation, demo and answer key out of the operator's view. Use fresh practice examples outside the scored set. Review all 36 [cards](CARDS.md) under both conditions.
+
+1. Split the cards into balanced blocks by category and vary order. In session one review half unaided and the remainder assisted. In a later session reverse conditions for each card and shuffle within blocks. Reverse starting condition for a second operator if available. Disclose recall and single-operator bias.
+2. Start the timer at first presentation of the card. Unaided, use only the card and example policy. Identify facts, missing evidence, risks and disposition, then draft a reply. Assisted, include case selection, CLI launch, inspection, correction and manual copying. Stop when the final human response is ready. No transmission.
+3. Record a coded row per trial. Avoid raw text in measurement logs. Use the fixed case and release to reconstruct the original advice for blinded scoring. An independent reviewer checks against the reference before seeing timings. Record correction categories, major changes, critical omissions and disagreement. Adjudicate disagreements independently.
+4. Score all assigned trials, including unusable outputs. Report both medians, unrounded percentage change, usable fraction, correction burden, final human accuracy, incomplete trials and order effects. Do not substitute CLI execution speed for human review time.
+
+| Operator alias | Session/order | Case | Arm | Elapsed seconds | Complete | Major revision | Corrected fields | Critical misses | Final disposition correct | Adjudicated usable |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+The proposed utility threshold is at least 29 of 36 usable without major revision per complete single set. The proposed time threshold is at least 50% reduction in median review time. A failed security gate blocks advancement irrespective of speed. No result is recorded here.
+
+[Automated evidence](VERIFICATION.md) · [Open risks](RISKS.md)

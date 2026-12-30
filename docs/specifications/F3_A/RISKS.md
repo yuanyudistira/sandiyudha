@@ -13,8 +13,8 @@ The [milestone matrix](../../architecture/MILESTONE_DEPENDENCIES.md) governs exp
 | A07 | Limited operators, rehearsal and curated examples can bias quality and timing. | Product Owner approves the comparison protocol, reviewers and treatment of invalid trials. Report uncertainty and avoid extrapolation. |
 | A08 | Security evidence may require observation beyond available permissions. | Approve a separate contained test plan or leave the gate inconclusive. No implicit privileged collector, security branch resumption or endpoint changes. |
 
-## Decisions still required
+## Implementation disposition and open decisions
 
-1. Independent reviewer confirms the architecture, RM mapping, evidence boundaries and inherited guarantees. Product Owner accepts or revises the interface, synthetic policy and evaluation design.
-2. Product Owner explicitly authorizes a bounded F3-A implementation package with an agreed parent, fixture freeze procedure and allowed test environment. Neither documentation commit grants coding authority.
-3. Review implementation and evaluation evidence before any merge. Local inference, real input, connector access, Track A resumption, production use and release each require a separate scope decision.
+The [preflight](PREFLIGHT.md) records conditional authorization. The [implementation evidence](VERIFICATION.md) narrows A02, A03, A06 and A08 for the tested candidate. Independent review remains required. The reference and runtime share a base vocabulary. Missing HOME can trigger local name-service socket attempts at import. Do not generalize observed results to arbitrary environments, untrusted interpreters or Windows storage qualification.
+
+A01, A04, A05 and A07 still require operator understanding, a trusted local environment, terminal hygiene and human evidence. The actual benefit, judgment quality and review time remain unmeasured. Obtain the original RM finding definitions for exact attribution. No permission for arbitrary text, external services, credentials, F3-B, merge or production use.

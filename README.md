@@ -23,7 +23,7 @@ Build a secure, local-first, privacy-preserving, extensible personal agentic AI 
 The [accepted main baseline](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9) includes F2-C for restricted synthetic execution. The CLI demo uses mocks. The protected synthetic model path and local governance fixture have separate, limited acceptance scopes.
 
 - **Track A** is paused at the [F2-D0 Phase 2.2 security checkpoint](docs/security/F2_D0_RISK_REGISTER.md). Windows native qualification and application enforcement are on HOLD. F2-D1 is NO-GO.
-- **Track B** is active for documentation and architecture only. It proposes [F3-A, Manual Approval Review Agent](docs/milestones/F3_A.md) as the first product milestone. It is awaiting review and separate implementation authorization.
+- **Track B** includes a restricted [Manual Approval Review Agent](docs/milestones/F3_A.md) candidate on this branch. Run `uv run sandiyudha review list` and `uv run sandiyudha review run C03` in an approved interactive terminal. Only fixed synthetic examples are accepted. See the [quick start](docs/specifications/F3_A/OPERATOR.md) and [verification evidence](docs/specifications/F3_A/VERIFICATION.md). Independent review and human evaluation are pending.
 
 There is no production activation, live connector or permission to process real data.
 

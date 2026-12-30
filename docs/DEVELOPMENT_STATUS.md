@@ -1,6 +1,8 @@
 # Development status
 
-**Track B is active for documentation only.** Revision 1 received conditional acceptance. This submission requests independent review of the completed strategy and F3-A architecture. Implementation requires a new Product Owner decision.
+**Track B reached restricted synthetic implementation review.** Roadmap Revision 2 accepted at [f8cab1ec925ed8e7e653a3128e68317a45580a58](https://github.com/yuanyudistira/sandiyudha/commit/f8cab1ec925ed8e7e653a3128e68317a45580a58). The Product Owner authorized F3-A implementation only after the conditional architecture review at [e2644149d3364b01b43c82b5daacdab8e04ca6e7](https://github.com/yuanyudistira/sandiyudha/commit/e2644149d3364b01b43c82b5daacdab8e04ca6e7).
+
+Implementation branch `feat/f3a-manual-approval-review`. [Code and automated evidence](specifications/F3_A/VERIFICATION.md) are available for independent review. [Human evaluation](specifications/F3_A/OPERATOR.md) is pending. No merge, F3-B or production activation.
 
 | Reference | Recorded disposition |
 |---|---|
@@ -10,15 +12,24 @@
 
 [P22-01 through P22-03 and LR-01 through LR-05](security/F2_D0_RISK_REGISTER.md) remain open under the unchanged [resume checklist](security/F2_D0_RESUME_CHECKLIST.md). No Track A work is running. No release, merge or production use is authorized.
 
-## Revision 1 remediation matrix
+## Deferred security milestones
 
-The following RM identifiers are a proposed crosswalk to the six strategy topics in the directive. Their original reviewer definitions were unavailable. Confirm mapping during review. All entries are submitted for review, with no claim of independent closure.
+| Decision | Status |
+|---|---|
+| F2-D0 Windows Storage Security | Paused at the exact checkpoint above. |
+| SQLite v6 compatibility barrier | Separate deferred compatibility decision. SQLite v5 remains unchanged. |
+| F2-D1 Ephemeral Credential and Session Broker | NO-GO. No credentials in F3-A. |
+| F2-D2 Persistent Credential Custody | Separate deferred milestone. No persistent secrets. |
 
-| ID | Change | Review evidence |
-|---|---|---|
-| RM-01 | Added early measurable value to the four founding principles and defined five maturity levels. | [Charter](PRODUCT_CHARTER.md), [maturity measures](PRODUCT_ROADMAP.md) |
-| RM-02 | Activated the product documentation package under one-agent sequencing and preserved the exact security handoff. | [Workflow](DEVELOPER_WORKFLOW.md) and status above |
-| RM-03 | Defined nine proposed outcomes and capability-specific prerequisites. | [Product roadmap](PRODUCT_ROADMAP.md), [dependencies](architecture/MILESTONE_DEPENDENCIES.md) |
-| RM-04 | Prioritized six agents and explicitly deferred autonomous and production capabilities. | [Initial agent backlog](PRODUCT_ROADMAP.md#initial-agent-backlog) |
-| RM-05 | Defined proposed thresholds, denominators, manual comparator and independent security gates. | [MVP protocol](MVP_STRATEGY.md) |
-| RM-06 | Reconciled historical backlog, updated entry points and separated documentation authority. | [Engineering roadmap](DEVELOPMENT_ROADMAP.md), [README](../README.md) |
+## RM provenance correction
+
+Revision 2 strategy acceptance stands. The earlier six topic rows were an editorial crosswalk. Their numbering is withdrawn pending the original independent finding definitions for RM-01, RM-02, RM-03, RM-04, RM-05 and RM-06. The implementation directive supplied the identifiers without finding text. Do not infer individual dispositions or equate these with FA-01 through FA-05.
+
+| Evidence topic | Authoritative reference |
+|---|---|
+| Principles and measurable levels | [Charter](PRODUCT_CHARTER.md) and [product roadmap](PRODUCT_ROADMAP.md) |
+| One agent and preserved checkpoint | [Workflow](DEVELOPER_WORKFLOW.md) and recorded references above |
+| Outcomes and dependencies | [Dependency matrix](architecture/MILESTONE_DEPENDENCIES.md) |
+| Agent priorities | [Backlog](PRODUCT_ROADMAP.md#initial-agent-backlog) |
+| Evaluation thresholds | [Measurement](MVP_STRATEGY.md) |
+| Inherited commitments | [Technical backlog](DEVELOPMENT_ROADMAP.md) |

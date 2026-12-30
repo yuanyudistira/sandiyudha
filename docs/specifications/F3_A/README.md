@@ -1,6 +1,6 @@
 # F3-A specification package
 
-**Proposed design only.** The operator selects a synthetic fixture, receives evidence-backed advice, and decides independently. Implementation, activation and merge require separate decisions.
+**Candidate available for independent review.** See [operator guide](OPERATOR.md), [cards](CARDS.md), [captured examples](DEMO.md), [preflight](PREFLIGHT.md), [automated results](VERIFICATION.md), [invariant outcomes](OUTCOMES.md) and [Linux observation](OBSERVATION.md). The following design records describe the reviewed proposal. For current authorization see [status](../../DEVELOPMENT_STATUS.md).
 
 | Review question | Authoritative document |
 |---|---|
