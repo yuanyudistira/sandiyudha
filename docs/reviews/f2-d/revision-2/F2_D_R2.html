@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang xml:lang>
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>SandiYudha · F2-D · Independent review package R2</title>
+  <style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">body{font:17px/1.6 system-ui,sans-serif;color:#182f40;max-width:1080px;margin:auto;padding:4vw;overflow-wrap:anywhere}h1{font-size:1.8em;border-top:4px solid #09796b;padding-top:1em;margin-top:2em;line-height:1.2}h2,a{color:#07695d}h2{font-size:1.28em}table{border-collapse:collapse;width:100%;font-size:.9em}td,th{padding:.65em;text-align:left;vertical-align:top;border-bottom:1px solid #bbcaca}th{background:#18354b;color:white}tr:nth-child(even){background:#eff6f5}nav{background:#eff6f5;padding:1em}li{margin:.5em 0}header h1{margin-top:0} @media print{body{font-size:10pt;padding:0}h1{break-before:page}header h1{break-before:auto}tr{break-inside:avoid}h2{break-after:avoid}}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">SandiYudha · F2-D · Independent review package R2</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#01--architecture-proposal-revision-2" id="toc-01--architecture-proposal-revision-2">01 · Architecture
+proposal, revision 2</a></li>
+<li><a href="#02--proposed-f2-d0-windows-storage-security-master-specification" id="toc-02--proposed-f2-d0-windows-storage-security-master-specification">02
+· Proposed F2-D0 Windows Storage Security Master Specification</a></li>
+<li><a href="#03--proposed-f2-d1-ephemeral-credential-and-session-broker-master-specification" id="toc-03--proposed-f2-d1-ephemeral-credential-and-session-broker-master-specification">03
+· Proposed F2-D1 Ephemeral Credential and Session Broker Master
+Specification</a></li>
+<li><a href="#04--draft-adr-0007--mediate-one-synthetic-operation-per-admitted-attempt" id="toc-04--draft-adr-0007--mediate-one-synthetic-operation-per-admitted-attempt">04
+· Draft ADR 0007 — Mediate one synthetic operation per admitted
+attempt</a></li>
+<li><a href="#05--formal-session-transition-and-concurrency-matrix" id="toc-05--formal-session-transition-and-concurrency-matrix">05 ·
+Formal session transition and concurrency matrix</a></li>
+<li><a href="#06--crash-recovery-and-compatibility-matrix" id="toc-06--crash-recovery-and-compatibility-matrix">06 · Crash recovery
+and compatibility matrix</a></li>
+<li><a href="#07--threat-model-and-security-invariant-matrix" id="toc-07--threat-model-and-security-invariant-matrix">07 · Threat
+model and security invariant matrix</a></li>
+<li><a href="#08--expanded-verification-and-acceptance-criteria" id="toc-08--expanded-verification-and-acceptance-criteria">08 · Expanded
+verification and acceptance criteria</a></li>
+<li><a href="#09--owner-decision-and-residual-risk-register" id="toc-09--owner-decision-and-residual-risk-register">09 · Owner
+decision and residual risk register</a></li>
+<li><a href="#10--proposed-roadmap-amendment" id="toc-10--proposed-roadmap-amendment">10 · Proposed roadmap
+amendment</a></li>
+<li><a href="#appendix-a--separate-format-proposal-v6-pending-independent-approval" id="toc-appendix-a--separate-format-proposal-v6-pending-independent-approval">Appendix
+A · Separate format proposal V6, pending independent approval</a></li>
+</ul>
+</nav>
+<h1 id="01--architecture-proposal-revision-2">01 · Architecture
+proposal, revision 2</h1>
+<p><strong>Conditional architecture acceptance · Review draft ·
+Implementation prohibited</strong></p>
+<p>The reviewer accepted the direction of a host-controlled, single-use
+synthetic broker in principle. This package asks whether the constraints
+below are sufficient to authorize a later design. All requirements
+describe proposed acceptance conditions. No milestone, target, ADR,
+version change or owner choice in this package has been approved.</p>
+<h2 id="decision-requested">Decision requested</h2>
+<ol type="1">
+<li>Treat private Windows storage as a separately verified predecessor.
+A synthetic fixture does not waive this gate.</li>
+<li>Keep approval, credential use and effect completion distinct. A
+human reviews one exact action. MissionService admits a fresh attempt. A
+fixed local fixture requires a transient synthetic session. The host
+records what happened even if cleanup fails.</li>
+<li>Require old runtimes to reject the whole broker store. Submit the
+separate version proposal in appendix A for decision before any format
+change. If declined, keep broker execution disabled.</li>
+<li>Defer persistent custody. A memory-only exercise cannot satisfy the
+long-term encrypted credential store objective.</li>
+</ol>
+<h2 id="evidence-boundary">Evidence boundary</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Baseline</th>
+<th>Review evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SandiYudha</td>
+<td>Local main 32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9, clean.
+Historical F2-C approval-pending wording was superseded by merge PR
+7.</td>
+</tr>
+<tr class="even">
+<td>SandiRaksa</td>
+<td>Local main f10aee6603b29a872f095dad5259c6aa8de9d824, clean. No
+changes proposed.</td>
+</tr>
+<tr class="odd">
+<td>Storage</td>
+<td>SQLite v5 at the reviewed source. No database opened or
+migrated.</td>
+</tr>
+<tr class="even">
+<td>Existing CI</td>
+<td><a href="https://github.com/yuanyudistira/sandiyudha/actions/runs/52678542740">Main
+8/8</a> and <a href="https://github.com/yuanyudistira/sandiyudha/actions/runs/52678542890">SDK
+6/6</a> previously verified on the merge. No new execution
+evidence.</td>
+</tr>
+<tr class="odd">
+<td>SDK</td>
+<td>1.1.0.dev6 from fb141e1c8e06ad3f216135ec763acc8e86fb743a. Expected
+wheel SHA-256
+fccabb79e49496d3d93a1dd9f10bfb95d40cd96db5d38ab7cf6243e9fad8027b.
+Independent artifact byte comparison remains open after HTTP 403.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="architecture-and-dependencies">Architecture and
+dependencies</h2>
+<p>Retain the seven-pillar local modular monolith. No new execution
+service. The existing scheduler may propose and then release the worker.
+The local CLI reviews, decides and explicitly requests execution.
+Governance and MissionService alone admit. The Integration Gateway owns
+a fixed provider and fixture. Knowledge and State preserve the existing
+authoritative attempt and chained evidence. Host evaluation requires
+independent receipt and cleanup evidence. Recovery never invokes the
+provider to reconstruct a session.</p>
+<p>No new dependency assumed. A native bridge, SQLite VFS change or new
+OS library would need separate feasibility, licensing, pinning and
+maintenance review. Existing synthetic proxy headers, SDK scope keys and
+privacy mappings remain outside this provider. No production connector,
+data, browser, external inference, credential import or network
+listener.</p>
+<h2 id="review-map">Review map</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Primary document</th>
+<th>Required evidence before later acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>AR-01</td>
+<td>02 Windows master specification</td>
+<td>Native NTFS security and POSIX regression results</td>
+</tr>
+<tr class="even">
+<td>AR-02</td>
+<td>05 State matrix</td>
+<td>Ordered race traces and blocked-operation ownership</td>
+</tr>
+<tr class="odd">
+<td>AR-03</td>
+<td>06 Compatibility and appendix A</td>
+<td>Actual legacy executable rejection and unchanged history</td>
+</tr>
+<tr class="even">
+<td>AR-04</td>
+<td>03 Broker master specification</td>
+<td>Negative interface and leakage checks</td>
+</tr>
+<tr class="odd">
+<td>AR-05</td>
+<td>06 Recovery matrix</td>
+<td>All crash cuts with independent counts and durable projections</td>
+</tr>
+<tr class="even">
+<td>AR-06</td>
+<td>08 Verification</td>
+<td>Raw reproducible measurements and approved thresholds</td>
+</tr>
+</tbody>
+</table>
+<p>04 records rationale, 07 maps threats to inherited controls, 09 holds
+pending owner decisions and 10 proposes sequencing. Source references
+are relative to the <a href="https://github.com/yuanyudistira/sandiyudha/tree/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9">immutable
+SandiYudha tree</a>. This revision supersedes draft 1 for review
+only.</p>
+<h1 id="02--proposed-f2-d0-windows-storage-security-master-specification">02
+· Proposed F2-D0 Windows Storage Security Master Specification</h1>
+<p><strong>AR-01 · Independent prerequisite · Proposed only</strong></p>
+<p>Protect durable state from other ordinary local accounts and
+namespace substitution. Apply to startup, inspection, recovery,
+migration and every writable CLI path. No broker access until
+independent acceptance. No operator override. This specification
+inherits docs/specifications/F2_A_STORAGE.md and F2A-004.</p>
+<h2 id="platform-contract">Platform contract</h2>
+<p>Proposed qualification targets are serviced x64 Windows 11 Enterprise
+24H2 and 25H2 and Windows Server 2025 Desktop Experience, fully patched,
+local fixed NTFS, non-elevated interactive runtime, CPython 3.12 and
+3.13. Record edition, build, patch, filesystem and SQLite versions.
+Unsupported, unqualified or ambiguous configurations deny protected
+operation. A hosted Windows runner does not qualify every desktop
+target. No network, removable, redirected, synchronized,
+cloud-placeholder, user-mounted, FAT, ReFS or shared profile storage.
+Restrict to a dedicated application directory under the current
+account&#39;s verified LocalAppData. No custom root in the initial
+profile.</p>
+<p>Use documented Unicode Win32 interfaces through a narrowly reviewed
+native binding. Resolve LocalAppData via SHGetKnownFolderPath and
+current account SID via process token. Reject unexpected impersonation.
+Verify local volume identity and NTFS using volume and drive
+information. Use CreateFileW with directory semantics and
+OPEN_REPARSE_POINT, GetFinalPathNameByHandleW,
+GetFileInformationByHandleEx for file ID, tag and link count, and
+GetSecurityInfo on handles. Use security descriptors at creation,
+token-aware AccessCheck or AuthzAccessCheck with file-specific generic
+mapping, and explicit SID and ACE inspection. Validate all return
+values, buffer lengths and handle lifetimes. Unknown access semantics
+deny.</p>
+<h2 id="mandatory-order">Mandatory order</h2>
+<ol type="1">
+<li><strong>Anchor.</strong> Start at the verified volume root. Resolve
+each path component separately while retaining trusted ancestor handles.
+Reject traversal, alternate data streams, device aliases, short-name
+ambiguity, case collisions, junctions, symbolic links and every reparse
+tag. Compare normalized final path, volume serial and file ID. Prevent
+delete sharing on pinned ancestors where compatible. Reject any ancestor
+whose child can be substituted by an untrusted principal. Do not demand
+confidentiality of ordinary system ancestors. Demand integrity of the
+selected path through them.</li>
+<li><strong>Check replacement rights.</strong> For each child assess
+DELETE on the child and FILE_DELETE_CHILD on its parent independently.
+Evaluate rename, add-file or add-directory rights for missing
+components, write attributes, ownership and DACL changes. Reject any
+untrusted ability to replace the next component or redirect access. If a
+safe parent for creation cannot be established, stop before creating
+anything.</li>
+<li><strong>Create privately.</strong> Use CreateDirectoryW with
+SECURITY_ATTRIBUTES carrying an explicit protected owner and DACL at
+creation. For new regular resources use CREATE_NEW with a private
+descriptor. Never create broadly and repair later. A collision triggers
+fresh validation or denial. Never claim or truncate a pre-existing path.
+Reopen and compare actual owner, ID, ACL and effective rights. Enforce
+through refusal for unsafe existing objects. Remediation by the owner
+happens offline with a separate review.</li>
+<li><strong>Enforce permissions.</strong> Require runtime account
+ownership for the application directory and files. Only that SID, SYSTEM
+and BUILTIN Administrators may receive access. Use an explicit protected
+directory DACL with object and container inheritance for safe children.
+Children may inherit only validated entries from this directory. Reject
+null or absent DACLs, broad or unknown grants, unresolved SIDs,
+conditional or unsupported ACEs, unexpected owners, unresolved
+inheritance and insufficient runtime rights. Inspect explicit and
+inherited entries, inherit-only and propagation flags, group expansion,
+deny ordering, generic rights, owner rights and restricted tokens. Never
+infer safety from testing only the current account. Reject broad grants
+even when a sampled account is denied. Privileged backup, kernel and
+administrator compromise remain outside assurance.</li>
+<li><strong>Own and inspect.</strong> Validate the ownership lock before
+use, acquire exclusive F2-A ownership before SQLite open and hold it
+through final close. Recheck the namespace under ownership. Validate
+database, lock, rollback journal, WAL, SHM and all permitted temporary
+files. Require same volume, regular file, single hard link, unique
+identity and no reparse attributes. Reject unexpected files or links in
+the dedicated state directory. Keep SQLite temp data in memory and
+disallow arbitrary attached databases and exports.</li>
+<li><strong>Close the creation gap.</strong> SQLite opens by pathname
+and can create, delete and recreate sidecars. A Python preflight or
+after-the-fact scan alone fails this gate. Before open, prove the entire
+namespace immutable to untrusted accounts and every new child private
+from creation via effective inherited descriptors. Keep directory pins
+throughout use. Check actual resulting identities and descriptors on
+creation or reopen, recovery, checkpoint and close. Do not hold handles
+that break SQLite deletion or locking. If SQLite supplies overriding
+descriptors, atomic protection cannot be demonstrated, or complete
+mediation requires a VFS, block qualification pending separate design.
+No polling-based security claim.</li>
+<li><strong>Fail closed.</strong> On any violation stop new use,
+invalidate outstanding authority, retain ownership until quiescence and
+close safely. Avoid writes into untrusted storage. Emit only closed
+reasons such as STORAGE_ACL_DENIED, STORAGE_PATH_UNSAFE,
+STORAGE_IDENTITY_CHANGED, STORAGE_UNSUPPORTED or OWNER_BUSY through a
+trusted surface. No raw paths, SIDs, native exceptions or silent
+fallback. No evidence write to a suspect database.</li>
+</ol>
+<h2 id="qualification-evidence">Qualification evidence</h2>
+<p>Use isolated actual NTFS installations with separate standard owner
+and adversary accounts plus controlled setup administrator. Test real
+read, write, rename, delete, hard-link, ACL change and replacement
+attempts during creation, WAL rollover, checkpoint, crash and restart.
+Capture successful private creation and failed adversary access from the
+first observable open, descriptor and inheritance summaries, and safe
+denial before SQLite use for unsafe existing files. Include inherited
+Users, Everyone, Authenticated Users, nested groups, deny exceptions,
+parent-only delete, wrong owner, unsafe lock or sidecar, unsupported API
+and volume failures. Require zero unauthorized opens or mutations and
+zero broker acquisitions. Repeat under contention. A skipped
+privilege-dependent test blocks qualification.</p>
+<p>Preserve POSIX private local storage, directory 0700 and files 0600
+or stricter compatible permissions, owner checks, link rejection, OS
+lock and secure sidecar creation. Test under permissive umask and
+competing accounts. No weakening of existing Linux paths. Neither OS
+policy supplies encryption at rest or isolation from code running as the
+same account.</p>
+<h1 id="03--proposed-f2-d1-ephemeral-credential-and-session-broker-master-specification">03
+· Proposed F2-D1 Ephemeral Credential and Session Broker Master
+Specification</h1>
+<p><strong>Synthetic only · AR-02 through AR-05 · Requires D0
+acceptance, format approval and explicit implementation
+authority</strong></p>
+<h2 id="one-operation">One operation</h2>
+<p>The host may request only execution of the already admitted synthetic
+lab grant for its current run. Internally the gateway resolves the
+committed intent from the authoritative registry and verified ledger. A
+run ID or approval digest supplied alone has no authority. No caller
+supplies a credential, provider, audience, endpoint, arbitrary
+arguments, timeout extension, callback or output recipient. Only the
+trusted composition root installs the fixed fixture. The operation
+returns a closed disposition and non-secret attempt correlation. It
+never returns a credential, reusable ticket, session handle, transport
+client, closure or provider object.</p>
+<p>The ordinary agent-facing dispatcher continues to deny the grant.
+AgentTools offers no broker, administration, inspection or secret
+access. No list-secrets, get-token, arbitrary sign, decrypt, proxy,
+connect or generic invoke operation. Reject alternate routes including
+the existing synthetic proxy API-key field. No environment,
+command-line, file, credential-manager or network acquisition. Model,
+privacy and restoration paths remain separate.</p>
+<h2 id="proposed-exact-binding">Proposed exact binding</h2>
+<p>Use a separate action contract version 2. Preserve all original
+proposal fields, including proposal, parent, origin run, optional
+occurrence, principal, agent, capability, classification, policy ID and
+version, UTC creation and fixed 15-minute expiry. Require the following
+closed values. These identifiers are proposed for review.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Allowed meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>schema, template, implementation</td>
+<td>Integer 2, lab.grant.broker, version string 2</td>
+</tr>
+<tr class="even">
+<td>profile, broker requirement</td>
+<td>synthetic.broker.v2, Boolean true</td>
+</tr>
+<tr class="odd">
+<td>provider, audience, operation</td>
+<td>lab.ephemeral.v1, lab.local.fixture.v2, grant</td>
+</tr>
+<tr class="even">
+<td>target, recipient, minutes</td>
+<td>lab-resource-01, lab-user-01, exact integer 15 or 30</td>
+</tr>
+<tr class="odd">
+<td>authority</td>
+<td>Existing host local principal, demo.access agent,
+tool:synthetic_access_grant capability, HIGH risk, dedicated approved
+policy version</td>
+</tr>
+</tbody>
+</table>
+<p>Preserve schema 1 semantics for historical reading. Version 2
+includes every field exactly once in the reviewed representation. Use
+sorted compact ASCII JSON with nested keys sorted, fixed UTC precision
+and explicit null occurrence. Reject duplicates before decoding to a
+map, unknown fields, noncanonical IDs, non-ASCII substitutions, floats,
+Boolean integers, coercions, invalid calendar values, mismatched
+versions and overlong input. Proposed maximum canonical length 4096
+bytes. Review the whole action including broker requirement and
+audience. Bind SHA-256 only to validated canonical synthetic metadata.
+It authenticates nobody. No hashes of credential material.</p>
+<h2 id="lifecycle-and-enforcement">Lifecycle and enforcement</h2>
+<ol type="1">
+<li>Proposing and scheduling are credential-free. The proposing run
+terminates. A schedule cannot approve or execute the grant. Disablement
+or replacement invalidates open authority. Review and execution remain
+separate explicit local host operations. Preserve the existing 64-open
+limit and approval rollback checks.</li>
+<li>Fresh MissionService admission requires live principal, registered
+built-in, exact policy, capability, profile, limits, source revision,
+trusted time and runtime availability. Reject explicit policy denial
+even after approval. Commit the single consumption, unique stable
+idempotency binding, mission and attempt linkage, approval evidence and
+audit atomically. Do not reopen historical attempts.</li>
+<li>Only after commit may the gateway reserve the tool budget, verify
+the consumed claim and obtain one slot. Bind the internal operation to
+runtime epoch, current run, proposal, canonical action, principal,
+policy and capability, exact adapter registration, provider generation,
+audience and deadline. Invalidation cannot return a consumed approval to
+APPROVED. No lease takeover, pooling, refresh or background queue.</li>
+<li>The broker owns a fresh per-operation synthetic challenge and
+matching material. A fixed in-process fixture verifies current
+generation, audience, one use and material before recording a local
+synthetic effect. No real privilege changes. A separate observer counts
+acquisition, adapter entry, successful fixture effect and release
+without access to material. A negative fixture check cannot authorize an
+effect.</li>
+<li>Apply the state matrix in 05 and durable order in 06. Authorization
+and start evidence precede use. Final live validation and single-use
+transition serialize with invalidation. Do not hold a transaction or a
+control lock across native work. A receipt, verified cleanup and
+committed terminal evaluation are mandatory for success.</li>
+</ol>
+<h2 id="containment-contract">Containment contract</h2>
+<p>The provider creates synthetic bytes only within the trusted
+operation. Until a guarded handoff it exclusively owns them, including
+partial results. The private broker slot then owns the sole intended
+reference. The fixed verifier borrows narrowly during the synchronous
+call, retains nothing and cannot forward material to observers. Late or
+failed results go directly to disposal. Release provider buffers,
+fixture verification state, references and native handles in bounded
+cleanup even on cancellation. A cleanup timeout invalidates authority
+and quarantines the runtime. Never reissue material after restart.</p>
+<p>Keep material out of runtime contexts, dataclass fields exposed to
+callers, captured closures, general exceptions, tracebacks retained by
+tasks, audit, logs, metrics, crash reports, CLI, diagnostic snapshots,
+debug hooks, SQLite and sidecars. Disable payload capture and locals
+tracing. Never serialize an object graph. Reject copying or pickling
+internal containers and expose only allowlisted metadata. Translate
+failures inside the trusted boundary to closed codes such as
+PROVIDER_DENIED, SESSION_INVALID, USE_DENIED and RELEASE_UNCONFIRMED.
+Discard the original exception before returning a result. Do not chain,
+stringify, cache or attach it to a future.</p>
+<p>A mutable buffer can be overwritten on a best-effort basis. Python,
+native copies, allocator reuse, dumps and swap preclude guaranteed
+erasure. Interface restriction provides no process isolation.
+Equivalent-privilege code can read memory. No real credential or
+production key is permissible.</p>
+<h1 id="04--draft-adr-0007--mediate-one-synthetic-operation-per-admitted-attempt">04
+· Draft ADR 0007 — Mediate one synthetic operation per admitted
+attempt</h1>
+<p><strong>Proposed, unratified.</strong> The reservation in
+docs/milestones/F1_A.md is for the Credential and Session Broker. This
+external draft creates no repository ADR.</p>
+<h2 id="context">Context</h2>
+<p>F2-C separates review from execution. Its single-use claim
+establishes authorization for a synthetic grant. Introducing another
+source of authority at provider acquisition would bypass that design.
+Windows storage protection is a precondition even when the provider uses
+memory only.</p>
+<h2 id="proposed-decision">Proposed decision</h2>
+<p>Keep MissionService authoritative. Use a private operation in the
+existing Integration Gateway after atomic approval consumption. Accept
+no arbitrary provider or bearer. Require one fresh synthetic verifier
+interaction, a synchronized final use decision, independent effect
+evidence, explicit cleanup and conservative restart. Require
+independently accepted storage protection and a reviewed reader-version
+barrier. Leave persistent custody and application credentials outside
+this decision.</p>
+<h2 id="alternatives-considered">Alternatives considered</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Alternative</th>
+<th>Consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Give an agent a session or bearer</td>
+<td>Transfers authority outside the final checkpoint and increases
+replay and disclosure risk. Reject.</td>
+</tr>
+<tr class="even">
+<td>Issue during review or schedule reservation</td>
+<td>Holds material during a human wait and outlives the initiating
+budget. Reject.</td>
+</tr>
+<tr class="odd">
+<td>Put synthetic tokens or encrypted blobs in SQLite</td>
+<td>Introduces key custody, recovery and retention issues without
+demonstrating safe transient use. Reject.</td>
+</tr>
+<tr class="even">
+<td>Rely solely on a schema-1 digest mismatch</td>
+<td>Rejects an individual incompatible proposal but allows an older
+runtime to enter the store. Insufficient for the selected policy.</td>
+</tr>
+<tr class="odd">
+<td>Separate credential service</td>
+<td>Could strengthen isolation with a new authenticated protocol and
+lifecycle. Defer until separately justified.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="consequences-and-decision-gates">Consequences and decision
+gates</h2>
+<p>One blocked operation can stop all broker availability. A consumed
+approval may yield no effect. A lost receipt can require investigation
+indefinitely. The implementation cannot claim enterprise identity,
+independent attestation, process isolation or exactly-once execution.
+Require D1–D5 owner decisions, independent review of appendix A and
+explicit stage authorization. Revisit before any second audience, remote
+provider, persistent credential, new identity model or concurrency
+increase.</p>
+<h1 id="05--formal-session-transition-and-concurrency-matrix">05 ·
+Formal session transition and concurrency matrix</h1>
+<p><strong>Proposed linearization model · No executable authority in
+durable state</strong></p>
+<p>Let G identify the runtime incarnation and N a never-reused
+per-attempt generation. One host-owned slot, at most one active provider
+operation, no queued request. Store G and N only in memory. Every
+completion compares both and its owning attempt. CLOSED is terminal for
+that generation. A new generation requires a fresh admitted attempt.</p>
+<h2 id="serialization">Serialization</h2>
+<p>One host coordination gate orders lifecycle sealing, session state,
+policy and provider generation changes, schedule invalidation and use.
+All relevant writers must participate, including host administration.
+Acquire the gate before the repository transaction, then take only
+bounded registry snapshots. Never wait for the gate while holding a
+repository or registry lock. No callbacks, joins, provider work or
+adapter work under these locks. If the lock order cannot be proved,
+reject the design. A signal handler sets a stop notice only. Host
+checkpoints read the notice and cancellation flags, including after
+storage waits.</p>
+<p>Admission linearizes at the SQLite commit of consumption and attempt
+linkage. A competing revocation committed first prevents admission.
+After consumption, revoke cannot restore the approval. An authorized
+stop or any observed policy, source, approval expiry or registration
+invalidation irreversibly seals the operation generation. A changed-back
+value cannot rearm it. Before use, persist STARTED as a write-ahead
+marker, not evidence of invocation. While retaining the coordination
+gate, recheck the verified claim, registry, current generations,
+shutdown, cancellation and both clocks after the commit. <strong>Use
+linearizes at the guarded READY → IN_USE transition</strong> which marks
+the sole use spent. Release the gate before invoking the bound verifier.
+An earlier serialized invalidation wins. A later stop requests
+cancellation only. If a post-transition stop is observed before entry,
+suppress the call and record proven absence. The remaining interval to
+actual native execution cannot be eliminated.</p>
+<table>
+<thead>
+<tr class="header">
+<th>From</th>
+<th>Stimulus and guard</th>
+<th>Atomic change and resulting obligation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>EMPTY</td>
+<td>Committed claim, budget, no closing or quarantine, fresh
+generation</td>
+<td>Reserve slot as ACQUIRING. Commit acquisition intent before entering
+provider. Failure before provider entry closes with no acquisition.</td>
+</tr>
+<tr class="even">
+<td>ACQUIRING</td>
+<td>Matching completion, current authority, valid clocks, no stop</td>
+<td>Transfer ownership once under gate to READY. Required readiness
+evidence must commit before use.</td>
+</tr>
+<tr class="odd">
+<td>ACQUIRING</td>
+<td>Stop, invalidation, timeout or provider error</td>
+<td>Under gate permanently mark N cancelled and enter DRAINING. Request
+cooperative cancellation outside gate. No slot reuse.</td>
+</tr>
+<tr class="even">
+<td>DRAINING or stale generation</td>
+<td>Late provider returns any result</td>
+<td>Never publish READY. Provider disposes its own result exactly once.
+Await acknowledgement and callback exit. A mismatched completion cannot
+touch a successor.</td>
+</tr>
+<tr class="odd">
+<td>READY</td>
+<td>Stop, evidence failure, expiry, source or policy change</td>
+<td>Seal N and enter DRAINING. No adapter entry. Preserve consumed
+state.</td>
+</tr>
+<tr class="even">
+<td>READY</td>
+<td>All final predicates true after mandatory evidence</td>
+<td>Spend N and enter IN_USE once. Duplicate acquisition or use is
+denied and audited.</td>
+</tr>
+<tr class="odd">
+<td>IN_USE</td>
+<td>Stop, expiry, cancellation or owner shutdown</td>
+<td>Enter DRAINING with in-flight flag. Cancel cooperatively. Keep
+material valid only for safe return of the existing borrow. No second
+use.</td>
+</tr>
+<tr class="even">
+<td>IN_USE or DRAINING</td>
+<td>Call returns or raises</td>
+<td>Capture outcome once for matching attempt. Enter or remain DRAINING
+until receipt handling and all borrows finish.</td>
+</tr>
+<tr class="odd">
+<td>DRAINING</td>
+<td>Last borrow and provider completion retired</td>
+<td>Elect one disposer under gate. Release outside gate, record result
+and acknowledge completion.</td>
+</tr>
+<tr class="even">
+<td>DRAINING</td>
+<td>Release confirmed, no pending work</td>
+<td>CLOSED. Finalize evidence and remove slot only after host
+finalization. Storage failure seals runtime.</td>
+</tr>
+<tr class="odd">
+<td>DRAINING</td>
+<td>Cleanup error, deadline or unconfirmed worker</td>
+<td>QUARANTINED. Stop admissions, return RUNTIME_BUSY if work remains.
+Only observe late completion or perform trusted cleanup.</td>
+</tr>
+<tr class="even">
+<td>QUARANTINED</td>
+<td>Actual quiescence independently established</td>
+<td>Remain sealed. Preserve failure history. Allow orderly close only
+after cleanup disposition and safe finalization. No runtime reuse.</td>
+</tr>
+<tr class="odd">
+<td>CLOSED</td>
+<td>Any old reference, repeated stop or result</td>
+<td>Deny use. Stop is idempotent. Never release a successor&#39;s
+resources.</td>
+</tr>
+</tbody>
+</table>
+<p>All unlisted transitions deny. In-flight flags cover provider entry
+through callback retirement, adapter, verifier, observers, release,
+persistence and mission cleanup. A lost callback cannot be assumed
+finished.</p>
+<h2 id="proposed-bounds">Proposed bounds</h2>
+<p>Use monotonic time for waiting. Acquisition gets at most 5 seconds
+from reservation. Session expiry is the earliest of 60 seconds from
+issuance, remaining mission deadline and remaining approval validity
+converted to a monotonic upper bound. Independently compare trusted host
+UTC to approval expiry at admission and use. Detect rollback against
+chained high-water time. Reject invalid time, equality at deadline and
+suspend/resume ambiguity. No extension on wall-clock rollback.</p>
+<p>A busy slot denies immediately. Bound individual gate or database
+waits by the smaller of 250 ms and remaining budget. Recheck after any
+blocking step. Stop publishes a sticky admission seal before waiting. A
+pending notice blocks new claims. Cancellation linearizes when the host
+seals the matching generation under the gate. Pre-existing work may
+already have crossed use. Repeated requests share the same drain
+obligation. Allow up to 2 seconds per close call including coordination
+and cleanup waits. Return RUNTIME_BUSY on timeout without surrendering
+the OS lock. Completion of the calling thread is not proof of
+quiescence.</p>
+<p>An uninterruptible native call can exceed every deadline. These
+limits bound cooperative waits, never native execution. A blocked
+execution thread cannot promise its own timely return. A responsive host
+caller may report busy. Otherwise the process remains unavailable. Never
+detach, kill a thread, transfer a lease, drop a borrowed buffer or
+unlock on timeout. Process death releases OS ownership. Only a new
+exclusive owner may reconcile metadata, never resume the operation.</p>
+<h1 id="06--crash-recovery-and-compatibility-matrix">06 · Crash recovery
+and compatibility matrix</h1>
+<p><strong>AR-03 and AR-05 · Proposed durable semantics</strong></p>
+<h2 id="three-independent-projections">Three independent
+projections</h2>
+<ul>
+<li><strong>Effect E</strong> starts NOT_ATTEMPTED. STARTED records
+possible entry. From STARTED allow exactly one of COMPLETED with trusted
+durable receipt, FAILED_WITH_NO_EFFECT with affirmative proof, or
+UNCERTAIN. No inference of failure from an exception, lost response or
+absence of an observer count. A denial before STARTED leaves
+NOT_ATTEMPTED.</li>
+<li><strong>Cleanup C</strong> starts NOT_REQUIRED. Before any provider
+entry record REQUIRED. Allow REQUIRED → RELEASING → RELEASED or FAILED.
+Recovery marks unresolved REQUIRED or RELEASING as UNKNOWN. FAILED and
+UNKNOWN require investigation. No durable release claim based on process
+death. A later investigation appends evidence without erasing the
+original disposition.</li>
+<li><strong>Mission M</strong> follows the accepted mission state
+machine. An admitted attempt may succeed only from RUNNING with all
+required governance, budget, receipt, release and audit checks
+committed. Denial before admission creates no new attempt. After RUNNING
+use a legal failure, cancellation or timeout transition. Recovery marks
+unfinished attempts INTERRUPTED. Never reopen a terminal attempt. A
+completed effect can coexist with a failed or interrupted mission.</li>
+</ul>
+<h2 id="event-grammar">Event grammar</h2>
+<p>Use closed codes, authoritative attempt foreign keys and one chained
+timestamp per transactional change. Every fact includes its ordered
+sequence and binds through the attempt to the approved canonical
+proposal. No material, opaque handles or free text. The following names
+describe prospective semantic events. Preserve all required existing
+admission, governance, attempt and terminal events in their existing
+order.</p>
+<ol type="1">
+<li>Atomic admission group includes APPROVAL_CONSUMED and linkage. No
+provider work before commit. A pre-admission denial follows the existing
+denial path.</li>
+<li>ACQUIRE_INTENT sets REQUIRED before provider entry. Either
+SESSION_READY or a closed acquisition failure or cancellation follows. A
+denial before intent leaves NOT_REQUIRED. A late discarded result may
+add a disposal event, never a second readiness.</li>
+<li>Only READY permits the atomic ACTION_AUTHORIZED and ACTION_STARTED
+group. Invalidation before this group skips it. From STARTED record one
+ACTION_COMPLETED, ACTION_FAILED with proof or ACTION_UNCERTAIN. If the
+group committed but the final in-memory check denies, append
+ACTION_FAILED with a trusted pre-entry reason. A crash before this proof
+is uncertain.</li>
+<li>After provider retirement and any call outcome, RELEASE_BEGIN then
+RELEASE_OK or RELEASE_FAILED. Release obligations apply even on partial
+acquisition. If evidence storage fails, perform physical cleanup
+regardless, withhold success and seal further work. Never fabricate an
+earlier missing event.</li>
+<li>Commit terminal mission evidence last. A success requires the full
+success path exactly once. A failure may omit phases never entered.
+Interruptions accept any legal committed prefix. In one recovery
+transaction append missing uncertainty and cleanup-unknown facts,
+interruption and recovery evidence in canonical order. Repeated recovery
+adds no duplicate disposition. Broken chain or impossible order blocks
+startup before dispatch.</li>
+</ol>
+<p>Stop or denial evidence may interleave only for the associated
+attempt. It cannot enable a transition. If storage fails during
+recovery, roll back and remain unavailable. Recovery may retry metadata
+reconciliation once storage is healthy. No retry of an effect, session
+acquisition or admitted attempt.</p>
+<h2 id="durable-cuts-at-abrupt-termination">Durable cuts at abrupt
+termination</h2>
+<p>Every row refers to the last fully committed prefix. A crash inside a
+transaction reduces to its prior or next committed boundary. Test both
+sides of each cut. Recovery never reconstructs authority.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Cut</th>
+<th>Effect</th>
+<th>Cleanup</th>
+<th>Mission and decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Before proposal commit</td>
+<td>None</td>
+<td>None</td>
+<td>No proposal. Recover unfinished parent.</td>
+</tr>
+<tr class="even">
+<td>After proposal or decision, before claim</td>
+<td>None</td>
+<td>None</td>
+<td>Preserve decision, recheck validity and version on explicit request.
+No automatic use.</td>
+</tr>
+<tr class="odd">
+<td>Inside claim, rolled back</td>
+<td>None</td>
+<td>None</td>
+<td>No new mission or consumption. Review only.</td>
+</tr>
+<tr class="even">
+<td>Admission committed, before intent</td>
+<td>NOT_ATTEMPTED</td>
+<td>NOT_REQUIRED</td>
+<td>INTERRUPTED, consumed forever.</td>
+</tr>
+<tr class="odd">
+<td>Intent committed, before or during provider, partial or late
+return</td>
+<td>NOT_ATTEMPTED</td>
+<td>UNKNOWN</td>
+<td>INTERRUPTED, investigate.</td>
+</tr>
+<tr class="even">
+<td>READY, invalidated or awaiting STARTED commit</td>
+<td>NOT_ATTEMPTED</td>
+<td>UNKNOWN unless release recorded</td>
+<td>INTERRUPTED. No new authority.</td>
+</tr>
+<tr class="odd">
+<td>STARTED committed, before final check, before entry, during
+invocation or after observable effect without receipt</td>
+<td>UNCERTAIN</td>
+<td>UNKNOWN</td>
+<td>INTERRUPTED. No automatic replay even if a test observer saw zero
+effects.</td>
+</tr>
+<tr class="even">
+<td>Proven denial or failure receipt committed</td>
+<td>FAILED_WITH_NO_EFFECT</td>
+<td>UNKNOWN until release evidence</td>
+<td>INTERRUPTED if unfinished. No retry.</td>
+</tr>
+<tr class="odd">
+<td>Uncertain receipt committed</td>
+<td>UNCERTAIN</td>
+<td>UNKNOWN until release evidence</td>
+<td>Preserve uncertainty, interrupt unfinished attempt.</td>
+</tr>
+<tr class="even">
+<td>Completion receipt committed</td>
+<td>COMPLETED</td>
+<td>UNKNOWN until release evidence</td>
+<td>Preserve effect, interrupt unfinished attempt.</td>
+</tr>
+<tr class="odd">
+<td>During release or after physical release before evidence</td>
+<td>Preserve E</td>
+<td>UNKNOWN</td>
+<td>INTERRUPTED. Never infer RELEASED.</td>
+</tr>
+<tr class="even">
+<td>Release failure committed</td>
+<td>Preserve E</td>
+<td>FAILED</td>
+<td>Fail or interrupt. Block broker pending investigation.</td>
+</tr>
+<tr class="odd">
+<td>Release success committed, before or during rolled-back final
+write</td>
+<td>Preserve E</td>
+<td>RELEASED</td>
+<td>INTERRUPTED. No promotion to success.</td>
+</tr>
+<tr class="even">
+<td>Terminal group committed</td>
+<td>Preserve E</td>
+<td>Preserve C</td>
+<td>Preserve terminal status and verify consistency.</td>
+</tr>
+<tr class="odd">
+<td>During recovery</td>
+<td>Last committed prefix</td>
+<td>Last committed prefix</td>
+<td>Reverify and complete missing metadata only under exclusive
+ownership.</td>
+</tr>
+</tbody>
+</table>
+<p>Every consumed row stays consumed. For unresolved cleanup quarantine
+broker use across restart pending an approved investigation disposition.
+No generic reset. Missing mandatory storage evidence never counts as
+success.</p>
+<h2 id="compatibility-outcomes">Compatibility outcomes</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Reader and state</th>
+<th>Required behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>F2-C v5 reader, ordinary v5</td>
+<td>Historical baseline behavior. No broker semantics.</td>
+</tr>
+<tr class="even">
+<td>F2-C v5 reader, v2 canonical proposal in otherwise readable v5</td>
+<td>Individual binding mismatch expected. This alone cannot fence all
+old operations. Do not publish this combination.</td>
+</tr>
+<tr class="odd">
+<td>F2-C reader, proposed v6 store</td>
+<td>Reject startup with STORAGE_VERSION before recovery. Binary evidence
+pending.</td>
+</tr>
+<tr class="even">
+<td>Future reader, v5</td>
+<td>Broker disabled. No implicit upgrade. Require separately authorized
+conversion and exclusive owner.</td>
+</tr>
+<tr class="odd">
+<td>Future reader, converted history</td>
+<td>Retain v1 rendering and original decisions. No use of outstanding v1
+grants. New v2 proposal and explicit decision required.</td>
+</tr>
+<tr class="even">
+<td>Future reader, unknown version, mixed schema or malformed chain</td>
+<td>Refuse startup. No fallback or silent recreation.</td>
+</tr>
+<tr class="odd">
+<td>Restored old snapshot or copied store</td>
+<td>Offline investigation only. A local version marker cannot prevent
+rollback of an entire database. Never resume old authority.</td>
+</tr>
+</tbody>
+</table>
+<p>See appendix A for the source trace, independent version proposal and
+legacy executable evidence protocol.</p>
+<h1 id="07--threat-model-and-security-invariant-matrix">07 · Threat
+model and security invariant matrix</h1>
+<p><strong>Scope.</strong> Assets are action authority, transient
+synthetic material, private local state, audit integrity, effect truth
+and exclusive runtime ownership. Trust the OS, reviewed built-ins and
+local account within the synthetic model. Treat recommendations, claims,
+copied IDs, persisted inputs before verification, stale references, wall
+time changes and provider failures as potentially unsafe. An ordinary
+second account is in the storage threat model. A malicious
+equivalent-privilege process, kernel, administrator, or complete
+coordinated rewrite of state and chain exceeds the assurance
+boundary.</p>
+<table>
+<thead>
+<tr class="header">
+<th>ID and source</th>
+<th>Threat</th>
+<th>Invariant and enforcement</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>I01 · F0, ADR 0001–0004</td>
+<td>Tool forgery, private data in public artifacts</td>
+<td>Host-established principal, built-ins, deny unknowns, gateway-only
+effects, closed public synthetic schema.</td>
+<td>V2, V5</td>
+</tr>
+<tr class="even">
+<td>I02 · F1-A, ADR 0009</td>
+<td>Endpoint or provider substitution</td>
+<td>Existing local destination checks remain mandatory. Broker has no
+network operation or proxy fallback.</td>
+<td>V2, V8</td>
+</tr>
+<tr class="odd">
+<td>I03 · F1-B1/B2, ADR 0010</td>
+<td>Original data or mapping leakage</td>
+<td>Strict initial and residual detection, independent original-value
+checks, token provenance, rollback, active-run restoration, trusted
+recipient and terminal scope cleanup. No SDK key reuse.</td>
+<td>V5, V8</td>
+</tr>
+<tr class="even">
+<td>I04 · F2-A, ADR 0011</td>
+<td>Unsafe storage, link substitution, forged chronology</td>
+<td>D0 gate, exclusive OS ownership, metadata only, transactional
+evidence, chained timestamps and recovery before work.</td>
+<td>V1, V4, V6</td>
+</tr>
+<tr class="odd">
+<td>I05 · F2-B, ADR 0012</td>
+<td>Schedule becomes approval, stale reservation or replay</td>
+<td>One foreground worker, stable occurrence identity and idempotency,
+atomic linkage, admission-time clock and revision validation, bounded
+missed policy, stop propagation. Proposal only.</td>
+<td>V2, V3, V8</td>
+</tr>
+<tr class="even">
+<td>I06 · F2-C, ADR 0013</td>
+<td>Transferred digest, role spoofing, stale grant</td>
+<td>Exact review, explicit decision and separate execution. Live policy,
+active registry, current agent, capability and atomic single
+consumption. No run while waiting.</td>
+<td>V2, V3, V7</td>
+</tr>
+<tr class="odd">
+<td>I07 · AR-02</td>
+<td>Stale callback, double use, takeover</td>
+<td>Generation-bound slot, guarded spend, sticky invalidation, bounded
+caller wait and actual drain.</td>
+<td>V3, V4</td>
+</tr>
+<tr class="even">
+<td>I08 · AR-03</td>
+<td>Downgrade or legacy fallback</td>
+<td>Canonical v2 binding, proposed reader fence, historical prefix
+verification and retirement of open legacy authority.</td>
+<td>V7</td>
+</tr>
+<tr class="odd">
+<td>I09 · AR-04</td>
+<td>Export through exception, diagnostic, observer or cache</td>
+<td>Operation-only provider, narrow borrow, sanitized results and
+release on all paths.</td>
+<td>V5</td>
+</tr>
+<tr class="even">
+<td>I10 · AR-05</td>
+<td>False success after loss of receipt or cleanup</td>
+<td>Independent outcome, cleanup and mission projections. Uncertainty
+never automatically replays.</td>
+<td>V4, V6</td>
+</tr>
+<tr class="odd">
+<td>I11 · AR-06</td>
+<td>Denial of service through accumulated history</td>
+<td>Bound active state and measure history cost. No reduced
+verification, silent truncation or fail-open mode.</td>
+<td>V9</td>
+</tr>
+<tr class="even">
+<td>I12 · Supply chain</td>
+<td>Replaced SDK or implementation</td>
+<td>Immutable dependencies and verified consumer checks. Keep artifact
+evidence gap visible.</td>
+<td>V8</td>
+</tr>
+</tbody>
+</table>
+<p>Residual risks remain explicit in 09. A successful synthetic test
+does not prove resistance to a hostile host, real identity loss or an
+external provider failure.</p>
+<h1 id="08--expanded-verification-and-acceptance-criteria">08 · Expanded
+verification and acceptance criteria</h1>
+<p><strong>Prospective tests only. All performance targets and reference
+configurations are provisional. No measurements are
+claimed.</strong></p>
+<h2 id="evidence-protocol">Evidence protocol</h2>
+<p>After authorization, define each prohibited effect, capture the
+baseline behavior, write the negative regression, and demonstrate the
+corrected behavior. Use the real repository, locks, MissionService,
+gateway, policy, fixture and OS. Test clocks, barriers, failure
+injection and external observation are permitted. Do not replace the
+control being assessed. For each run record revision, platform, input
+class, committed prefix, reason, recovery disposition and separate
+counts for provider entry, adapter entry, observable effect, release and
+outbound traffic. Preserve only sanitized evidence.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Gate</th>
+<th>Required cases and pass criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V1 · Native storage</td>
+<td>All 02 cases on each proposed Windows build and Linux. Exercise at
+least 100 creation and WAL rollover races per configuration. Zero
+unauthorized access or private-data exposure. Unsafe pre-existing state
+denies before database use. Verify competing owner fails and a safe
+store reopens.</td>
+</tr>
+<tr class="even">
+<td>V2 · Governance</td>
+<td>Pending, rejected, revoked, expired, wrong binding, direct tool,
+schedule revision, changed adapter, policy or audience and forged caller
+flags. Zero provider calls before admission and zero unauthorized
+effects. One fresh approved control yields exactly one acquisition,
+invocation, effect and confirmed release.</td>
+</tr>
+<tr class="odd">
+<td>V3 · Concurrency</td>
+<td>Force both orders around each transition in 05 with barriers. Race
+two executions, invalidation, shutdown, late completion, callback
+reentry, expiry at equality, suspend and rollback. Repeat 100 times per
+order. No stale publication or double use. Hold native work beyond close
+deadline, verify busy and competing-process rejection, then release and
+verify actual cleanup and restart.</td>
+</tr>
+<tr class="even">
+<td>V4 · Crash and storage</td>
+<td>Terminate subprocesses at every cut in 06 on both sides of commit.
+Include database full, busy, permission loss, audit abort, partial
+provider failure and callback effect followed by exception. Reopen
+twice. No repeated effect or acquisition. Exact E/C/M projections and
+unchanged terminal history.</td>
+</tr>
+<tr class="odd">
+<td>V5 · Containment</td>
+<td>Use unique disposable synthetic canaries. Inspect CLI, audit,
+SQLite, WAL, SHM, logs, exception chains, tracing, metrics, diagnostic
+exports, agent output, serialization and observer payloads. Test raw,
+encoded and known derived forms. Zero canary disclosures. Report
+coverage limits for memory and dumps.</td>
+</tr>
+<tr class="even">
+<td>V6 · Integrity</td>
+<td>Mutate times, run links, order, bindings, release status, receipt
+and sequence. Include impossible event orders with internally consistent
+test hashes. Reject inconsistent state before dispatch. Deny missing
+success evidence.</td>
+</tr>
+<tr class="odd">
+<td>V7 · Compatibility</td>
+<td>Run every appendix A fixture with the actual old distribution and
+new candidate. Require independently observable process outcomes.
+Failure to demonstrate legacy refusal blocks D1.</td>
+</tr>
+<tr class="even">
+<td>V8 · Inherited gates</td>
+<td>Linux and Windows Python 3.12 and 3.13, SDK-free base and installed
+pinned SDK. Retain all F0–F2-C checks and equivalent 8+6 job coverage.
+Positive loopback mission gets one protected request, protection failure
+gets zero, unauthorized restoration delivers zero plaintext. Broker
+network count stays zero. Verify wheel checks in every consuming
+job.</td>
+</tr>
+<tr class="odd">
+<td>V9 · Scale</td>
+<td>Run the protocol below and publish each size and OS separately. No
+silent skip or weakening to meet a target.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ar-06-reference-benchmark">AR-06 reference benchmark</h2>
+<p><strong>Proposed reference rig.</strong> Dedicated bare-metal Intel
+Core i5-12400, six cores and twelve threads, 16 GiB dual-channel
+DDR4-3200, Samsung 980 PRO 1 TB NVMe on PCIe 4, at least 30% free, AC
+power, balanced profile. Dual boot Windows 11 Enterprise 25H2 x64 NTFS
+and Ubuntu 24.04 LTS x86-64 ext4. Default platform protections enabled.
+Use the same machine, single foreground worker, production-equivalent
+SQLite WAL, FULL synchronous and complete chain verification. Record
+BIOS, disk firmware, OS build, filesystem options, security scanner,
+encryption state, CPU frequency policy, temperature, Python patch,
+SQLite build and candidate hash. Freeze these before comparison. Run
+both supported Python minors. Hosted CI is a correctness signal
+only.</p>
+<p><strong>Data definition.</strong> Count all committed rows in the
+shared audit sequence at the starting snapshot, including admission and
+lifecycle evidence. Generate exactly 1,000, 10,000 and 100,000 through
+validated synthetic workflows. Use fixed seed 20260417 and UTC fixture
+clock. Cycle 20 workflows comprising 10 completed grants, 3 rejected, 2
+expired, 2 revoked, 1 interrupted, 1 uncertain and 1 scheduled proposal.
+Resolve quarantine only through an approved investigation disposition.
+If unavailable, keep unresolved cases in separate negative fixtures and
+publish the deviation. Reserve 32 open proposals and stable identifiers
+for inspection. Fill the final gap only with legitimate single-event
+metadata observations. No invented events, partial transactions or chain
+edits. Publish the ordered manifest, actual mix and snapshot checksum.
+If exact size cannot be produced, revise the generator under review
+before measurement.</p>
+<p><strong>Method.</strong> Checkpoint and close each verified snapshot.
+Restore a private disposable copy outside the timed section for every
+mutating sample. Every measurement starts at the declared size. Use a
+monotonic high-resolution clock. Run 20 fresh process starts with warm
+OS cache, then five warm-ups and 100 measured samples per operation in
+each of three independent series. Report boot-cold first starts
+separately. Inspect the last approved record, verify the full chain, and
+execute one pre-approved fixture through terminal persistence and
+release. For warm reads that append clock evidence, restore the snapshot
+too. Include actual disk flushes. Exclude dataset generation, copying,
+CLI rendering and harness startup from operation latency. Startup spans
+process launch through ready after recovery. Sample process RSS or
+working set at 10 ms plus OS peak counters. Measure peak total bytes of
+database, lock, journal, WAL and SHM through checkpoint, and report
+steady-state size separately.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Starting events</th>
+<th style="text-align: right;">Startup p95</th>
+<th style="text-align: right;">Inspect p95</th>
+<th style="text-align: right;">Full verify p95</th>
+<th style="text-align: right;">Execute through cleanup p95</th>
+<th style="text-align: right;">Peak resident memory</th>
+<th style="text-align: right;">Peak durable files</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1,000</td>
+<td style="text-align: right;">1.5 s</td>
+<td style="text-align: right;">150 ms</td>
+<td style="text-align: right;">250 ms</td>
+<td style="text-align: right;">750 ms</td>
+<td style="text-align: right;">160 MiB</td>
+<td style="text-align: right;">24 MiB</td>
+</tr>
+<tr class="even">
+<td>10,000</td>
+<td style="text-align: right;">4 s</td>
+<td style="text-align: right;">600 ms</td>
+<td style="text-align: right;">1 s</td>
+<td style="text-align: right;">3 s</td>
+<td style="text-align: right;">256 MiB</td>
+<td style="text-align: right;">96 MiB</td>
+</tr>
+<tr class="odd">
+<td>100,000</td>
+<td style="text-align: right;">15 s</td>
+<td style="text-align: right;">3 s</td>
+<td style="text-align: right;">5 s</td>
+<td style="text-align: right;">12 s</td>
+<td style="text-align: right;">640 MiB</td>
+<td style="text-align: right;">768 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>Compute nearest-rank p50, p95, p99 and max per series. Each series
+must meet p95 and peak limits independently. Proposed p99 ceiling is
+twice the corresponding p95 target. Record every timeout, including lock
+timeouts. Require zero unexpected failures, integrity errors, skipped
+cases, unauthorized calls, missing receipts on positive controls or
+replay. Any security violation stops the run. Latency or capacity misses
+require investigation and owner review, never a larger execution budget
+by default. Measure serialized gate hold and stop responsiveness
+separately. A long full scan cannot excuse missed cancellation or the
+close bound. If necessary, redesign the placement of verification with
+fresh evidence checks and separate review.</p>
+<p><strong>Exit dossier.</strong> Provide raw sanitized timing
+distributions, hardware manifest, independent counts, ACL evidence,
+crash traces, legacy-binary hashes, exact CI revisions and unresolved
+limitations. No benchmark becomes an accepted SLA without owner approval
+and reproduced results.</p>
+<h1 id="09--owner-decision-and-residual-risk-register">09 · Owner
+decision and residual risk register</h1>
+<p><strong>All five decisions are OPEN. Every disposition is a
+recommendation. No owner approval is inferred.</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Recommended disposition</th>
+<th>Required owner action and consequence of deferral</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>D1 · Scope</td>
+<td>Split storage, synthetic brokerage and persistent custody as in 10.
+Treat the local credential store objective as outstanding.</td>
+<td>Approve or revise sequencing. No implementation until a stage
+receives separate authority.</td>
+</tr>
+<tr class="even">
+<td>D2 · Platform</td>
+<td>Require independent D0 acceptance, the 02 Windows matrix and POSIX
+parity. No manual waiver.</td>
+<td>Confirm supported editions, Windows test lab and API review owner.
+If qualification fails, do not enable D1.</td>
+</tr>
+<tr class="odd">
+<td>D3 · Compatibility</td>
+<td>Adopt distinct contract v2 and separately review appendix A. Retire
+outstanding legacy grant authority without rewriting history.</td>
+<td>Decide reader fence, schedule retirement, offline snapshots,
+investigation authority and migration plan. No migration or broker
+writes pending decision.</td>
+</tr>
+<tr class="even">
+<td>D4 · Operations and performance</td>
+<td>One concurrent use, 60-second ceiling, 5-second acquisition, 250 ms
+coordination wait, 2-second responsive close, quarantine unresolved
+cleanup. Qualify 08 thresholds experimentally.</td>
+<td>Approve bounds after evidence, name the incident owner and define
+investigation closure. No automated unquarantine or replay.</td>
+</tr>
+<tr class="odd">
+<td>D5 · Assurance</td>
+<td>Obtain independent artifact bytes through authorized access.
+Preserve explicit exception status until verified. Keep stronger
+identity and production safeguards separate.</td>
+<td>Decide whether to carry the SDK evidence gap for synthetic review
+only. No assertion of independent verification.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="residual-risk-and-release-conditions">Residual risk and release
+conditions</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Exposure</th>
+<th>Proposed accountable reviewer</th>
+<th>Disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OS account cannot distinguish humans. Approval digest establishes
+content binding only.</td>
+<td>Identity owner</td>
+<td>Independent authentication, MFA and enterprise segregation of duties
+deferred. No enterprise identity claim.</td>
+</tr>
+<tr class="even">
+<td>Python and administrator access permit memory inspection. No
+guaranteed erasure or process isolation.</td>
+<td>Platform security</td>
+<td>Synthetic material only. Separate confinement and egress review
+before real integrations.</td>
+</tr>
+<tr class="odd">
+<td>Adapter version labels cannot attest implementation bytes. Prior CI
+download returned HTTP 403.</td>
+<td>Supply-chain owner</td>
+<td>Preserve pinned SDK checks. Require independent byte comparison and
+a separate provenance decision.</td>
+</tr>
+<tr class="even">
+<td>Native work may outlast deadlines. TOCTOU and effects after stop
+remain possible.</td>
+<td>Runtime owner</td>
+<td>Quarantine and retain ownership until quiescent. No instantaneous
+cancellation claim.</td>
+</tr>
+<tr class="odd">
+<td>Clock manipulation or complete database rollback may revive stale
+evidence.</td>
+<td>Governance owner</td>
+<td>Keep UTC rollback and monotonic limits. Authenticated time,
+anti-rollback trust and external audit anchoring deferred.</td>
+</tr>
+<tr class="even">
+<td>Receipt loss and release failure can coexist with a completed
+effect.</td>
+<td>Incident owner</td>
+<td>Investigate without replay. External exactly-once effects remain
+unguaranteed. Require provider-specific reconciliation before real
+execution.</td>
+</tr>
+<tr class="odd">
+<td>History growth and repeated verification can exhaust resources.</td>
+<td>Storage owner</td>
+<td>Provisional scale gates. Require separate archival and retention
+design preserving the chain. No pruning by default.</td>
+</tr>
+<tr class="even">
+<td>Persistent secrets require OS custody, key lifecycle, backup,
+recovery and destruction controls.</td>
+<td>Custody owner</td>
+<td>D2 deferred. No production key, credential or persistent
+authentication storage.</td>
+</tr>
+<tr class="odd">
+<td>Same-account old binaries can open independent old copies.</td>
+<td>Deployment owner</td>
+<td>Offline retirement procedure and version fence only protect
+controlled stores. Separate anti-rollback design before higher
+assurance.</td>
+</tr>
+</tbody>
+</table>
+<p>The reviewer should return a disposition for each AR finding, owner
+choices D1–D5, evidence still needed, and the exact stage, if any,
+authorized in a subsequent instruction. Silence leaves all gates
+closed.</p>
+<h1 id="10--proposed-roadmap-amendment">10 · Proposed roadmap
+amendment</h1>
+<p><strong>Replacement text for consideration only. The authoritative
+roadmap remains unchanged.</strong></p>
+<p>The existing roadmap names F2-D Credential and Session Broker as
+deferred. The proposed identifiers below are planning labels. The
+recorded closure of F2-C does not approve any successor.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Proposed package</th>
+<th>Scope</th>
+<th>Entry</th>
+<th>Exit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>F2-D0</td>
+<td>Windows Storage Security Hardening with POSIX preservation</td>
+<td>Independent review of 02, platform decision and explicit D0
+authorization</td>
+<td>Native storage qualification, adversarial second-account evidence,
+regression suite and independent acceptance</td>
+</tr>
+<tr class="even">
+<td>F2-D1</td>
+<td>Ephemeral Credential and Session Broker, synthetic only</td>
+<td>D0 accepted, D1–D5 owner dispositions, separately approved version
+strategy, explicit D1 authority</td>
+<td>V1–V9 evidence, no unresolved blocking control, independent
+synthetic acceptance</td>
+</tr>
+<tr class="odd">
+<td>F2-D2</td>
+<td>Persistent Credential Custody</td>
+<td>Deferred pending new architecture and explicit authorization</td>
+<td>Undefined pending threat, OS backend, key lifecycle, recovery,
+identity and operational review</td>
+</tr>
+</tbody>
+</table>
+<h2 id="proposed-delivery-order-after-authorization">Proposed delivery
+order after authorization</h2>
+<ol type="1">
+<li>Document supported platforms and establish native negative tests
+before the storage change. Review safe creation, replacement and sidecar
+evidence independently. Do not bundle a broker into D0.</li>
+<li>Resolve the compatibility gate before new persisted semantics.
+Preserve immutable old-binary fixtures. Obtain separate permission for
+any migration. Without it retain v5 and leave D1 disabled.</li>
+<li>Define exact operator review and rejection tests, then the
+single-use boundary and late-completion tests. Integrate only through
+MissionService and the existing gateway.</li>
+<li>Verify release and receipt projections independently. Run crash,
+race, downgrade, leakage, scale and inherited compatibility suites.
+Submit results before requesting acceptance.</li>
+<li>Stop at the synthetic gate. D2 has no automatic start. F2.1, F2.2,
+F3, browser, remote access and production connectors receive no
+authority from this amendment.</li>
+</ol>
+<p>Dependencies remain one-way. Neither a schedule, an approval nor a
+synthetic credential confers independent execution authority. No roadmap
+edits, source changes, commits or deployment are part of this draft.</p>
+<h1 id="appendix-a--separate-format-proposal-v6-pending-independent-approval">Appendix
+A · Separate format proposal V6, pending independent approval</h1>
+<p><strong>No version change performed. AR-03 remains open for binary
+demonstration.</strong></p>
+<h2 id="what-the-actual-f2-c-source-establishes">What the actual F2-C
+source establishes</h2>
+<p>At <a href="https://github.com/yuanyudistira/sandiyudha/tree/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9/src/sandiyudha">32a48ee</a>,
+governance/approvals.py lines 167–175 and 213–216 call the decision path
+before execution. knowledge/approvals.py lines 58–61 rebuild a Proposal
+from stored columns and compare its canonical representation with the
+stored one. contracts/approval.py lines 60–66 fix lab.grant,
+implementation 1, mock and schema 1. A v2 representation must differ,
+even with the same recipient and minutes. The old reader raises
+INVALID_BINDING before MissionService execution. A broker flag stored
+only in an ignored audit event would leave the v1 representation
+executable. Reject that design.</p>
+<p>This record-level check does not disable the older writer or prevent
+new legacy proposals. For a store-wide barrier, knowledge/durable.py
+lines 276–300 accept user versions 0 through 5 only. A store reporting 6
+takes STORAGE_VERSION. Lines 222–233 set WAL before calling the version
+check, then verify, recover and mark ready only after successful
+migration checks. Thus an old process may open SQLite or touch sidecars.
+The guarantee sought is zero admission, recovery mutation or effect, not
+zero filesystem contact. A v5 header over v6 objects should
+independently fail the exact schema or migration history check. Do not
+rely solely on that secondary failure.</p>
+<h2 id="proposed-version-decision">Proposed version decision</h2>
+<p>Reserve v6 only if separately approved. Use a distinct mandatory
+broker-format record bound to the verified audit history, an immutable
+versioned proposal extension referencing its origin, and typed run-event
+evidence sufficient to verify the three projections in 06. Enforce
+unique consumption and a single terminal receipt per attempt. Require
+exact schema, migration history, foreign-key consistency and canonical
+event verification. No secret-bearing columns. No changes to existing
+proposal bytes, decision bindings, event hashes or terminal states.</p>
+<p>Proposed conversion order for a later authorized maintenance
+window:</p>
+<ol type="1">
+<li>Quiesce and retire all legacy writers and runnable snapshots. Detect
+unsafe Windows storage first. Acquire exclusive ownership, verify v5
+integrity and resolve unfinished attempts through approved legacy
+recovery. Refuse unresolved active claims. Inventory legacy schedules
+and pending decisions. Record externally reviewed recovery instructions
+before conversion.</li>
+<li>In one SQLite transaction retain the original history as an
+immutable prefix, append the format boundary and migration evidence,
+invalidate outstanding v1 authority through explicit new retirement
+events, disable legacy grant schedules by audited revision and cancel
+unadmitted legacy grant occurrences. Preserve unrelated schedules and
+existing terminal evidence. Never map v1 to v2. Bind the new version and
+metadata to the boundary. Set the v6 marker transactionally and verify
+before commit.</li>
+<li>On interruption, accept only the verified old or verified new
+complete format. Keep broker disabled on any mismatch. Require a new
+explicit authorization after conversion. No down-migration, destructive
+reset or restoration of an old live store. Preserve backups offline with
+the same access protections. An arbitrary old executable and a separate
+old snapshot cannot be fenced without deployment controls or external
+trust.</li>
+</ol>
+<h2 id="required-demonstration-after-authorization">Required
+demonstration after authorization</h2>
+<p>Build and retain a hash-identified F2-C executable from the immutable
+merge in an isolated environment without newer imports. Record platform,
+package path, interpreter, build manifest and executable hash. Use
+disposable synthetic fixtures created by independently verified readers.
+No edits to real state.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Fixture</th>
+<th>Actual legacy process test</th>
+<th>Evidence to retain</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Valid v5 control</td>
+<td>Run the original governed synthetic workflow on an isolated
+copy.</td>
+<td>Positive effect witness proves the fixture and observation method
+work.</td>
+</tr>
+<tr class="even">
+<td>Well-chained v5 with deliberately incompatible v2 canonical
+record</td>
+<td>Invoke explicit execute on that proposal. Distinguish canonical
+mismatch from general chain corruption.</td>
+<td>Non-success, denial trace at binding, zero new admission, adapter
+entries and effects.</td>
+</tr>
+<tr class="odd">
+<td>Valid proposed v6 with pending, approved, consumed and unfinished
+synthetic examples</td>
+<td>Separately launch old CLI inspection, proposal, approval, execution
+and scheduler tick against isolated copies.</td>
+<td>STORAGE_VERSION, nonzero exits, unchanged logical tables, audit head
+and unfinished states, zero provider, adapter, model, delivery and
+effect counts. Record incidental WAL activity separately.</td>
+</tr>
+<tr class="even">
+<td>v6 objects with v5 header, partial conversion, wrong history</td>
+<td>Test both reader generations and power-loss copies.</td>
+<td>Safe rejection or verified all-old rollback. No partial
+authority.</td>
+</tr>
+<tr class="odd">
+<td>New reader with valid converted store</td>
+<td>Verify historical bytes and current dispositions. Attempt legacy
+replay and then an explicitly approved fresh v2 action.</td>
+<td>Exact prefix, zero legacy effects and one independently observed
+fresh effect.</td>
+</tr>
+</tbody>
+</table>
+<p>Use independent process observation and durable before/after
+comparisons. Do not stub the old authorization path. If the original
+executable exposes insufficient observability, record the gap and block
+acceptance. Source reasoning is not an executed binary test. No
+executable was launched or fixture generated for this draft.</p>
+</body>
+</html>
