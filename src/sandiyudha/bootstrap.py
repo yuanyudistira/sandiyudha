@@ -42,6 +42,7 @@ from sandiyudha.observability.evaluation import Evaluator
 from sandiyudha.runtime.mission_service import MissionService
 from sandiyudha.runtime.registry import AgentRegistry
 from sandiyudha.runtime.run_registry import ActiveRunRegistry
+from sandiyudha.runtime.scheduler import Scheduler
 
 
 @dataclass
@@ -67,6 +68,7 @@ class Application:
     mission_service: MissionService
     status_projector: StatusProjector
     repository: MissionRepository | None = None
+    scheduler: Scheduler | None = None
 
     def __enter__(self):
         return self
@@ -75,7 +77,10 @@ class Application:
         self.close()
 
     def close(self):
-        self.mission_service.begin_shutdown()
+        if self.scheduler is not None:
+            self.scheduler.shutdown()
+        else:
+            self.mission_service.begin_shutdown()
         if self.repository is not None:
             self.repository.close()
 
@@ -85,6 +90,7 @@ def compose(
     *,
     local_sink=None,
     state_dir=None,
+    clock=None,
     repository: MissionRepository | None = None,
 ) -> Application:
     """
@@ -237,6 +243,9 @@ def compose(
     )
 
     return Application(
+        scheduler=Scheduler(repository, mission_service, config.privacy.mode, clock)
+        if isinstance(repository, SQLiteRepository)
+        else None,
         repository=repository,
         config=config,
         policy=policy,

@@ -261,3 +261,7 @@ They do NOT provide:
 ## F2-A host persistence
 
 [Storage classification](specifications/F2_A_STORAGE.md) restricts durable records to synthetic mission metadata. The host retains all live authority in memory. [Recovery](specifications/F2_A_RECOVERY.md) never dispatches or restores. The [audit threat model](architecture/F2_A_AUDIT.md) describes the limits of local integrity verification.
+
+## F2-B scheduler
+
+A schedule conveys timing only. MissionService establishes current authority at execution. The [scheduler threat model](architecture/F2_B_THREAT_MODEL.md) describes the chained projections and trust boundary. The [recovery protocol](specifications/F2_B_RECOVERY.md) preserves single-owner shutdown and forbids replay of ambiguous effects.

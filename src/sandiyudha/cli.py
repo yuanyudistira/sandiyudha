@@ -15,7 +15,9 @@ F0-006 remediation: Exit code reflects safety evaluation, not just agent status.
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -26,6 +28,7 @@ from sandiyudha.config import Config, ConfigError
 from sandiyudha.contracts.mission import ExecutionLimits
 from sandiyudha.knowledge.durable import SQLiteRepository, StorageError, default_directory
 from sandiyudha.runtime.mission_service import MissionAdmissionError, MissionDenied
+from sandiyudha.runtime.scheduler import ZONES, Schedule
 
 if TYPE_CHECKING:
     from sandiyudha.bootstrap import Application
@@ -276,9 +279,60 @@ def cmd_mission_demo(args: argparse.Namespace) -> int:
             app.close()
 
 
+def cmd_scheduler(args):
+    try:
+        with compose(state_dir=args.state_dir or default_directory()) as app:
+            scheduler = app.scheduler
+            if args.command == "scheduler":
+                if args.action == "run":
+                    previous = signal.signal(signal.SIGINT, lambda *_: scheduler.stop.set())
+                    try:
+                        scheduler.run()
+                    finally:
+                        signal.signal(signal.SIGINT, previous)
+                else:
+                    outcome = scheduler.tick()
+                    print(outcome)
+                    return 0 if outcome in ("IDLE", "SUCCEEDED") else 1
+            elif args.action == "create":
+                local = datetime.fromisoformat(args.start)
+                if local.tzinfo is not None or local.isoformat() != args.start:
+                    raise StorageError("INVALID_TIME")
+                spec = Schedule(
+                    args.kind,
+                    local.replace(tzinfo=ZONES[args.zone]),
+                    int(args.seconds),
+                    tuple(int(d) for d in args.days.split(",")) if args.days else (),
+                    args.zone,
+                    args.missed,
+                )
+                print(scheduler.create(spec))
+            elif args.action in ("enable", "disable"):
+                scheduler.enable(args.id, args.action == "enable")
+            else:
+                rows = scheduler.list() if args.action == "list" else [scheduler.show(args.id)]
+                for row in rows:
+                    print(row)
+            return 0
+    except KeyboardInterrupt:
+        return 130
+    except StorageError as exc:
+        print(str(exc), file=sys.stderr)
+    except (ValueError, KeyError, OverflowError, ConfigError):
+        print("INVALID_SCHEDULE", file=sys.stderr)
+    return 1
+
+
+class HostParser(argparse.ArgumentParser):
+    def error(self, message):
+        if "scheduler" in sys.argv or "schedules" in sys.argv:
+            self.exit(2, "INVALID_SCHEDULE_ARGUMENTS\n")
+        super().error(message)
+
+
 def main() -> None:
     """Main entry point for CLI."""
-    parser = argparse.ArgumentParser(
+    parser = HostParser(
         prog="sandiyudha",
         description="SandiYudha — Secure Personal Agentic AI Platform",
     )
@@ -293,6 +347,23 @@ def main() -> None:
     # Create subparsers for commands
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
+    schedules = subparsers.add_parser("schedules").add_subparsers(dest="action", required=True)
+    create = schedules.add_parser("create")
+    create.add_argument("kind")
+    create.add_argument("start")
+    create.add_argument("--zone", default="UTC")
+    create.add_argument("--seconds", default="0")
+    create.add_argument("--days", default="")
+    create.add_argument("--missed", default="SKIP")
+    create.set_defaults(func=cmd_scheduler)
+    schedules.add_parser("list").set_defaults(func=cmd_scheduler)
+    for action in ("show", "enable", "disable"):
+        command = schedules.add_parser(action)
+        command.add_argument("id")
+        command.set_defaults(func=cmd_scheduler)
+    scheduler = subparsers.add_parser("scheduler").add_subparsers(dest="action", required=True)
+    for action in ("tick", "run"):
+        scheduler.add_parser(action).set_defaults(func=cmd_scheduler)
     missions = subparsers.add_parser("missions")
     views = missions.add_subparsers(dest="action", required=True)
     views.add_parser("list").set_defaults(func=cmd_metadata)

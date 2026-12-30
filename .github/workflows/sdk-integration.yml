@@ -2,7 +2,7 @@ name: SDK Integration
 
 on:
   push:
-    branches: ['feat/*privacy*', 'feat/*sdk*', 'feat/f2a-durable-runtime']
+    branches: ['feat/*privacy*', 'feat/*sdk*', 'feat/f2a-durable-runtime', 'feat/f2b-execution-scheduler']
     paths:
       - 'src/sandiyudha/**'
       - 'tests/**'
@@ -179,6 +179,7 @@ jobs:
           cases = parse("sdk-results.xml").findall(".//testcase")
           assert any(case.attrib["name"]=="test_governed_http[success]" for case in cases)
           assert any(case.attrib["name"].startswith("test_durable_http[ok-") for case in cases)
+          assert any(case.attrib["name"]=="test_scheduled_http[ok]" for case in cases)
           assert cases, "No SDK integration tests executed"
           skipped = [case.attrib["name"] for case in cases if case.find("skipped") is not None]
           assert not skipped, f"Mandatory SDK integration cases were skipped: {skipped}"

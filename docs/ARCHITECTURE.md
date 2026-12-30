@@ -15,7 +15,8 @@ graph TB
 
     subgraph "Agent Runtime (P3)"
         Registry[Agent Registry]
-        Runner[Agent Runner]
+        Runner[MissionService]
+        Scheduler[Foreground Scheduler]
     end
 
     subgraph "AI Model Gateway (P1)"
@@ -45,6 +46,9 @@ graph TB
         Privacy[Privacy Gate]
     end
 
+    CLI --> Scheduler
+    Scheduler --> Runner
+    Scheduler --> State
     CLI --> Runner
     Runner --> Registry
     Runner --> Policy
@@ -103,7 +107,8 @@ graph TB
 
 **Components:**
 - `AgentRegistry` — Explicit registration of trusted agents
-- `AgentRunner` — Execution lifecycle with limits
+- `MissionService` — Authoritative execution, authorization and lifecycle with limits
+- `Scheduler` — Bounded foreground coordination of durable synthetic occurrences under [ADR 0012](adr/0012-foreground-scheduler.md)
 
 **Security:**
 - Only BUILTIN trust level in F0

@@ -171,6 +171,16 @@ def test_metadata_backends(tmp_path):
             assert repo.verify()
 
 
+def revert_v4(db):
+    db.execute("DROP VIEW definitions")
+    db.execute("DROP VIEW queue")
+    db.execute("DROP TABLE steps")
+    db.execute("DROP TABLE occurrences")
+    db.execute("DROP TABLE schedules")
+    db.execute("DELETE FROM migrations WHERE version=4")
+    db.execute("PRAGMA user_version=3")
+
+
 def test_migration_preserves_attempt_and_rolls_back_crash(tmp_path):
     with compose(state_dir=tmp_path) as app:
         assert execute(app).is_success
@@ -180,6 +190,7 @@ def test_migration_preserves_attempt_and_rolls_back_crash(tmp_path):
     db = tmp_path / "runtime.sqlite3"
     c = sqlite3.connect(db)
     with c:
+        revert_v4(c)
         c.execute("DROP INDEX IF EXISTS unfinished")
         c.execute("DELETE FROM migrations WHERE version>=2")
         c.execute("PRAGMA user_version=1")
@@ -198,7 +209,7 @@ def test_migration_preserves_attempt_and_rolls_back_crash(tmp_path):
     )
     assert crash.returncode == 51
     with compose(state_dir=tmp_path) as app:
-        assert app.repository._db.execute("PRAGMA user_version").fetchone() == (3,)
+        assert app.repository._db.execute("PRAGMA user_version").fetchone() == (4,)
         assert app.repository.show(row.mission_id) == row and app.repository.events() == before
 
 
@@ -414,6 +425,7 @@ def test_v2_failure_reclassified_once(tmp_path):
     with compose(state_dir=tmp_path) as app:
         assert app.repository.show(mid).delivery == "FAILED"
         db = app.repository._db
+        revert_v4(db)
         db.execute("DELETE FROM migrations WHERE version=3")
         db.execute("PRAGMA user_version=2")
         db.execute("UPDATE transitions SET at='legacy'")

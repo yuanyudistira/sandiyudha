@@ -16,6 +16,7 @@ from typing import Protocol
 from uuid import UUID
 
 from sandiyudha.contracts.events import EventType
+from sandiyudha.knowledge.scheduling import DDL, Reservation, ScheduleJournal, evidence
 
 
 class StorageError(Exception):
@@ -43,6 +44,7 @@ class MissionRepository(Protocol):
         policy: str,
         profile: str,
         key: str,
+        claim: Reservation | None = None,
     ) -> None: ...
     def denied(self) -> None: ...
     def record(self, run_id: str, kind: EventType) -> None: ...
@@ -188,6 +190,7 @@ class SQLiteRepository:
     def _open(self, path):
         self._lock = RLock()
         self._ready = False
+        self.journal = ScheduleJournal(self)
         self._pid = os.getpid()
         self._owner = None
         self._db = None
@@ -219,6 +222,7 @@ class SQLiteRepository:
                     self._uncertain(run)
                     at = self._move(run, "INTERRUPTED")
                     self._append(run, "RECOVERY", at)
+                self.journal.recover()
             self._ready = True
         except StorageError:
             self.close()
@@ -239,7 +243,7 @@ class SQLiteRepository:
                     self._owner = None
 
     @contextmanager
-    def _transaction(self):
+    def _transaction(self, *, scheduling=False):
         with self._lock:
             if self._db is None or os.getpid() != self._pid:
                 raise StorageError("STORAGE_CLOSED")
@@ -255,6 +259,8 @@ class SQLiteRepository:
                     if self._ready:
                         db.execute("BEGIN IMMEDIATE")
                         self._append(None, "STORAGE_FAILURE")
+                        if scheduling:
+                            self._append(None, "SCHEDULER_STORAGE_FAILURE")
                         db.execute("COMMIT")
                 raise StorageError("STORAGE_WRITE") from None
             finally:
@@ -264,7 +270,7 @@ class SQLiteRepository:
     def _migrate(self):
         db = self._db
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, 1, 2, 3):
+        if version not in (0, 1, 2, 3, 4):
             raise StorageError("STORAGE_VERSION")
         if version == 0:
             if db.execute("SELECT 1 FROM sqlite_master").fetchone():
@@ -279,6 +285,8 @@ class SQLiteRepository:
         expected = set(_SCHEMA)
         if version >= 2:
             expected.add(_V2)
+        if version >= 4:
+            expected.update(DDL)
         history = db.execute("SELECT version FROM migrations ORDER BY version").fetchall()
         if actual != expected or history != [(v,) for v in range(1, version + 1)]:
             raise StorageError("STORAGE_SCHEMA")
@@ -302,7 +310,13 @@ class SQLiteRepository:
             db.execute("INSERT INTO migrations VALUES(3,?)", (_now(),))
             db.execute("PRAGMA user_version=3")
 
-    def _append(self, run, kind, at=None):
+        if version < 4:
+            for statement in DDL:
+                db.execute(statement)
+            db.execute("INSERT INTO migrations VALUES(4,?)", (_now(),))
+            db.execute("PRAGMA user_version=4")
+
+    def _append(self, run, kind, at=None, *, metadata=None):
         db = self._db
         head = db.execute("SELECT seq,digest FROM head").fetchone()
         if not head:
@@ -310,10 +324,11 @@ class SQLiteRepository:
         seq, prev = head
         seq += 1
         at = at or _now()
-        binding = db.execute(_BINDING, (run,)).fetchone() if run else None
+        binding = db.execute(_BINDING, (run,)).fetchone() if run else metadata
         digest = _digest(seq, run, kind, at, prev, binding)
         db.execute("INSERT INTO audit VALUES(?,?,?,?,?,?)", (seq, run, kind, at, prev, digest))
         db.execute("UPDATE head SET seq=?,digest=?", (seq, digest))
+        return seq
 
     def _verify(self, *, upgrading=False):
         db = self._db
@@ -326,6 +341,7 @@ class SQLiteRepository:
         delivery_times = {}
         deliveries = {}
         bindings = {}
+        schedule_rows = {} if upgrading else evidence(db)
         for n, run, kind, at, link, digest in db.execute("SELECT * FROM audit ORDER BY seq"):
             if run and run not in bindings:
                 bindings[run] = db.execute(_BINDING, (run,)).fetchone()
@@ -334,7 +350,10 @@ class SQLiteRepository:
             if (
                 n != seq + 1
                 or link != prev
-                or digest != _digest(n, run, kind, at, prev, bindings.get(run))
+                or digest
+                != _digest(
+                    n, run, kind, at, prev, bindings.get(run) if run else schedule_rows.pop(n, None)
+                )
             ):
                 raise StorageError("STORAGE_INTEGRITY")
             seq, prev = n, digest
@@ -355,9 +374,11 @@ class SQLiteRepository:
             if kind in _DELIVERIES:
                 deliveries[run] = _DELIVERIES[kind]
                 delivery_times[run] = at
-        if next(transitions, None) is not None or db.execute(
-            "SELECT seq,digest FROM head"
-        ).fetchone() != (seq, prev):
+        if (
+            schedule_rows
+            or next(transitions, None) is not None
+            or db.execute("SELECT seq,digest FROM head").fetchone() != (seq, prev)
+        ):
             raise StorageError("STORAGE_INTEGRITY")
         for run, status, mission, delivery, ended, delivered_at in db.execute("""
              SELECT a.run,a.status,m.status,d.status,a.ended,d.at FROM attempts a
@@ -408,9 +429,11 @@ class SQLiteRepository:
             (run, old, status, at),
         )
         self._append(run, status, at)
+        if status not in _LEGAL:
+            self.journal.terminal(mission, status, at)
         return at
 
-    def admit(self, mission_id, run_id, agent, principal, policy, profile, key):
+    def admit(self, mission_id, run_id, agent, principal, policy, profile, key, claim=None):
         if (
             not all(map(_identifier, (mission_id, run_id, key)))
             or agent not in _AGENTS
@@ -419,7 +442,10 @@ class SQLiteRepository:
             or profile not in _PROFILES
         ):
             raise StorageError("INVALID_ADMISSION")
-        with self._transaction() as db:
+        with self._transaction(scheduling=claim is not None) as db:
+            if claim is not None:
+                self._verify()
+            self.journal.validate(claim, key, agent, principal, profile)
             previous = db.execute(
                 """SELECT agent,principal,policy,profile FROM missions m
                 JOIN idempotency i ON i.mission=m.id WHERE i.key=?""",
@@ -446,7 +472,11 @@ class SQLiteRepository:
                 )
                 self._append(run_id, "CREATED", at)
                 self._move(run_id, "ADMITTED")
+                if claim is not None:
+                    self.journal.step(claim.occurrence, "ADMITTED", mission=mission_id)
                 self._move(run_id, "RUNNING")
+                if claim is not None and self.journal.stopping.is_set():
+                    raise StorageError("SHUTTING_DOWN")
         if previous:
             raise StorageError(reason)
 
