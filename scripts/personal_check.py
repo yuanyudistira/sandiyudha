@@ -12,6 +12,7 @@ from personal_holdout import CASES
 from sandiyudha.agents.review import catalog
 from sandiyudha.personal.command import Console, Denied
 from sandiyudha.personal.daily import Daily
+from sandiyudha.personal.desktop import Workspace
 from sandiyudha.personal.extract import Rejected, extract
 from sandiyudha.personal.feeds import run_feed
 from sandiyudha.personal.manual import review
@@ -86,6 +87,13 @@ def run():
     if console.run(operator, mission).state != "COMPLETED":
         raise AssertionError("MISSION")
     console.kill()
+    view = Workspace()
+    if "RECOMMEND DENIAL" not in view.assess("request priv for 5 hours"):
+        raise AssertionError("WORKSPACE")
+    view.submit("calendar")
+    if "M1" not in view.run():
+        raise AssertionError("WORKSPACE")
+    view.close()
     for invalid in ("vpn canary@example.invalid", "vpn 0", "vpn 2 2 2"):
         try:
             extract(invalid)
