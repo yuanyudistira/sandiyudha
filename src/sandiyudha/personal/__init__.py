@@ -1,0 +1,1 @@
+"""Restricted synthetic personal assistant."""

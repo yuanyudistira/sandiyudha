@@ -1,0 +1,22 @@
+name: Personal assistant regression
+on:
+  push:
+    branches: ['feat/f3b*', 'feat/f3c-*', 'feat/f3d-*', 'feat/f35-*', 'feat/f4-*', 'feat/f5-*', 'review/f3-f5-consolidated']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca
+        with:
+          version: "0.7.12"
+      - run: uv sync --locked --extra dev --no-editable --python 3.12
+      - run: uv run --no-sync python -B scripts/forward_review.py
+      - run: uv run --no-sync python -I -B scripts/personal_check.py
