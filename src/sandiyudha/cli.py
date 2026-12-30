@@ -376,7 +376,7 @@ def main() -> None:
 
     parser = HostParser(
         prog="sandiyudha",
-        description="SandiYudha â€” Secure Personal Agentic AI Platform",
+        description="SandiYudha — Secure Personal Agentic AI Platform",
     )
 
     parser.add_argument(

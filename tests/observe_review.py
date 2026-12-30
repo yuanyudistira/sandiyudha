@@ -21,7 +21,7 @@ def observe(root, tracer, args, expected):
         proc = subprocess.run(  # noqa: S603
             [
                 tracer,
-                "-f",
+                "-ff",
                 "-qq",
                 "-s",
                 "120",
@@ -48,13 +48,20 @@ def observe(root, tracer, args, expected):
     finally:
         os.close(slave)
         os.close(master)
-    lines = trace.read_text().splitlines()
-    trace.unlink()
-    require(lines and "execve(" in lines[0] and "exit_group(" in lines[-1])
-    require(not any("unfinished" in line or "resumed>" in line for line in lines))
+    # A per-PID stream avoids interleaving a blocking parent wait with child events.
+    streams = []
+    for path in sorted(root.glob("trace.*")):
+        require(path.suffix[1:].isdigit())
+        records = path.read_text().splitlines()
+        require(records and "exit_group(" in records[-1])
+        require(not any("unfinished" in line or "resumed>" in line for line in records))
+        streams.append(records)
+        path.unlink()
+    require(streams and streams[0][0].startswith("execve("))
+    lines = [line for stream in streams for line in stream]
     hits = []
     for line in lines[1:]:
-        match = re.match(r"\s*\d+\s+(\w+)\(", line)
+        match = re.match(r"(\w+)\(", line)
         if not match:
             require("--- SIG" in line)
             continue
