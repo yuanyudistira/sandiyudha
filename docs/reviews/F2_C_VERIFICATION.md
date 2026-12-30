@@ -1,10 +1,10 @@
-# F2-C acceptance readiness report
+# F2-C verification and merge readiness
 
-**Ready for final review within the synthetic boundary.** The independent reviewer accepted the architecture in principle and found no critical or high-severity blocker in scope. Formal acceptance and Product Owner merge authorization are both pending. The [decision record](../architecture/F2_C_ACCEPTANCE.md) carries the limitations and inherited controls.
+**Architecture accepted for restricted synthetic execution.** Product Owner merge authorization remains pending. The [decision record](../architecture/F2_C_ACCEPTANCE.md) preserves the inherited controls and residual risks.
 
 ## Evidence provenance
 
-The reviewer independently confirmed the following GitHub results for `5813aaf3cb4b26b4a3256e22fd76fc190a3dc059` on `feat/f2c-human-approval-governance`. These results apply to the reviewed implementation. This documentation pass did not rerun CI.
+The reviewer independently confirmed the following GitHub results for `5813aaf3cb4b26b4a3256e22fd76fc190a3dc059` on `feat/f2c-human-approval-governance`. All 14 mandatory implementation jobs passed.
 
 | Workflow | Result | Coverage |
 | --- | --- | --- |
@@ -32,4 +32,6 @@ The reviewer confirmed unchanged main branches at review time.
 | SandiYudha | `9c202d9bcf94d91e7372a18b90e52d62aecfbe07` |
 | SandiRaksa | `f10aee6603b29a872f095dad5259c6aa8de9d824` |
 
-The proposed documentation diff covers this report, the decision record, milestone, ADR 0013 and roadmap only. No implementation or dependency changes are proposed. The next decisions are formal acceptance of the restricted scope and separate Product Owner authorization to merge.
+## Final documentation review
+
+The reviewer independently verified [Main CI](https://github.com/yuanyudistira/sandiyudha/actions/runs/52677469082) for documentation commit `fd6dd2621a4b79eadf79d65b8bc21accd2c5c342`. All eight jobs passed. The five-file diff covered this report, the decision record, milestone, ADR 0013 and roadmap. Implementation, tests, dependencies and SQLite schema v5 remained unchanged. The final review found no new blocking documentation issues.

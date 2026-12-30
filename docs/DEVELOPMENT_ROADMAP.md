@@ -6,7 +6,7 @@
 |-----------|-------|--------|-----------|
 | **F0** | Foundation & Architecture | ✅ Delivered | Mock demo, tests pass |
 | **F1** | Model & Privacy Integration | F1-B2 accepted for synthetic execution | Protected loopback only |
-| **F2** | Runtime & Governance | F2-A and F2-B accepted for synthetic execution. F2-C accepted in principle | Recovery, scheduling and security audit |
+| **F2** | Runtime & Governance | F2-A through F2-C accepted for restricted synthetic execution. F2-C merge pending | Recovery, scheduling and security audit |
 | **F3** | First Vertical Slice | Planned | Human-reviewed output |
 | **F3.5** | Secure Mobile Command | Planned | Remote access tests |
 | **F4** | Experience & Distribution | Planned | Fresh laptop pilot |
@@ -73,7 +73,7 @@
 |---|---|---|
 | [F2-A](milestones/F2_A.md) | Durable Runtime and Recovery | Accepted for synthetic execution |
 | [F2-B](milestones/F2_B.md) | Scheduler and Execution Coordination | Accepted for synthetic execution |
-| [F2-C](milestones/F2_C.md) | Human Approval and Governance | [Architecture accepted in principle](architecture/F2_C_ACCEPTANCE.md) for synthetic execution. Formal acceptance and Product Owner merge authorization pending |
+| [F2-C](milestones/F2_C.md) | Human Approval and Governance | [Architecture accepted](architecture/F2_C_ACCEPTANCE.md) for restricted synthetic execution. Product Owner merge authorization pending |
 | F2-D | Credential and Session Broker | Deferred |
 | F2.1 | Multi-Source Knowledge and Retrieval | Deferred |
 | F2.2 | Deep Research Agent | Deferred |

@@ -1,6 +1,6 @@
 # F2-C architecture review record
 
-**Accepted in principle for restricted synthetic execution.** Independent review of [5813aaf3cb4b26b4a3256e22fd76fc190a3dc059](https://github.com/yuanyudistira/sandiyudha/commit/5813aaf3cb4b26b4a3256e22fd76fc190a3dc059) identified no critical or high-severity blocking architectural defect within this boundary. Formal acceptance and Product Owner authorization to merge remain separate pending decisions.
+**Architecture accepted for restricted synthetic execution.** Independent review of [5813aaf3cb4b26b4a3256e22fd76fc190a3dc059](https://github.com/yuanyudistira/sandiyudha/commit/5813aaf3cb4b26b4a3256e22fd76fc190a3dc059) identified no critical or high-severity blocking architectural defect within this boundary. The final review also accepted [documentation revision fd6dd2621a4b79eadf79d65b8bc21accd2c5c342](https://github.com/yuanyudistira/sandiyudha/commit/fd6dd2621a4b79eadf79d65b8bc21accd2c5c342) with no new blocking findings. Product Owner merge authorization remains pending.
 
 ## Scope of the decision
 
@@ -25,4 +25,4 @@ All [F2-A](F2_A_ACCEPTANCE.md) and [F2-B](F2_B_ACCEPTANCE.md) requirements remai
 - Credential and key custody and automated Windows ACL verification and enforcement remain deferred. Existing private storage prerequisites still apply.
 - Independent verification of the CI SDK artifact bytes remains incomplete following HTTP 403. See the [verification report](../reviews/F2_C_VERIFICATION.md).
 
-[ADR 0013](../adr/0013-action-bound-approval.md) is ready for a formal decision. The [milestone](../milestones/F2_C.md) records the behavioral evidence.
+[ADR 0013](../adr/0013-action-bound-approval.md) is accepted within this scope. The [milestone](../milestones/F2_C.md) records the behavioral evidence.

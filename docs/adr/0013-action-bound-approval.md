@@ -1,6 +1,6 @@
 # ADR 0013 · Separate proposal and single-use execution
 
-**Proposed for formal acceptance.** [Independent review](../architecture/F2_C_ACCEPTANCE.md) accepted the design in principle for restricted synthetic execution. Formal acceptance and Product Owner merge authorization remain pending. The [verification report](../reviews/F2_C_VERIFICATION.md) records the reviewed revision and evidence limits.
+**Accepted for restricted synthetic execution.** The [formal decision](../architecture/F2_C_ACCEPTANCE.md) preserves the inherited controls and residual risks. Product Owner merge authorization remains pending. The [verification report](../reviews/F2_C_VERIFICATION.md) records the accepted revisions and evidence limits.
 
 Waiting inside an admitted run would preserve expired execution authority and block the scheduler. Finish the proposing mission and project waiting from append-only SQLite v5 events. Require a separate local operator decision bound to canonical schema 1 and a separate explicit MissionService admission. Commit consumption with admission. Check the linked claim again in the Integration Gateway. Keep conservative outcome evidence separate from decision state.
 
