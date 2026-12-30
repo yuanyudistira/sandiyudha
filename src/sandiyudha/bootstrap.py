@@ -293,3 +293,27 @@ def compose(
         mission_service=mission_service,
         status_projector=status_projector,
     )
+
+
+def compose_review() -> MissionService:
+    """One local review command. Never load ambient model or persistence configuration."""
+    from sandiyudha.agents.review.agent import ManualApprovalReviewAgent
+    from sandiyudha.contracts.review import AGENT_ID, PROFILE
+    from sandiyudha.runtime.review import ReviewAudit
+
+    registry = AgentRegistry()
+    registry.register(ManualApprovalReviewAgent(), trust_level=TrustLevel.BUILTIN)
+    return MissionService(
+        policy=Policy(
+            config={
+                "allowed_agents": {AGENT_ID},
+                "allowed_models": set(),
+                "allowed_capabilities": {AGENT_ID: set()},
+            }
+        ),
+        registry=registry,
+        evaluator=Evaluator(),
+        audit_log=ReviewAudit(max_events=32),
+        run_registry=ActiveRunRegistry(),
+        profile=PROFILE,
+    )

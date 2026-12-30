@@ -16,33 +16,16 @@ Build a secure, local-first, privacy-preserving, extensible personal agentic AI 
 - Build Personal
 - Secure by Design
 - Scale When Needed
+- Deliver measurable user value early, without weakening security boundaries.
 
-## Current Status: F0 Foundation
+## Current development status
 
-**Version:** 0.1.0 (Development Foundation)
+The [inherited F2-C baseline](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9) covers restricted synthetic execution. The CLI demo uses mocks. The protected synthetic model path and local governance fixture have separate, limited acceptance scopes.
 
-This is the F0 milestone — establishing the architectural foundation. The system operates in **mock mode only** without external model calls or production integrations.
+- **Track A** is paused at the [F2-D0 Phase 2.2 security checkpoint](docs/security/F2_D0_RISK_REGISTER.md). Windows native qualification and application enforcement are on HOLD. F2-D1 is NO-GO.
+- **Track B** has an accepted [Manual Approval Review Agent](docs/milestones/F3_A.md) prototype for 36 synthetic cases. It provides advice only. Run `uv run sandiyudha review list` and `uv run sandiyudha review run C03` in an approved interactive terminal. Only fixed synthetic examples are accepted. See the [quick start](docs/specifications/F3_A/OPERATOR.md) and [verification evidence](docs/specifications/F3_A/VERIFICATION.md). The [acceptance record](docs/architecture/F3_A_ACCEPTANCE.md) covers automated evaluation. Human evaluation is deferred. Usability and time savings remain unmeasured.
 
-### What's Implemented
-
-- ✅ Seven logical architectural pillars
-- ✅ Typed Pydantic contracts
-- ✅ Policy-aware model and tool gateways
-- ✅ Bounded agent execution runtime
-- ✅ Metadata-only audit logging
-- ✅ Mock model and privacy gates
-- ✅ Demo reference agent
-- ✅ Working CLI
-
-### What's Deferred
-
-- ⏳ LiteLLM Proxy integration (F1)
-- ⏳ SandiRaksa Privacy SDK (F1)
-- ⏳ Durable state storage (F2)
-- ⏳ Local credential store (F2)
-- ⏳ Local HTTP API (F3)
-- ⏳ Mobile remote access (F3.5)
-- ⏳ Desktop UI (F4)
+There is no production activation, live connector or permission to process real data.
 
 ## Quick Start
 
@@ -128,7 +111,7 @@ SandiYudha is designed with security-by-default principles:
 - **Fail closed** — Security failures reject rather than bypass
 - **Least privilege** — Capabilities granted by host, not requested by agent
 - **Metadata-only audit** — No raw payloads in logs
-- **No external calls in F0** — Mock mode only
+- **Restricted execution** — Only accepted synthetic paths within their specific boundaries. No external inference or production access.
 
 See [SECURITY.md](SECURITY.md) for security policy and architecture.
 
@@ -154,16 +137,7 @@ sandiyudha/
 
 ## Development Roadmap
 
-| Milestone | Scope | Status |
-|-----------|-------|--------|
-| F0 | Foundation & Architecture | ✅ Current |
-| F1 | Model & Privacy Integration | Planned |
-| F2 | Runtime & Governance | Planned |
-| F3 | First Vertical Slice | Planned |
-| F3.5 | Secure Mobile Command | Planned |
-| F4 | Experience & Distribution | Planned |
-
-See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for details.
+Start with [development status](docs/DEVELOPMENT_STATUS.md) for the current authorization and [product roadmap](docs/PRODUCT_ROADMAP.md) for the progression from manual assistance to a digital workforce. See [MVP evaluation](docs/MVP_STRATEGY.md), [engineering roadmap](docs/DEVELOPMENT_ROADMAP.md) and [developer workflow](docs/DEVELOPER_WORKFLOW.md).
 
 ## Contributing
 

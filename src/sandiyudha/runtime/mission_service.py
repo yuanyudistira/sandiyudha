@@ -35,6 +35,7 @@ from sandiyudha.governance.limits import LimitEnforcer, LimitExceeded, Limits
 from sandiyudha.governance.policy import PolicyDenied
 from sandiyudha.knowledge.durable import StorageError
 from sandiyudha.observability.evaluation import EvaluationResult
+from sandiyudha.runtime import review
 from sandiyudha.runtime.run_registry import (
     ActiveRun,
     ActiveRunRegistry,
@@ -252,9 +253,13 @@ class MissionService:
         _execution=None,
     ) -> MissionOutcome:
         """Count the entire synchronous call, including registration and final cleanup."""
+        if (self._profile == review.PROFILE or agent_id == review.AGENT_ID) and claim is not None:
+            raise MissionAdmissionError("REVIEW_UNAVAILABLE")
         with self._lifecycle:
             if self._closing or (self._stop_notice is not None and self._stop_notice.is_set()):
                 raise MissionAdmissionError("SHUTTING_DOWN")
+            if self._profile == review.PROFILE and self._executing:
+                raise MissionAdmissionError("WORKER_BUSY")
             if self._scheduled_id is not None or (
                 claim is not None and (self._executing or self._repository is None)
             ):
@@ -316,6 +321,17 @@ class MissionService:
         """
         start_time = time.monotonic()
 
+        if self._profile == review.PROFILE or agent_id == review.AGENT_ID:
+            try:
+                selector = review.admission(
+                    self, goal, agent_id, input_data, (limits, idempotency_key, claim, _execution)
+                )
+            except Exception:
+                raise MissionAdmissionError("REVIEW_UNAVAILABLE") from None
+            input_data = {"case_id": selector}
+            limits = ExecutionLimits(max_steps=1, timeout_seconds=5)
+        reviewing = self._profile == review.PROFILE
+        selected = input_data["case_id"] if reviewing else None
         # Create host-established principal
         principal = self._create_host_principal()
 
@@ -370,6 +386,12 @@ class MissionService:
 
             # Get granted capabilities from policy (not caller-supplied)
             granted_capabilities = self._policy.get_granted_capabilities(agent_id)
+
+            if reviewing:
+                try:
+                    review.registration(agent, manifest, granted_capabilities)
+                except ValueError:
+                    raise MissionAdmissionError("REVIEW_UNAVAILABLE") from None
 
             # F0-002/F0-003: Register active run with host-owned budget
             active_run = self._run_registry.register(
@@ -451,6 +473,8 @@ class MissionService:
                 result = repo.action_gate.dispatcher.dispatch_approved(context.run_id, _execution)
             else:
                 result = agent.execute(context, input_data)
+                if reviewing:
+                    result = review.validate(result, selected, active_run)
 
             # Phase 5: Post-execution limit check
             # F0-002: Check limits after execution (agent may have violated)
@@ -530,7 +554,19 @@ class MissionService:
                     else:
                         repo.finish(active_run.run_id, "SUCCEEDED")
                     admitted = False
-                self._transition_mission(mission, MissionStatus.SUCCEEDED)
+                if reviewing:
+                    limit_enforcer.check_all()
+                    with self._audit_log.provisional_completion(mission):
+                        self._audit_log.finish(
+                            mission.mission_id,
+                            context.run_id,
+                            int((time.monotonic() - start_time) * 1000),
+                            self._policy.version,
+                        )
+                        limit_enforcer.check_all()
+                        self._transition_mission(mission, MissionStatus.SUCCEEDED)
+                else:
+                    self._transition_mission(mission, MissionStatus.SUCCEEDED)
                 self._run_registry.complete(active_run.run_id, RunState.COMPLETED)
             elif result.status == AgentStatus.DENIED:
                 # F0-011: RUNNING->DENIED is invalid; this is a failure
@@ -560,9 +596,10 @@ class MissionService:
 
             # Log completion
             if result.status == AgentStatus.SUCCEEDED and evaluation.safety_passed:
-                self._audit_log.log_mission_completed(
-                    mission.mission_id, context.run_id, duration_ms, self._policy.version
-                )
+                if not reviewing:
+                    self._audit_log.log_mission_completed(
+                        mission.mission_id, context.run_id, duration_ms, self._policy.version
+                    )
             else:
                 self._audit_log.log_mission_failed(
                     mission.mission_id,
@@ -580,6 +617,20 @@ class MissionService:
                 context=context,
             )
 
+        except KeyboardInterrupt:
+            if (
+                reviewing
+                and active_run
+                and active_run.is_active()
+                and mission.can_transition_to(MissionStatus.CANCELLED)
+            ):
+                self._transition_mission(mission, MissionStatus.CANCELLED)
+                self._run_registry.complete(active_run.run_id, RunState.CANCELLED)
+                with suppress(Exception):
+                    self._audit_log.cancelled(
+                        mission.mission_id, active_run.run_id, self._policy.version
+                    )
+            raise
         except MissionAdmissionError:
             raise
         except PolicyDenied:
@@ -675,6 +726,8 @@ class MissionService:
             )
 
         except Exception:
+            if reviewing and mission.is_terminal():
+                raise MissionAdmissionError("REVIEW_UNAVAILABLE") from None
             duration_ms = int((time.monotonic() - start_time) * 1000)
             self._transition_mission(mission, MissionStatus.FAILED)
 
@@ -730,6 +783,8 @@ class MissionService:
                         with suppress(StorageError):
                             repo.finish(active_run.run_id, status)
             finally:
+                if reviewing and active_run:
+                    review.release_run(self._run_registry, active_run, mission.status)
                 self._audit_log.release_host_identity(
                     mission.mission_id,
                     active_run.run_id if active_run else "",
