@@ -323,11 +323,13 @@ class MissionService:
         """
         start_time = time.monotonic()
         personal = self._profile == "personal_v1"
-        if personal or agent_id.startswith("personal."):
+        if personal or (type(agent_id) is str and agent_id.startswith("personal.")):
+            from sandiyudha.personal.host import Guard
+
             guard = self._personal_guard
             if (
                 not personal
-                or guard is None
+                or type(guard) is not Guard
                 or self._repository is not None
                 or self._reversible_policy is not None
                 or self._local_sink is not None
@@ -505,6 +507,8 @@ class MissionService:
             try:
                 limit_enforcer.check_all()
             except LimitExceeded as e:
+                if personal:
+                    raise
                 # Limit exceeded during/after execution
                 # Override any success claim
                 result = AgentResult(
@@ -656,6 +660,12 @@ class MissionService:
                     )
             raise
         except MissionAdmissionError:
+            if personal and active_run and not mission.is_terminal():
+                self._transition_mission(mission, MissionStatus.FAILED)
+                self._run_registry.complete(active_run.run_id, RunState.FAILED)
+                self._audit_log.log_mission_failed(
+                    mission.mission_id, active_run.run_id, "EXECUTION_ERROR", self._policy.version
+                )
             raise
         except PolicyDenied:
             if repo is not None:
@@ -702,6 +712,8 @@ class MissionService:
             )
 
         except LimitExceeded as e:
+            if personal and mission.is_terminal():
+                raise MissionAdmissionError("PERSONAL_UNAVAILABLE") from None
             if (
                 personal
                 and e.limit_type == "CANCELLED"

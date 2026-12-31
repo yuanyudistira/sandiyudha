@@ -8,9 +8,7 @@ from sandiyudha.contracts.tool import ToolRequest, ToolStatus
 from sandiyudha.governance.policy import Policy
 from sandiyudha.integrations.tools import MockToolDispatcher
 from sandiyudha.personal.extract import Rejected
-from sandiyudha.personal.manual import Advice, assess_text, parse
-
-from .extract import Facts, evaluate
+from sandiyudha.personal.manual import Advice, assess_text
 
 FEEDS = {
     "email": (("E1", "pending"), ("E2", "meeting"), ("E3", "notice")),
@@ -116,24 +114,9 @@ def project(key, row, position, advice=None):
     if key == "approval":
         if type(advice) is not Advice:
             raise Rejected()
-        category, values, claimed, offsets = parse(REQUESTS[label])
-        facts = Facts(category, int(values["hours"]), None, (("category", 0), ("hours", 1)))
-        result = evaluate(facts)
-        from .manual import draft_for
+        from .manual import verify_advice
 
-        if advice.draft != draft_for(result["disposition"], result["missing"]):
-            raise Rejected()
-        if (
-            advice.facts != facts
-            or advice.evidence != offsets
-            or advice.claimed != claimed
-            or advice.details
-            or advice.missing != result["missing"]
-            or advice.risks != result["risks"]
-            or advice.disposition != result["disposition"]
-            or advice.findings != tuple((x["code"], x["source"]) for x in result["findings"])
-        ):
-            raise Rejected()
+        verify_advice(REQUESTS[label], advice)
         return Finding(key, record, label, advice.disposition, advice.missing, advice)
     return Finding(key, record, label, allowed[label])
 

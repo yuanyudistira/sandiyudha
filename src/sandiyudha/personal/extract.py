@@ -58,17 +58,22 @@ def validate(raw, words):
     if type(raw) is not str or len(raw) > 1024:
         raise Rejected()
     offsets = decode(raw.encode("ascii"), 1024)
+    facts = ground(words)
+    if (
+        type(offsets) is not dict
+        or any(type(i) is not int for i in offsets.values())
+        or offsets != dict(facts.sources)
+    ):
+        raise Rejected()
+    return facts
+
+
+def ground(words):
     expected = {"category": 0}
     if len(words) > 1:
         expected["hours"] = 1
     if len(words) > 2:
         expected["expiry"] = 2
-    if (
-        type(offsets) is not dict
-        or any(type(i) is not int for i in offsets.values())
-        or offsets != expected
-    ):
-        raise Rejected()
     return Facts(
         words[0],
         int(words[1]) if len(words) > 1 else None,
@@ -116,7 +121,7 @@ def invoke(text, facade, context):
     from .host import authorized_model
 
     words = admit(text)
-    authorized_model(context, facade)
+    authorized_model(context, facade, words)
     request = ModelRequest(
         model_alias="mock",
         purpose="synthetic_extraction",

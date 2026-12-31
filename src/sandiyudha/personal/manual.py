@@ -111,14 +111,25 @@ def review(text, *, protected=False, cancel=None):
     return Host(cancel, protected=protected).execute(MANUAL, text)
 
 
-def assess_text(text, facade, context):
-    category, values, claimed, offsets = parse(text)
+def projection(text):
+    category, values, _, _ = parse(text)
     tokens = [category]
     if "hours" in values:
         tokens.append(values["hours"])
         if "expiry" in values:
             tokens.append(values["expiry"])
-    facts = invoke(" ".join(tokens), facade, context)
+    return " ".join(tokens)
+
+
+def assess_text(text, facade, context):
+    facts = invoke(projection(text), facade, context)
+    return render(text, facts)
+
+
+def render(text, facts):
+    category, values, claimed, offsets = parse(text)
+    if facts.category != category:
+        raise Rejected()
     if "hours" not in values and "expiry" in values:
         facts = Facts(category, None, int(values["expiry"]), (("category", 0),))
     details = {key: values[key] for key in VALUES if key in values}
@@ -131,13 +142,22 @@ def assess_text(text, facade, context):
         facts,
         offsets,
         tuple(details.items()),
-        tuple(missing),
+        missing,
         risks,
         disposition,
         draft,
         claimed,
         tuple((f["code"], f["source"]) for f in result["findings"]),
     )
+
+
+def verify_advice(text, advice):
+    from .extract import admit, ground
+
+    words = admit(projection(text))
+    expected = ground(words)
+    if type(advice) is not Advice or advice != render(text, expected):
+        raise Rejected()
 
 
 def draft_for(disposition, missing):

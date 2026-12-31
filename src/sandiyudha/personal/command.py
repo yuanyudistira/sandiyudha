@@ -128,7 +128,9 @@ class Console:
             if mission.status.state not in ("PENDING", "RUNNING"):
                 raise Denied()
             mission.stop.set()
-            mission.status = Status("CANCELLED")
+            mission.status = Status(
+                "CANCELLING" if mission.status.state == "RUNNING" else "CANCELLED"
+            )
 
     def run(self, token, key, *, signal=None, protected=False):
         with self.lock:
@@ -156,7 +158,7 @@ class Console:
             raise Denied() from None
         finally:
             with self.lock:
-                if mission.status.state == "RUNNING":
+                if mission.status.state in ("RUNNING", "CANCELLING"):
                     mission.status = Status("CANCELLED" if mission.stop.is_set() else "FAILED")
 
 
@@ -177,7 +179,7 @@ def window(root):
     choice.current(0)
     choice.grid(row=1, column=0, padx=16, sticky="ew")
     state = tk.StringVar(value="Ready")
-    ttk.Label(root, text="Closed vocabulary  ·  Mock only", anchor="center").grid(
+    ttk.Label(root, text="Closed vocabulary  ·  Mock  ·  Inference blocked", anchor="center").grid(
         row=6, column=0, pady=6
     )
     ttk.Label(root, textvariable=state).grid(row=3, column=0, pady=10)

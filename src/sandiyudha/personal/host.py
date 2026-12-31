@@ -68,6 +68,7 @@ class Guard:
         self.ticket = object()
         self.output = None
         self.facade = None
+        self.inputs = ()
 
     def check(self):
         if _ACTIVE.get() is not self.host or self.host.stop.is_set():
@@ -169,6 +170,15 @@ class Guard:
         expected = self.host.expected(run.agent_id)
         if (run.tool_operations, run.model_operations) != expected:
             raise Rejected()
+        if run.agent_id == MANUAL:
+            from .manual import verify_advice
+
+            verify_advice(self.agent.payload, self.output)
+        elif run.agent_id == AGENT:
+            from .extract import Facts, admit, ground
+
+            if type(self.output) is not Facts or self.output != ground(admit(self.inputs[0])):
+                raise Rejected()
         if run.agent_id == ROOT:
             if len(self.host.children) != MAX_CHILDREN or self.host.reserved != MAX_OPERATIONS:
                 raise Rejected()
@@ -346,6 +356,9 @@ class Host:
             dispatcher = ReadDispatcher(feed, policy, audit, runs)
             agent = ReviewAgent(key, dispatcher, self.stop, facade)
         guard = Guard(self, agent, limits, grants, parent)
+        guard.inputs = _expected_inputs(agent_id, payload)
+        if len(guard.inputs) != models:
+            raise Rejected()
         agent.guard = guard
         if parent is None:
             self.root = guard
@@ -390,6 +403,7 @@ class Host:
             guard.run = None
             guard.service = None
             guard.facade = None
+            guard.inputs = ()
             self.current = parent
 
 
@@ -418,7 +432,23 @@ class Extraction:
         return self.guard.deliver(context, result)
 
 
-def authorized_model(context, facade):
+def _expected_inputs(agent_id, payload):
+    """Host derives adapter input before exposing an agent to its context."""
+    from .extract import admit
+    from .manual import projection
+
+    if agent_id == AGENT:
+        return (" ".join(admit(payload)),)
+    if agent_id == MANUAL:
+        return (projection(payload),)
+    if agent_id == "personal.approval":
+        from .feeds import FEEDS, REQUESTS
+
+        return tuple(projection(REQUESTS[label]) for _, label in FEEDS["approval"])
+    return ()
+
+
+def authorized_model(context, facade, words):
     host = _ACTIVE.get()
     if host is None:
         raise Rejected()
@@ -426,5 +456,6 @@ def authorized_model(context, facade):
     if guard is None or guard.facade is not facade or facade is None:
         raise Rejected()
     guard.require(context)
-    if guard.run.model_attempts >= host.expected(context.agent_id)[1]:
+    index = guard.run.model_attempts
+    if index >= len(guard.inputs) or " ".join(words) != guard.inputs[index]:
         raise Rejected()

@@ -83,6 +83,26 @@ def delay_test(root, owner, controls, path, compact, mode):
             release.set()
 
 
+def close_during_work():
+    root = tk.Tk()
+    view = desktop.window(root)[0]
+    started = Event()
+    release = Event()
+
+    def held(signal):
+        started.set()
+        release.wait(3)
+        return "LATE"
+
+    assert view.worker.start("Close test", held)
+    wait(root, started.is_set)
+    root.after(0, view.worker.close)
+    root.after(75, release.set)
+    root.mainloop()
+    assert view.closed and view.worker.thread is None and view.worker.stopped
+    print("Cooperative close drained the worker. No late output.")
+
+
 def exercise(path):
     root = tk.Tk()
     try:
@@ -138,3 +158,4 @@ if __name__ == "__main__":
     path = Path("docs/reviews/r1")
     path.mkdir(parents=True, exist_ok=True)
     exercise(path)
+    close_during_work()
