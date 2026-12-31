@@ -1,5 +1,6 @@
 """Foreground supervisor. Provider credentials are passed only to the isolated child."""
 
+import hashlib
 import json
 import re
 import secrets
@@ -22,8 +23,18 @@ def preflight():
     engine = privacy()
     for text in (SYSTEM, json.dumps(schema(), separators=(",", ":")), *TEXTS.values()):
         inspect_text(engine, text)
-    if len(set(hashes())) != 105:
+    digests = hashes()
+    if len(set(digests)) != 105:
         raise ValueError("APPROVAL")
+    batch = hashlib.sha256("".join(digests).encode()).hexdigest()
+    schema_hash = hashlib.sha256(
+        (SYSTEM + json.dumps(schema(), separators=(",", ":"))).encode()
+    ).hexdigest()
+    if (
+        batch != "37919140b679b07be755c0ae3576c75190e3cab0ac09e0fb0e2d4bb906449d06"
+        or schema_hash != "5bea894eec75e6d42544437cf2627599d583eeff57707bdcaf97b946df292e63"
+    ):
+        raise ValueError("UNAPPROVED_BATCH")
 
 
 def desktop(session=None):

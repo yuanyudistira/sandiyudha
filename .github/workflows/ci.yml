@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feat/*']
+    branches: [main, 'feat/*', 'review/oa1-oa4-consolidated']
   pull_request:
     branches: [main]
 

@@ -89,7 +89,8 @@ def main():
         assert request("/chat/completions", token, "POST", b"{}")[0] == 403
         print("Loopback PASS, authenticated readiness, admin, unknown and offline model denial")
         if sys.argv[1:] == ["offline"]:
-            input("Offline proxy ready. Press Enter to stop. ")
+            sys.stdout.flush()
+            sys.stdin.buffer.read(1)
     finally:
         stop(process)
 
