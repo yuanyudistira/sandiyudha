@@ -50,3 +50,17 @@ Textual missed the proposed visibility and p95 interaction targets. Warm and col
 ## Residual risks
 
 New cloud inference, authenticated enterprise probes, live Graph and Kiro, platform vault persistence and distribution signing remain disabled or unqualified. Settings currently cover generated lab credentials with fixed bindings. No claim of tenant SSO, arbitrary secure input, durable reuse, native process isolation or production suitability. Each increment requires independent acceptance and owner authorization. Track A remains paused.
+
+## Verification references
+
+Verified 16/16 jobs at `d1ab02f8ea6cf37060e408f89b879b1c2829fd6f`. [CI (8)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52952679437) · [SDK Integration (6)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52952704081) · [F3-A observation (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52952679364) · [Personal regression (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52952679378)
+
+Verified 16/16 jobs at `a2db703ba5d93a6494bf9b697ac54454f35ecae3`. [CI (8)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52953548064) · [SDK Integration (6)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52953581606) · [F3-A observation (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52953548100) · [Personal regression (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52953548135)
+
+Verified 16/16 jobs at `0319ecb1b66cc0b1c6dd067b662e3a8bcbcd0126`. [CI (8)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52954730791) · [SDK Integration (6)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52954730837) · [F3-A observation (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52954730859) · [Personal regression (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52954730816)
+
+Verified 16/16 jobs at `34e004932d5f71c9bc591c8eff171eeeb1ffc603`. [CI (8)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52955332966) · [SDK Integration (6)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52955333730) · [F3-A observation (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52955338821) · [Personal regression (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52955333018)
+
+Verified 16/16 jobs at `3ff770f41287a8cc7374dd8da40db8832e321f10`. [CI (8)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52955719905) · [SDK Integration (6)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52955720541) · [F3-A observation (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52955725938) · [Personal regression (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52955719929)
+
+Windows installed and reinstalled the CI wheel from the intake revision in a new temporary virtual environment. The offline connection inventory reported local readiness, restricted personal use and blocked enterprise and tool routes. The local release script produced provenance, a dependency inventory and checksums. The tested wheel SHA-256 was `937592dc50b67af3ed6e574c0450cb7399c8cd2a64161a6d3aa1e2781a568b14`. The distribution increment at `758f3ade8d80ea92a90738665ebb370b4050f434` passed 153 local OA and CLI checks and repository formatting. This wheel test used the preceding implementation. It does not verify a signed release or an upgrade across versions.
