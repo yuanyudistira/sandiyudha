@@ -1,0 +1,121 @@
+"""A single upstream POST per admitted request. The simulator never opens an upstream socket."""
+
+import json
+import ssl
+
+import httpx
+from ingress import MODEL, ROOT, unique
+
+
+class Transport:
+    def __init__(self, simulated):
+        self.simulated = simulated
+        self.expected = None
+        self.sent = False
+
+    def arm(self, body):
+        if self.expected is not None:
+            raise ValueError("BUSY")
+        self.expected = body
+        self.sent = False
+
+    def release(self):
+        self.expected = None
+
+    def install(self):
+        original = httpx.AsyncHTTPTransport.handle_async_request
+
+        async def guarded(transport, request):
+            if (
+                self.expected is None
+                or self.sent
+                or request.method != "POST"
+                or str(request.url) != "https://api.openai.com/v1/chat/completions"
+            ):
+                raise PermissionError("UPSTREAM")
+            body = json.loads(request.content, object_pairs_hook=unique)
+            if (
+                set(body)
+                - {
+                    "model",
+                    "messages",
+                    "max_tokens",
+                    "temperature",
+                    "stream",
+                    "store",
+                    "response_format",
+                }
+                or body.get("model") != MODEL.split("/")[1]
+                or body.get("messages") != self.expected["messages"]
+                or body.get("max_tokens") != 512
+                or body.get("response_format") != self.expected["response_format"]
+                or body.get("stream", False) is not False
+                or body.get("store", False) is not False
+                or body.get("temperature", 0) != 0
+            ):
+                raise PermissionError("UPSTREAM_BODY")
+            self.sent = True
+            if self.simulated:
+                fixture = json.loads((ROOT / "../../tests/unit/oa_oracle.json").read_text("utf8"))
+                cases = json.loads(
+                    (ROOT / "../../src/sandiyudha/operational/cases.json").read_text("utf8")
+                )
+                case = next(k for k, v in cases.items() if v == body["messages"][1]["content"])
+                expected = fixture[case]
+                response = json.dumps(
+                    {
+                        k: {"value": v, "quote": expected["quotes"].get(k)}
+                        for k, v in expected["facts"].items()
+                    },
+                    ensure_ascii=False,
+                )
+                return httpx.Response(
+                    200,
+                    json={
+                        "id": "fixture",
+                        "object": "chat.completion",
+                        "created": 1,
+                        "model": MODEL.split("/")[1],
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {"role": "assistant", "content": response},
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {
+                            "prompt_tokens": 900,
+                            "completion_tokens": 180,
+                            "total_tokens": 1080,
+                        },
+                    },
+                )
+            context = transport._pool._ssl_context
+            if (
+                not isinstance(context, ssl.SSLContext)
+                or context.verify_mode != ssl.CERT_REQUIRED
+                or not context.check_hostname
+            ):
+                raise PermissionError("TLS")
+            response = await original(transport, request)
+            try:
+                if (
+                    response.status_code != 200
+                    or int(response.headers.get("content-length", "0")) > 16384
+                ):
+                    raise ValueError("PROVIDER_RESPONSE")
+                data = bytearray()
+                async for item in response.aiter_bytes():
+                    data.extend(item)
+                    if len(data) > 16384:
+                        raise ValueError("PROVIDER_SIZE")
+                parsed = json.loads(data, object_pairs_hook=unique)
+                if parsed.get("model") != MODEL.split("/")[1]:
+                    raise ValueError("PROVIDER_MODEL")
+                return httpx.Response(
+                    200, content=bytes(data), headers={"content-type": "application/json"}
+                )
+            finally:
+                await response.aclose()
+
+        httpx.AsyncHTTPTransport.handle_async_request = guarded

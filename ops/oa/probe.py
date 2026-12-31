@@ -37,9 +37,9 @@ def request(path, token, method="GET", payload=None):
         connection.close()
 
 
-def start(payload):
+def start(payload, interpreter=sys.executable):
     process = subprocess.Popen(  # noqa: S603 - pinned interpreter and fixed server path
-        [sys.executable, "-B", "-E", "-s", str(ROOT / "boot.py")],
+        [interpreter, "-B", "-E", "-s", str(ROOT / "boot.py")],
         cwd=ROOT,
         env=env(),
         stdin=subprocess.PIPE,
@@ -47,8 +47,18 @@ def start(payload):
         stderr=subprocess.DEVNULL,
     )
     process.stdin.write(json.dumps(payload).encode() + b"\n")
-    process.stdin.close()
+    process.stdin.flush()
     return process
+
+
+def stop(process):
+    process.stdin.close()
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        process.terminate()
+        process.wait(timeout=5)
+        raise RuntimeError("SHUTDOWN") from None
 
 
 def wait_ready(process, token):
@@ -81,9 +91,7 @@ def main():
         if sys.argv[1:] == ["offline"]:
             input("Offline proxy ready. Press Enter to stop. ")
     finally:
-        if process.poll() is None:
-            process.terminate()
-        process.wait(timeout=5)
+        stop(process)
 
 
 if __name__ == "__main__":

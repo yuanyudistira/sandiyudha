@@ -139,7 +139,7 @@ class PersonalAdapter(LiteLLMProxyAdapter):
         return response
 
     def _parse_response(self, data, request):
-        if type(data) is not dict or data.get("model") != PERSONAL.upstream_model:
+        if type(data) is not dict or data.get("model") != PERSONAL.alias:
             raise AdapterResponseError("MODEL_MISMATCH")
         usage = data.get("usage")
         if type(usage) is not dict or not 1 <= usage.get("prompt_tokens", 0) <= 4096:

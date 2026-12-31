@@ -8,6 +8,7 @@ import os
 import secrets
 import socket
 import sys
+import threading
 
 import uvicorn
 from ingress import HOST, PORT, Budget, Ingress, config
@@ -48,7 +49,9 @@ async def main():
     online = envelope["mode"] == "personal"
     if set(envelope) != {"token", "mode", "key", "allow", "schema"} or len(token) != 64:
         raise ValueError("SESSION")
-    if envelope["mode"] not in ("personal", "offline") or (not online and envelope["key"]):
+    if envelope["mode"] not in ("personal", "offline", "simulated") or (
+        not online and envelope["key"]
+    ):
         raise ValueError("PROFILE")
     if online and (not envelope["key"] or not envelope["schema"] or not envelope["allow"]):
         raise ValueError("APPROVAL")
@@ -88,8 +91,12 @@ async def main():
         token,
         master,
         Budget(envelope["allow"]),
-        envelope["schema"] if online else None,
+        envelope["schema"] if envelope["mode"] != "offline" else None,
     )
+    from transport import Transport
+
+    application.transport = Transport(not online)
+    application.transport.install()
     server = uvicorn.Server(
         uvicorn.Config(
             application,
@@ -135,6 +142,12 @@ async def main():
         return all(checks)
 
     application.ready = settings_ok
+
+    def on_close():
+        sys.stdin.buffer.read(1)
+        server.should_exit = True
+
+    threading.Thread(target=on_close, daemon=True).start()
     await server.serve()
 
 

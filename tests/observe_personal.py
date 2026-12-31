@@ -57,6 +57,10 @@ def read_allowed(name, package):
         return (
             path.suffix == ".py"
             or path == package / "agents/review/policy.json"
+            or path
+            in {
+                package / "operational" / name for name in ("cases.json", "demo.json", "terms.json")
+            }
             or (path.suffix == ".pyc" and not path.exists())
         )
     if path.is_relative_to(Path(sys.prefix)):
@@ -210,6 +214,15 @@ def run(tracer, package, code, *, control=False):
 
 
 PROBES = {
+    "oa-admission": """from sandiyudha.operational.review import CASES, approve, hashes
+from sandiyudha.operational.mission import Session
+from sandiyudha.personal.extract import Rejected
+from threading import Event
+assert len(set(hashes()))==105
+assert approve(CASES['N001']).source==CASES['N001']
+try: Session('0'*64).assess(CASES['N001']+' changed',Event())
+except Rejected: pass
+else: raise AssertionError()""",
     "manual": """from sandiyudha.personal.manual import review
 assert review('minta vpn selama 2 jam').facts.hours==2""",
     "extraction": """from sandiyudha.personal.extract import extract

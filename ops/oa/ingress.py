@@ -103,6 +103,7 @@ class Ingress:
         self.budget = budget
         self.schema = schema
         self.ready = lambda: False
+        self.transport = None
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":
@@ -165,6 +166,7 @@ class Ingress:
             body["response_format"] = self.schema
             body["store"] = False
             body["stream"] = False
+            self.transport.arm(body)
             raw = json.dumps(body, ensure_ascii=False, allow_nan=False).encode()
             limited = {
                 **scope,
@@ -198,7 +200,7 @@ class Ingress:
 
             async with asyncio.timeout(24):
                 await self.app(limited, request, response)
-            if status != 200:
+            if status != 200 or not self.transport.sent:
                 return await reply(send, 502)
             await send(
                 {
@@ -214,4 +216,5 @@ class Ingress:
         except Exception:
             await reply(send, 502)
         finally:
+            self.transport.release()
             self.budget.busy = False

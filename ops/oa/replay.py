@@ -25,7 +25,7 @@ def response(name):
     )
     return json.dumps(
         {
-            "model": PERSONAL.upstream_model,
+            "model": PERSONAL.alias,
             "usage": {"prompt_tokens": 900, "completion_tokens": 180, "total_tokens": 1080},
             "choices": [
                 {"finish_reason": "stop", "message": {"role": "assistant", "content": content}}
