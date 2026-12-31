@@ -47,7 +47,7 @@ class Client:
 
 
 @pytest.fixture
-def lab():
+def lab(monkeypatch):
     client = Client()
     responses = {
         o.LIST: {"value": [{"id": "one", "subject": "Test"}]},
@@ -62,7 +62,23 @@ def lab():
         assert not opts["redirects"] and opts["timeout"] <= 15
         return 200, responses[url]
 
-    return o.Office(Desk(), client, get), client, responses, Event()
+    monkeypatch.setattr("sandiyudha.operational.office_transport.fixture", lambda: (client, get))
+    return o.Office(Desk()), client, responses, Event()
+
+
+def test_enrollment_and_service():
+    desk = Desk()
+    with pytest.raises(Rejected):
+        desk.connections.mailbox(desk, live=True)
+    with pytest.raises(TypeError):
+        o.Office(desk, Client(), lambda: None)
+    app = desk.connections.mailbox(desk)
+    stop = Event()
+    assert app.perform("connect", stop) == "SIMULATED"
+    handle = app.perform("list", stop)[0][0]
+    assert app.perform("body", stop, handle).startswith("Review email")
+    desk.close()
+    assert app.state == "DISCONNECTED"
 
 
 def test_reads(lab):

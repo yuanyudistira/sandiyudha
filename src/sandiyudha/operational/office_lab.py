@@ -22,12 +22,23 @@ def require(ok):
 
 
 class Office:
-    """Host supplies an isolated test public client and offline GET double only."""
+    """No activation path through caller-provided clients or HTTP callbacks."""
 
-    def __init__(self, desk, app, get, clock=monotonic):
+    def __init__(self, desk, *, live=False, clock=monotonic):
+        from . import office_transport as transport
+
+        self.profile = None
+        if live:
+            transport.authorize(transport.LIVE)
+            self.profile = transport.LIVE
+            self._app = None
+            from functools import partial
+
+            self._get = partial(transport.read, self.profile)
+        else:
+            self._app, self._get = transport.fixture()
         self.desk = desk
-        self._app = app
-        self._get = get
+
         self._clock = clock
         self._lock = Lock()
         self._epoch = 0
@@ -46,6 +57,8 @@ class Office:
             self._clear()
 
     def _clear(self):
+        if self._app is None:
+            return
         for account in self._app.get_accounts():
             self._app.remove_account(account)
 
@@ -57,7 +70,13 @@ class Office:
                 revision = self.desk.revision
             deadline = self._clock() + (120 if action == "connect" else 30)
 
+            from . import office_transport as transport
+
+            profile = self.profile or transport.Enrollment(TENANT, CLIENT, OID)
+
             def check():
+                if self.profile:
+                    transport.authorize(self.profile)
                 require(
                     epoch == self._epoch
                     and self.desk.active()
@@ -67,7 +86,10 @@ class Office:
                 )
 
             check()
-            require(self._app.client_id == CLIENT)
+            if self._app is None:
+                self._app = transport.public_client(self.profile)
+            check()
+            require(self._app.client_id == profile.client)
             if action == "connect":
                 require(self._account is None and not self._app.get_accounts())
                 result = self._app.acquire_token_interactive(
@@ -76,7 +98,12 @@ class Office:
                 claims = result["id_token_claims"]
                 require(
                     (claims["tid"], claims["oid"], claims["iss"], claims["aud"])
-                    == (TENANT, OID, ISSUER + "/v2.0", CLIENT)
+                    == (
+                        profile.tenant,
+                        profile.oid,
+                        "https://login.microsoftonline.com/" + profile.tenant + "/v2.0",
+                        profile.client,
+                    )
                 )
             else:
                 require(self._account is not None)
@@ -91,13 +118,15 @@ class Office:
                 and result["token_type"] == "Bearer"  # noqa: S105 - protocol type
                 and result["expires_in"] > 30
                 and set(result["scope"].split()) == set(SCOPES)
-                and result["access_token"] == "synthetic-only"  # noqa: S105 - deny real tokens
+                and type(result.get("access_token")) is str
+                and bool(result["access_token"])
+                and (self.profile is not None or result["access_token"] == "synthetic-only")  # noqa: S105
             )
             accounts = self._app.get_accounts()
             require(
                 len(accounts) == 1
-                and accounts[0]["local_account_id"] == OID
-                and accounts[0]["realm"] == TENANT
+                and accounts[0]["local_account_id"] == profile.oid
+                and accounts[0]["realm"] == profile.tenant
                 and accounts[0]["environment"] == "login.microsoftonline.com"
                 and (self._account is None or self._account == accounts[0])
             )
@@ -115,9 +144,9 @@ class Office:
                 require(status == 200 and type(data) is dict)
                 return data
 
-            require(fetch(ROOT + "?$select=id") == {"id": OID})
+            require(fetch(ROOT + "?$select=id") == {"id": profile.oid})
             ids = {}
-            output = "SIMULATED"
+            output = "CONNECTED" if self.profile else "SIMULATED"
             if action == "list":
                 rows = []
                 url = LIST
@@ -159,7 +188,7 @@ class Office:
                 )
             with self._lock:
                 check()
-                self.state = "SIMULATED"
+                self.state = "CONNECTED" if self.profile else "SIMULATED"
                 self._account = accounts[0].copy()
                 self._ids = ids
                 return output
