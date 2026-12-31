@@ -1,0 +1,7 @@
+# ACT-C v1 · IMPLEMENTED_GATED
+
+Desk → Office single-flight delegated client contract → fixture /me → inbox handles → one plain-text selection. Inert output only. No egress or model authority. Test doubles implement MSAL public-client methods. The separate PR #15 offline S256/invalid grant smoke is not proof of successful login. This candidate rejects every real bearer.
+
+Windows Python 3.12.13, pytest tests/unit/test_oa9c.py, 18 passed. Checks cover issuer, account and scope mismatches, reauth, stopped action, redirect-like continuation, denial, throttling, unsafe content and stale handle. No retry. Two pages of twenty at most, 32 KiB, 15s per GET. Continuations intentionally recognize only a fixture grammar. No enterprise enrollment or admin scope.
+
+Before qualification register a disposable tenant public desktop client, localhost redirect and one seeded test mailbox. Independently review [MSAL interactive PKCE and silent acquisition](https://learn.microsoft.com/en-us/entra/msal/python/getting-started/acquiring-tokens), delegated User.Read for /me and [Mail.Read for message content](https://learn.microsoft.com/en-us/graph/api/message-get?view=graph-rest-1.0), consent and CA. Require isolated in-memory cache and independently confined transport. Verify cancel during browser login, consent denial, concurrent refresh, service pagination, local advisory, logout and reauth. Cache removal cannot revoke browser sessions. No persistence until separate cache review. No live tenant, SDK success flow, mailbox or administrative read qualified.
