@@ -39,6 +39,18 @@ def provenance():
 
 def read_allowed(name, package):
     path = Path(name)
+    # uv's loader probes shared libraries through the interpreter's bin/../lib.
+    loader = str(Path(sys.base_prefix) / "bin") + "/../lib/"
+    if name.startswith(loader) and re.fullmatch(r"lib[a-z0-9_]+\.so(?:\.\d+)*", path.name):
+        relative = Path(name[len(loader) :])
+        return ".." not in relative.parts and (
+            len(relative.parts) == 1
+            or (
+                len(relative.parts) == 3
+                and relative.parts[0] == "glibc-hwcaps"
+                and relative.parts[1] in {"x86-64-v2", "x86-64-v3", "x86-64-v4"}
+            )
+        )
     if not path.is_absolute() or ".." in path.parts:
         return False
     if path.is_relative_to(package):
@@ -59,6 +71,7 @@ def read_allowed(name, package):
         "/proc/self/exe",
         "/dev/urandom",
         "/usr/lib/locale/locale-archive",
+        "/usr/share/locale/locale.alias",
         "/usr/lib/locale/C.utf8/LC_CTYPE",
         "/usr/share/zoneinfo/UTC",
         "/usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache",
@@ -163,7 +176,7 @@ def run(tracer, package, code, *, control=False):
             require((root / "marker").read_bytes() == b"x")
         else:
             if hits:
-                print("Unexpected operations", hits[:10])
+                print("Unexpected operations", list(dict.fromkeys(hits))[:20])
             require(not hits and len(list(root.iterdir())) == 1)
         return count
 
