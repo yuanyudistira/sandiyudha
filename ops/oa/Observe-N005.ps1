@@ -49,7 +49,7 @@ try {
         }
         if ($pending.IsCompleted) { break }
         Start-Sleep -Milliseconds 100
-    } while ($samples -lt 200)
+    } while ($true)
     [Console]::WriteLine("SAMPLES $samples HTTPS $upstream")
 } catch {
     $reason = switch ($_.Exception.Message) {

@@ -10,7 +10,7 @@ class ReviewFailure(str):
 
 
 class Worker:
-    def __init__(self, root, status, display, on_stop):
+    def __init__(self, root, status, display, on_stop, *, expiry_ms=300000):
         self.root = root
         self.status = status
         self.display = display
@@ -22,7 +22,7 @@ class Worker:
         self.closing = None
         self.kind = None
         self.timer = None
-        self.expiry = root.after(300000, self.stop)
+        self.expiry = root.after(expiry_ms, self.stop) if expiry_ms is not None else None
         self.schedule = None
 
     def start(self, label, work):
@@ -63,7 +63,8 @@ class Worker:
         if self.stopped:
             return
         self.stopped = True
-        self.root.after_cancel(self.expiry)
+        if self.expiry is not None:
+            self.root.after_cancel(self.expiry)
         if self.schedule is not None:
             self.root.after_cancel(self.schedule)
         if self.signal:

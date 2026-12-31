@@ -2,8 +2,10 @@
 
 import re
 from dataclasses import dataclass
+from threading import Event
 
 from sandiyudha.personal.extract import Rejected
+from sandiyudha.personal.manual import review
 
 CASE = (
     "Kasus fiktif. Tim keamanan mengusulkan Conditional Access untuk satu aplikasi uji "
@@ -25,6 +27,42 @@ INSTRUCTION = (
     "Boleh gunakan 'tolong' untuk 'mohon', 'verifikasi' untuk 'konfirmasi', "
     "'tinjau' untuk 'review' dan '2' untuk 'dua'. Jangan menjamin token kedaluwarsa setelah 8 jam."
 )
+
+
+def local_review(text, *, cancel: Event):
+    """Review synthetic examples in memory, with no gateway or provider credential."""
+    if type(text) is not str or not 1 <= len(text) <= 2000 or cancel.is_set():
+        raise Rejected()
+    if re.search(r"@|https?://|\b[0-9a-f]{8}-[0-9a-f]{4}-|\bsk-|\b\d{9,}", text, re.I):
+        raise Rejected()
+    if not re.search(r"\b(?:conditional access|sign[- ]in frequency|ca policy)\b", text, re.I):
+        result = review(text.strip(), cancel=cancel)
+        return f"{result.disposition} · {result.facts.category}\n\n{result.draft}"
+
+    hours = set(re.findall(r"\b(\d{1,3})\s*(?:jam|hours?)\b", text, re.I))
+    users = set(
+        re.findall(r"\b(\d{1,3}|dua|two|satu|one)\s*(?:pengguna|orang|users?)\b", text, re.I)
+    )
+    users = {{"dua": "2", "two": "2", "satu": "1", "one": "1"}.get(u.lower(), u) for u in users}
+    if cancel.is_set():
+        raise Rejected()
+    if len(hours) != 1 or len(users) != 1:
+        return (
+            "Perlu klarifikasi\n\nMohon konfirmasi jumlah pengguna dan interval autentikasi "
+            "ulang dalam jam. Sertakan target aplikasi dan bukti pengujian sebelum aktivasi."
+        )
+    interval, count = int(hours.pop()), int(users.pop())
+    if not 1 <= interval <= 168 or not 1 <= count <= 100:
+        raise Rejected()
+    if re.search(r"\b(?:semua|seluruh|all)\s+(?:aplikasi|pengguna|users|apps)\b", text, re.I):
+        return "Tunda aktivasi\n\nMohon batasi target aplikasi dan pengguna sebelum pengujian."
+    return (
+        f"Siang Pak, saya setujui uji Report-only untuk aplikasi uji dan {count} pengguna "
+        "yang ditugaskan. Mohon konfirmasi target resource di Entra dan kirim hasil evaluasi "
+        "policy di sign-in logs. Sebelum aktivasi, mohon uji autentikasi ulang setelah "
+        f"{interval} jam dan penanganan sesi jika refresh token gagal. Mohon sertakan mekanisme "
+        "pencabutan sesi. Setelah hasilnya tersedia, saya akan review untuk aktivasi."
+    )
 
 
 def schema():

@@ -7,6 +7,7 @@ import re
 import secrets
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Event
 from time import monotonic
@@ -58,19 +59,76 @@ def ca_preflight():
     return [payload], spec
 
 
-def show_draft(result):
+def show_draft(advice, *, preview=False):
     import tkinter as tk
+    from tkinter import ttk
 
     root = tk.Tk()
-    view, entry, _, show = window(root)
-    root.title("SandiYudha | CA-01 | Draf untuk ditinjau")
-    entry.insert(0, ca.CASE)
-    entry.configure(state="readonly")
-    view.worker.status.set("CA-01  ·  OpenAI GPT-4o mini  ·  Draf untuk keputusan manusia")
-    show(
-        "Uji Report-only untuk dua pengguna  ·  Aktivasi ditunda\n"
-        "Autentikasi ulang dan pencabutan sesi perlu dibuktikan.\n\n" + result.advice.draft
+    source = "Contoh lokal" if preview else "OpenAI GPT-4o mini"
+    root.title(f"SandiYudha | CA-01 | {source}")
+    root.geometry("850x500")
+    root.minsize(630, 430)
+    root.configure(bg="#f1f5f7")
+    navy = "#102b42"
+    tk.Label(
+        root,
+        text="SandiYudha    /    CA-01     ·     " + source,
+        font=("Segoe UI", 15, "bold"),
+        bg=navy,
+        fg="white",
+        anchor="w",
+        padx=22,
+        pady=14,
+    ).pack(fill="x")
+    tk.Label(
+        root,
+        text="Uji Report-only untuk dua pengguna   ·   Aktivasi ditunda",
+        font=("Segoe UI", 12, "bold"),
+        bg="#f1f5f7",
+        fg=navy,
+        anchor="w",
+    ).pack(fill="x", padx=22, pady=(18, 4))
+    tk.Label(
+        root,
+        text="Verifikasi autentikasi ulang setelah 8 jam dan pencabutan sesi.",
+        font=("Segoe UI", 10),
+        bg="#f1f5f7",
+        fg=navy,
+        anchor="w",
+    ).pack(fill="x", padx=22)
+    tk.Label(
+        root,
+        text="Draf balasan untuk ditinjau",
+        font=("Segoe UI", 11, "bold"),
+        bg="#f1f5f7",
+        fg=navy,
+        anchor="w",
+    ).pack(fill="x", padx=22, pady=(16, 5))
+    draft = tk.Text(
+        root,
+        wrap="word",
+        height=7,
+        bg="white",
+        fg=navy,
+        relief="flat",
+        font=("Segoe UI", 12),
+        padx=14,
+        pady=12,
+        exportselection=False,
     )
+    draft.insert("1.0", advice.draft)
+    draft.configure(state="disabled")
+    draft.pack(fill="both", expand=True, padx=22)
+    footer = tk.Frame(root, bg="#f1f5f7")
+    footer.pack(fill="x", padx=22, pady=14)
+    ttk.Button(footer, text="Tutup", command=root.destroy).pack(side="right")
+    tk.Label(
+        footer,
+        text="Pilih teks lalu tekan Ctrl+C untuk menyalin.",
+        bg="#f1f5f7",
+        fg=navy,
+        font=("Segoe UI", 10),
+    ).pack(side="left")
     root.mainloop()
 
 
@@ -82,8 +140,8 @@ def desktop(session=None):
     root.mainloop()
 
 
-def run_single(process, session, mode):
-    from sandiyudha.operational.review import CASES
+@contextmanager
+def observe(process):
 
     ps = Path(os.environ["SYSTEMROOT"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     command = [
@@ -110,8 +168,7 @@ def run_single(process, session, mode):
                 if re.fullmatch(rb"OBSERVATION_FAILED [A-Z]+", first):
                     print(first.decode("ascii"), flush=True)
                 raise ValueError("OBSERVATION")
-            print(f"Network sampling active. Running {mode} once.", flush=True)
-            result = session.assess(ca.CASE if mode == "CA01" else CASES["N005"], Event())
+            yield observer
         finally:
             observer.stdin.close()
             try:
@@ -124,6 +181,12 @@ def run_single(process, session, mode):
             if observer.returncode or not re.fullmatch(rb"SAMPLES [0-9]+ HTTPS [0-9]+", summary):
                 raise ValueError("OBSERVATION")
             print("TCP", summary.decode("ascii"), flush=True)
+
+
+def run_single(process, session, mode):
+    with observe(process):
+        print(f"Network sampling active. Running {mode} once.", flush=True)
+        result = session.assess(ca.CASE if mode == "CA01" else TEXTS["N005"], Event())
     print(mode, result.advice.disposition, " ".join(result.advice.risks))
     print(
         f"{result.duration_ms} ms, {result.input_tokens} input, {result.output_tokens} output, "
@@ -138,12 +201,21 @@ def main():
     if mode == "Mock":
         desktop()
         return
-    if mode not in ("Personal", "Benchmark", "Simulated", "N005", "CA01"):
+    if mode not in ("Personal", "Benchmark", "Simulated", "N005", "CA01", "Workspace"):
         raise ValueError("MODE")
     online = mode != "Simulated"
     started = monotonic()
     print("Checking the approved inputs and SandiRaksa privacy evidence...", flush=True)
-    if mode == "CA01":
+    if mode == "Workspace":
+        from sandiyudha.operational.workspace import EXAMPLES
+
+        preflight()
+        ca_digests, ca_spec = ca_preflight()
+        permitted = [message_hash(text) for text in EXAMPLES.values()]
+        if len(set(permitted)) != 105 or ca_digests[0] not in permitted:
+            raise ValueError("APPROVAL")
+        spec = {"default": schema(), "case_hash": ca_digests[0], "case_schema": ca_spec}
+    elif mode == "CA01":
         permitted, spec = ca_preflight()
     else:
         preflight()
@@ -172,7 +244,16 @@ def main():
     try:
         wait_ready(process, token)
         print(f"Local proxy ready ({monotonic() - started:.1f}s total).", flush=True)
-        if mode in ("N005", "CA01"):
+        if mode == "Workspace":
+            import tkinter as tk
+
+            from sandiyudha.operational.workspace import window as workspace
+
+            with observe(process) as observer:
+                root = tk.Tk()
+                workspace(root, session, observer, process.stdin.close)
+                root.mainloop()
+        elif mode in ("N005", "CA01"):
             result = run_single(process, session, mode)
         elif mode == "Benchmark":
             metrics = score(session)
@@ -185,7 +266,7 @@ def main():
         session.close()
         stop(process)
     if mode == "CA01":
-        show_draft(result)
+        show_draft(result.advice)
 
 
 if __name__ == "__main__":

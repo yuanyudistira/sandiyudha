@@ -51,6 +51,7 @@ class Budget:
         self.allowed = frozenset(allowed)
         self.used = set()
         self.busy = False
+        self.current = None
 
     def reserve(self, body):
         if (
@@ -89,6 +90,7 @@ class Budget:
         if key not in self.allowed or key in self.used:
             raise ValueError("ADMISSION")
         self.used.add(key)
+        self.current = key
         self.busy = True
         return obj
 
@@ -167,12 +169,16 @@ class Ingress:
         except (ValueError, TimeoutError, RecursionError):
             return await reply(send, 403)
         try:
-            if (
-                len(json.dumps(self.schema, ensure_ascii=False, separators=(",", ":")).encode())
-                > 1800
-            ):
+            spec = self.schema
+            if "case_hash" in spec:
+                spec = (
+                    spec["case_schema"]
+                    if self.budget.current == spec["case_hash"]
+                    else spec["default"]
+                )
+            if len(json.dumps(spec, ensure_ascii=False, separators=(",", ":")).encode()) > 1800:
                 raise ValueError("SCHEMA_LIMIT")
-            body["response_format"] = self.schema
+            body["response_format"] = spec
             body["store"] = False
             body["stream"] = False
             self.transport.arm(body)
@@ -226,4 +232,5 @@ class Ingress:
             await reply(send, 502)
         finally:
             self.transport.release()
+            self.budget.current = None
             self.budget.busy = False
