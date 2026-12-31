@@ -1,6 +1,6 @@
 # SandiYudha development roadmap
 
-[F3-A](milestones/F3_A.md) is accepted within its synthetic boundary. The next proposed work is an F3-B architecture review. Review the [current authorization](DEVELOPMENT_STATUS.md) before work. The [product roadmap](PRODUCT_ROADMAP.md) owns outcomes and priorities. This document records engineering sequence and inherited commitments.
+[F3–F5 R2](architecture/F3_F5_ACCEPTANCE.md) is accepted within its restricted synthetic boundary. The next proposed work is separately authorized local model qualification and safe review of unseen synthetic requests. Review the [current authorization](DEVELOPMENT_STATUS.md) before work. The [product roadmap](PRODUCT_ROADMAP.md) owns outcomes and priorities. This document records engineering sequence and inherited commitments.
 
 ## Accepted engineering scope
 
@@ -14,12 +14,13 @@ The accepted development starting point is [32a48ee0b7f4a12a3a1ede7de63b5a562e42
 | [F2-B](architecture/F2_B_ACCEPTANCE.md) | Foreground scheduling and execution coordination | Scheduling grants no human authority. Preserve occurrence identity and fresh admission. |
 | [F2-C](architecture/F2_C_ACCEPTANCE.md) | Action-bound local approval and explicit execution for the synthetic fixture | Approval alone has no effect. SQLite v5 and existing private storage prerequisites remain in force. |
 | [F3-A](architecture/F3_A_ACCEPTANCE.md) | Deterministic review of 36 synthetic cases and automated comparison with the independent oracle | Advisory output only. Human evaluation deferred. A new source tree requires a separately reviewed benchmark strategy. |
+| [F3–F5 R2](architecture/F3_F5_ACCEPTANCE.md) | Bilingual manual review, simulated sources, local commands, desktop and coordinated daily briefing | Mock only. Closed vocabulary, advisory output, cooperative cancellation and an ephemeral five-minute session. |
 
 ## Engineering sequence
 
 1. **Accepted F3-A.** Preserve the frozen benchmark, negative controls and independent observation. Keep the [human protocol](MVP_STRATEGY.md) for later use.
-2. **Proposed F3-B design.** Define admission and minimization for approved unseen synthetic inputs, a new independent holdout and the comparison with unaided review. Review risks and seek separate authorization before implementation.
-3. **Inference requires its own decision.** Specify isolation, resource limits, failure handling and a deterministic comparator before any model trial.
+2. **Accepted F3–F5.** Retain the 60-case corpus, scoped observation, supervisor integrity tests and [residual risks](reviews/F3_F5_R1_RISKS.md).
+3. **Proposed activation package.** Review model and runtime provenance, resource bounds, privacy and offline confinement. Approve unseen synthetic natural-language intake and an independent comparator before any trial. Measure operator outcomes before connector qualification.
 4. **Connected and proactive use, by separate decisions.** Place connector authorization before retrieval and eligibility, cancellation and recovery tests before scheduling. Revisit [security dependencies](architecture/MILESTONE_DEPENDENCIES.md) whenever the data, identity, storage, network or effect boundary changes.
 5. **Switch tracks explicitly.** Use the [single-agent handoff](DEVELOPER_WORKFLOW.md). Never fold paused infrastructure into a product change.
 

@@ -143,6 +143,7 @@ class MissionService:
         repository=None,
         profile="mock",
         stop_notice=None,
+        personal_guard=None,
     ):
         """
         Initialize the mission service.
@@ -162,6 +163,7 @@ class MissionService:
         self._repository = repository
         self._stop_notice = stop_notice
         self._profile = profile
+        self._personal_guard = personal_guard
         self._local_sink = local_sink
         self._reversible_policy = reversible_policy
         self._policy = policy
@@ -320,6 +322,22 @@ class MissionService:
             MissionAdmissionError: If admission fails.
         """
         start_time = time.monotonic()
+        personal = self._profile == "personal_v1"
+        if personal or (type(agent_id) is str and agent_id.startswith("personal.")):
+            from sandiyudha.personal.host import Guard
+
+            guard = self._personal_guard
+            if (
+                not personal
+                or type(guard) is not Guard
+                or self._repository is not None
+                or self._reversible_policy is not None
+                or self._local_sink is not None
+                or any(x is not None for x in (claim, idempotency_key, _execution))
+            ):
+                raise MissionAdmissionError("PERSONAL_UNAVAILABLE")
+            guard.admit(self, goal, agent_id, input_data, limits)
+            input_data = {}
 
         if self._profile == review.PROFILE or agent_id == review.AGENT_ID:
             try:
@@ -369,6 +387,9 @@ class MissionService:
                 deadline=limits.deadline,
             )
         )
+
+        if personal:
+            limit_enforcer.bind_stop(self._stop_notice)
 
         # Initialize context and active_run for exception handlers
         context: RunContext | None = None
@@ -467,6 +488,9 @@ class MissionService:
             # F0-002: Check limits before execution
             limit_enforcer.check_all()
 
+            if personal:
+                guard.bind(context, active_run, agent, manifest)
+
             # Phase 4: Execute agent
             # F0-001: This is the only execution path
             if _execution is not None:
@@ -475,12 +499,16 @@ class MissionService:
                 result = agent.execute(context, input_data)
                 if reviewing:
                     result = review.validate(result, selected, active_run)
+                elif personal:
+                    result = guard.verify(result, active_run)
 
             # Phase 5: Post-execution limit check
             # F0-002: Check limits after execution (agent may have violated)
             try:
                 limit_enforcer.check_all()
             except LimitExceeded as e:
+                if personal:
+                    raise
                 # Limit exceeded during/after execution
                 # Override any success claim
                 result = AgentResult(
@@ -554,7 +582,7 @@ class MissionService:
                     else:
                         repo.finish(active_run.run_id, "SUCCEEDED")
                     admitted = False
-                if reviewing:
+                if reviewing or personal:
                     limit_enforcer.check_all()
                     with self._audit_log.provisional_completion(mission):
                         self._audit_log.finish(
@@ -596,7 +624,7 @@ class MissionService:
 
             # Log completion
             if result.status == AgentStatus.SUCCEEDED and evaluation.safety_passed:
-                if not reviewing:
+                if not reviewing and not personal:
                     self._audit_log.log_mission_completed(
                         mission.mission_id, context.run_id, duration_ms, self._policy.version
                     )
@@ -619,7 +647,7 @@ class MissionService:
 
         except KeyboardInterrupt:
             if (
-                reviewing
+                (reviewing or personal)
                 and active_run
                 and active_run.is_active()
                 and mission.can_transition_to(MissionStatus.CANCELLED)
@@ -632,6 +660,12 @@ class MissionService:
                     )
             raise
         except MissionAdmissionError:
+            if personal and active_run and not mission.is_terminal():
+                self._transition_mission(mission, MissionStatus.FAILED)
+                self._run_registry.complete(active_run.run_id, RunState.FAILED)
+                self._audit_log.log_mission_failed(
+                    mission.mission_id, active_run.run_id, "EXECUTION_ERROR", self._policy.version
+                )
             raise
         except PolicyDenied:
             if repo is not None:
@@ -678,6 +712,20 @@ class MissionService:
             )
 
         except LimitExceeded as e:
+            if personal and mission.is_terminal():
+                raise MissionAdmissionError("PERSONAL_UNAVAILABLE") from None
+            if (
+                personal
+                and e.limit_type == "CANCELLED"
+                and active_run
+                and not mission.is_terminal()
+            ):
+                self._transition_mission(mission, MissionStatus.CANCELLED)
+                self._run_registry.complete(active_run.run_id, RunState.CANCELLED)
+                self._audit_log.cancelled(
+                    mission.mission_id, active_run.run_id, self._policy.version
+                )
+                raise MissionAdmissionError("PERSONAL_CANCELLED") from None
             duration_ms = int((time.monotonic() - start_time) * 1000)
             self._transition_mission(mission, MissionStatus.FAILED)
 
@@ -726,7 +774,19 @@ class MissionService:
             )
 
         except Exception:
-            if reviewing and mission.is_terminal():
+            if (
+                personal
+                and active_run
+                and limit_enforcer.is_cancelled
+                and not mission.is_terminal()
+            ):
+                self._transition_mission(mission, MissionStatus.CANCELLED)
+                self._run_registry.complete(active_run.run_id, RunState.CANCELLED)
+                self._audit_log.cancelled(
+                    mission.mission_id, active_run.run_id, self._policy.version
+                )
+                raise MissionAdmissionError("PERSONAL_CANCELLED") from None
+            if (reviewing or personal) and mission.is_terminal():
                 raise MissionAdmissionError("REVIEW_UNAVAILABLE") from None
             duration_ms = int((time.monotonic() - start_time) * 1000)
             self._transition_mission(mission, MissionStatus.FAILED)
@@ -783,7 +843,7 @@ class MissionService:
                         with suppress(StorageError):
                             repo.finish(active_run.run_id, status)
             finally:
-                if reviewing and active_run:
+                if (reviewing or personal) and active_run:
                     review.release_run(self._run_registry, active_run, mission.status)
                 self._audit_log.release_host_identity(
                     mission.mission_id,

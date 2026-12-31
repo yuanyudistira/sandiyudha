@@ -23,7 +23,7 @@ Build a secure, local-first, privacy-preserving, extensible personal agentic AI 
 The [inherited F2-C baseline](https://github.com/yuanyudistira/sandiyudha/commit/32a48ee0b7f4a12a3a1ede7de63b5a562e426fc9) covers restricted synthetic execution. The CLI demo uses mocks. The protected synthetic model path and local governance fixture have separate, limited acceptance scopes.
 
 - **Track A** is paused at the [F2-D0 Phase 2.2 security checkpoint](docs/security/F2_D0_RISK_REGISTER.md). Windows native qualification and application enforcement are on HOLD. F2-D1 is NO-GO.
-- **Track B** has an accepted [Manual Approval Review Agent](docs/milestones/F3_A.md) prototype for 36 synthetic cases. It provides advice only. Run `uv run sandiyudha review list` and `uv run sandiyudha review run C03` in an approved interactive terminal. Only fixed synthetic examples are accepted. See the [quick start](docs/specifications/F3_A/OPERATOR.md) and [verification evidence](docs/specifications/F3_A/VERIFICATION.md). The [acceptance record](docs/architecture/F3_A_ACCEPTANCE.md) covers automated evaluation. Human evaluation is deferred. Usability and time savings remain unmeasured.
+- **Track B** includes the [accepted F3–F5 synthetic prototype](docs/architecture/F3_F5_ACCEPTANCE.md). The desktop supports bounded Indonesian and English review, simulated read-only sources, local commands and an advisory briefing. The [F3-A CLI](docs/milestones/F3_A.md) retains its 36 fixed cases. Human evaluation is deferred. Usability and time savings remain unmeasured.
 
 There is no production activation, live connector or permission to process real data.
 
@@ -47,6 +47,17 @@ uv sync --locked
 # Verify installation
 uv run sandiyudha --version
 ```
+
+### Synthetic desktop
+
+Use a trusted local interactive session with Python 3.12 or 3.13, Tk 8.6 and the locked environment above. Run these commands from the repository root.
+
+```bash
+uv run --no-sync python -m tkinter
+uv run --no-sync python -m sandiyudha.personal.desktop
+```
+
+Close the Tk test window before launching the desktop. Enter `minta vpn selama 4 jam berakhir 3` and choose **Review** to inspect the expiry conflict. Choose **Enable / pause / resume** for automatic briefing checks. The five-minute session discards its schedule on close. Use only synthetic text. The default profile uses mock extraction. The [desktop guide](docs/milestones/F4.md) describes the optional fail-closed SDK profile.
 
 ### Basic Usage
 

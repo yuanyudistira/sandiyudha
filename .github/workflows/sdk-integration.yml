@@ -172,7 +172,7 @@ jobs:
             tests/security/test_reversible_privacy_gateway.py \
             tests/unit/test_privacy_adapter.py tests/unit/test_restoration_gate.py tests/unit/test_privacy_scope.py \
             tests/integration/test_approvals.py tests/integration/test_durable_sdk.py \
-            tests/unit/test_privacy_evidence.py
+            tests/unit/test_privacy_evidence.py tests/unit/test_personal_extract.py
           uv run --no-sync python - <<'PY'
           from xml.etree.ElementTree import parse
 
