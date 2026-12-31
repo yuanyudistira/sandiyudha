@@ -1,6 +1,10 @@
 # Development status
 
-## Track B · F3–F5 R2 accepted
+## Track B · OA1–OA4 accepted
+
+The [acceptance](architecture/OA_ACCEPTANCE.md) and [authorization](architecture/OA_AUTHORIZATION.md) govern PR #10. The [OA milestone](milestones/OA1_OA4.md) records remaining risks. OA5–OA7 offline development starts after exact merge verification. Track A is paused. Human productivity remains unmeasured.
+
+## Historical status · F3–F5 R2 accepted
 
 The independent reviewer closed CR-01 through CR-09 within the restricted synthetic scope. The Product Owner accepted the [R2 implementation](https://github.com/yuanyudistira/sandiyudha/commit/abd37f7234e7e01f7a5ad5d1079ee7f18a8c38a1) and [evidence](https://github.com/yuanyudistira/sandiyudha/commit/5e6db6af8df25daffc3a27e77ae1274e23e8cf02). The [acceptance decision](architecture/F3_F5_ACCEPTANCE.md) authorizes a controlled PR merge subject to verification. The [residual risks](reviews/F3_F5_R1_RISKS.md) and deferred human trial remain open. Human productivity is NOT MEASURED. Track A remains PAUSED.
 

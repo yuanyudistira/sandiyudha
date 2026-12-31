@@ -32,7 +32,7 @@ Record comparator, workload, sample size and quality floor before each trial. Fa
 | F4 | Desktop experience and distribution. |
 | F5+ | Digital workforce and authenticated agent collaboration. |
 
-The proposed outcomes above require separate authorization beyond the accepted synthetic scope. Prioritize a verified local model and safe review of unseen synthetic natural-language requests before live connectors. Revisit the [deferred human trial](specifications/F3_A/EVALUATION_AMENDMENT.md) when approved unseen manual inputs are available. [Security dependencies](architecture/MILESTONE_DEPENDENCIES.md) and [current decisions](DEVELOPMENT_STATUS.md) determine what may proceed.
+The proposed outcomes above require separate authorization beyond the accepted synthetic scope. Prioritize [gateway-first review](milestones/OA1_OA4.md) and safe local analysis of unseen synthetic requests before live connectors. OA5 targets grounded facts, OA6 targets usable drafts and measured time savings, and OA7 targets controlled delegation. Revisit the [deferred human trial](specifications/F3_A/EVALUATION_AMENDMENT.md) when approved unseen manual inputs are available. [Security dependencies](architecture/MILESTONE_DEPENDENCIES.md) and [current decisions](DEVELOPMENT_STATUS.md) determine what may proceed.
 
 ## Initial agent backlog
 

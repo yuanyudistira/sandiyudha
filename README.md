@@ -25,6 +25,8 @@ The [inherited F2-C baseline](https://github.com/yuanyudistira/sandiyudha/commit
 - **Track A** is paused at the [F2-D0 Phase 2.2 security checkpoint](docs/security/F2_D0_RISK_REGISTER.md). Windows native qualification and application enforcement are on HOLD. F2-D1 is NO-GO.
 - **Track B** includes the [accepted F3–F5 synthetic prototype](docs/architecture/F3_F5_ACCEPTANCE.md). The desktop supports bounded Indonesian and English review, simulated read-only sources, local commands and an advisory briefing. The [F3-A CLI](docs/milestones/F3_A.md) retains its 36 fixed cases. Human evaluation is deferred. Usability and time savings remain unmeasured.
 
+The [gateway-first prototype](docs/architecture/OA_ACCEPTANCE.md) supports local review and tightly bounded synthetic cloud trials. See the [lab guide](ops/oa/README.md) and [development roadmap](docs/DEVELOPMENT_ROADMAP.md).
+
 There is no production activation, live connector or permission to process real data.
 
 ## Quick Start
