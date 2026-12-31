@@ -19,12 +19,21 @@ try {
     $buf = [byte[]]::new(1)
     $pending = [Console]::OpenStandardInput().ReadAsync($buf,0,1)
     do {
-        $rows = @(Get-NetTCPConnection -OwningProcess $ids -ErrorAction SilentlyContinue)
-        if (!$rows.Count) { throw 'Observation' }
+        if ($pending.IsCompleted) { break }
+        $errors = @()
+        $rows = @(Get-NetTCPConnection -OwningProcess $ids -ErrorAction SilentlyContinue -ErrorVariable errors)
+        if ($pending.IsCompleted) { break }
+        foreach ($issue in $errors) {
+            if ($issue.FullyQualifiedErrorId -notlike 'CmdletizationQuery_NotFound_OwningProcess*') {
+                throw 'Observation'
+            }
+        }
+        $bound = $false
         foreach ($row in $rows) {
             if ($row.State -eq 'Listen') {
                 if ($row.LocalAddress -ne '127.0.0.1' -or $row.LocalPort -ne 4000) { throw 'Bind' }
-                $listener = $true
+                if ($row.OwningProcess -notin $proxyIds) { throw 'Bind' }
+                $bound = $true
             } elseif ($row.RemoteAddress -eq '127.0.0.1' -and ($row.LocalPort -eq 4000 -or $row.RemotePort -eq 4000)) {
                 continue
             } elseif ($row.RemoteAddress -eq '127.0.0.1' -and $row.LocalAddress -eq '127.0.0.1' -and
@@ -43,11 +52,11 @@ try {
             }
         }
         $samples++
-        if ($samples -eq 1) {
-            if (!$listener) { throw 'Listener' }
-            [Console]::WriteLine('READY')
-        }
-        if ($pending.IsCompleted) { break }
+        if ($listener -and !$bound) { throw 'Listener' }
+        if ($bound) {
+            $listener = $true
+            [Console]::WriteLine('BOUND')
+        } else { [Console]::WriteLine('WAIT') }
         Start-Sleep -Milliseconds 100
     } while ($true)
     [Console]::WriteLine("SAMPLES $samples HTTPS $upstream")

@@ -77,16 +77,20 @@ def window(root, session, observer, shutdown):
     output.pack(fill="both", expand=True)
 
     drafts = {}
+    current = ca.CASE
+    pending = None
+    revision = 0
+    case_names = {text: key for key, text in EXAMPLES.items()}
 
     def show(value):
-        if not value and not worker.stopped:
-            return
         output.configure(state="normal")
         output.delete("1.0", "end")
         output.insert("1.0", value)
         output.configure(state="disabled")
 
     def revoke():
+        nonlocal pending
+        pending = None
         session.close()
         drafts.clear()
         shutdown()
@@ -95,7 +99,47 @@ def window(root, session, observer, shutdown):
         entry.delete("1.0", "end")
         entry.configure(state="disabled")
 
-    worker = Worker(root, status, show, revoke, expiry_ms=None)
+    def update_input():
+        nonlocal revision, current
+        source = entry.get("1.0", "end-1c")
+        if source == current or worker.stopped:
+            return
+        revision += 1
+        current = source
+        examples.set(case_names.get(source, "Teks baru"))
+        show("")
+        status.set("STALE · Input berubah. Tinjau kembali sebelum menggunakan draf.")
+
+    def edited(event):
+        if entry.edit_modified():
+            entry.edit_modified(False)
+            if not worker.stopped:
+                observer.touch()
+                update_input()
+
+    def deliver(outcome, draft):
+        nonlocal pending
+        update_input()
+        request, pending = pending, None
+        if not observer.active():
+            worker.stop()
+            return
+        if request is None or request[0] != revision or request[1] != current:
+            show("")
+            status.set("STALE · Input berubah. Hasil lama tidak ditampilkan.")
+            return
+        _, source, channel = request
+        label = case_names.get(source, f"Teks lokal {revision}")
+        if outcome != "completed":
+            show("")
+            status.set(f"{outcome.upper()} · {channel} · {label} · Tidak ada draf")
+            return
+        if channel == "OpenAI":
+            drafts[source] = draft
+        show(draft)
+        status.set(f"COMPLETED · {channel} · {label}")
+
+    worker = Worker(root, status, show, revoke, expiry_ms=None, delivery=deliver)
     tk.Button(
         bar,
         text="Emergency stop",
@@ -108,53 +152,55 @@ def window(root, session, observer, shutdown):
     ).pack(side="right")
 
     def select(event):
-        if worker.thread or worker.stopped:
-            return
-        entry.delete("1.0", "end")
-        entry.insert("1.0", EXAMPLES[examples.get()])
+        if not worker.stopped and observer.touch() and examples.get() in EXAMPLES:
+            entry.delete("1.0", "end")
+            entry.insert("1.0", EXAMPLES[examples.get()])
+            update_input()
 
     def run(cloud):
+        nonlocal pending
         if worker.thread or worker.stopped:
             return
-        source = entry.get("1.0", "end-1c")
-        if cloud and source not in EXAMPLES.values():
-            status.set("Teks baru hanya bisa ditinjau secara lokal. Pilih Review lokal.")
+        if not observer.touch():
+            worker.stop()
+            return
+        update_input()
+        source = current
+        if cloud and source not in case_names:
+            show("")
+            status.set("FAILED · Teks baru hanya bisa ditinjau secara lokal. Pilih Review lokal.")
             return
         if cloud and source in drafts:
             show(drafts[source])
-            status.set("Draf sesi ini ditampilkan kembali tanpa panggilan tambahan.")
-            return
-        if cloud and observer.poll() is not None:
-            worker.stop()
+            status.set(f"CACHED · OpenAI · {case_names[source]} · Tanpa panggilan tambahan")
             return
 
         def assess(signal):
             if not cloud:
                 return "Lokal · Aturan sintetis\n\n" + ca.local_review(source, cancel=signal)
             result = session.assess(source, signal)
-            if observer.poll() is not None:
-                raise ValueError("OBSERVATION")
             advice = result.advice
-            draft = (
+            return (
                 f"OpenAI · {result.duration_ms} ms · {result.input_tokens} masuk / "
                 f"{result.output_tokens} keluar · Estimasi USD {result.estimate:.6f}\n"
                 f"{advice.disposition} · {', '.join(advice.risks)}\n\n{advice.draft}"
             )
-            if not signal.is_set():
-                drafts[source] = draft
-            return draft
 
-        worker.start("OpenAI" if cloud else "Lokal", assess)
+        channel = "OpenAI" if cloud else "Lokal"
+        pending = (revision, source, channel)
+        worker.start(channel, assess)
 
     def monitor():
         if worker.stopped:
             return
-        if observer.poll() is not None:
+        if not observer.active():
             worker.stop()
-            status.set("Pengamatan jaringan berhenti. Sesi ditutup.")
+            status.set(f"STOPPED · {observer.reason} · Sesi ditutup")
             return
-        root.after(500, monitor)
+        root.after(200, monitor)
 
+    entry.edit_modified(False)
+    entry.bind("<<Modified>>", edited)
     examples.bind("<<ComboboxSelected>>", select)
     for title, callback in (
         ("Review lokal", lambda: run(False)),
@@ -163,6 +209,6 @@ def window(root, session, observer, shutdown):
     ):
         ttk.Button(controls, text=title, command=callback).pack(side="left", padx=6)
     root.protocol("WM_DELETE_WINDOW", worker.close)
-    root.after(500, monitor)
+    root.after(200, monitor)
     entry.focus_set()
     return worker

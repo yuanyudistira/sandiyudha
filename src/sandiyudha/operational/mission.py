@@ -24,7 +24,8 @@ class Result:
 
 
 class Session:
-    def __init__(self, token):
+    def __init__(self, token, *, active=None):
+        self._active = active
         self._client_token = token
         self._lock = Lock()
         self._closed = False
@@ -34,6 +35,11 @@ class Session:
         self._closed = True
         self._client_token = None
 
+    def check(self):
+        if self._closed or self._active is None or not self._active():
+            self.close()
+            raise Rejected()
+
     def assess(self, source, stop):
         from sandiyudha.personal.host import Host
 
@@ -41,12 +47,16 @@ class Session:
         if not self._lock.acquire(blocking=False):
             raise Rejected()
         try:
-            if self._closed or stop.is_set() or source in self._attempts:
+            self.check()
+            if stop.is_set() or source in self._attempts:
                 raise Rejected()
             self._attempts.add(source)
-            host = Host(stop, protected=True, personal_token=self._client_token)
+            host = Host(
+                stop, protected=True, personal_token=self._client_token, personal_check=self.check
+            )
             result = host.execute(AGENT_ID, approved)
-            if self._closed or stop.is_set():
+            self.check()
+            if stop.is_set():
                 raise Rejected()
             return result
         finally:

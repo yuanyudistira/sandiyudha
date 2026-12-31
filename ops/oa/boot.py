@@ -12,12 +12,15 @@ import threading
 
 import uvicorn
 from ingress import HOST, PORT, Budget, Ingress, check_resolution, config
+from observation import ProxyLease
 
 
-def restrict_network(online):
+def restrict_network(online, lease=None):
     endpoints = set()
 
     def audit(event, args):
+        if online and event in ("socket.getaddrinfo", "socket.connect") and not lease.active():
+            raise PermissionError("OBSERVATION")
         if event == "socket.getaddrinfo":
             check_resolution(*args[:2], online)
         if event == "socket.bind" and args[1] != (HOST, PORT):
@@ -51,6 +54,11 @@ async def main():
         raise ValueError("PROFILE")
     if online and (not envelope["key"] or not envelope["schema"] or not envelope["allow"]):
         raise ValueError("APPROVAL")
+    lease = ProxyLease()
+    if online:
+        if not lease.accept(sys.stdin.buffer.read(1)):
+            raise ValueError("OBSERVATION")
+        threading.Thread(target=lease.read, args=(sys.stdin.buffer,), daemon=True).start()
     master = "sk-" + secrets.token_hex(32)
     os.environ.update(
         {
@@ -73,7 +81,7 @@ async def main():
         }
     )
     logging.disable(logging.CRITICAL)
-    restrict_network(online)
+    restrict_network(online, lease)
     if importlib.metadata.version("litellm") != "1.116.0":
         raise ValueError("VERSION")
     import litellm
@@ -91,7 +99,7 @@ async def main():
     )
     from transport import Transport
 
-    application.transport = Transport(not online)
+    application.transport = Transport(not online, lease.active)
     application.transport.install()
     server = uvicorn.Server(
         uvicorn.Config(
@@ -137,14 +145,23 @@ async def main():
         )
         return all(checks)
 
-    application.ready = settings_ok
+    application.ready = lambda: (not online or lease.active()) and settings_ok()
 
     def on_close():
         sys.stdin.buffer.read(1)
         server.should_exit = True
 
-    threading.Thread(target=on_close, daemon=True).start()
-    await server.serve()
+    if not online:
+        threading.Thread(target=on_close, daemon=True).start()
+        await server.serve()
+        return
+    if not lease.active():
+        raise ValueError("OBSERVATION")
+    serving = asyncio.create_task(server.serve())
+    while not serving.done() and lease.active():
+        await asyncio.sleep(0.1)
+    server.should_exit = True
+    await serving
 
 
 if __name__ == "__main__":

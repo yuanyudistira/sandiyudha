@@ -37,7 +37,7 @@ def request(path, token, method="GET", payload=None):
         connection.close()
 
 
-def start(payload, interpreter=sys.executable):
+def spawn(interpreter):
     process = subprocess.Popen(  # noqa: S603 - pinned interpreter and fixed server path
         [interpreter, "-B", "-E", "-s", str(ROOT / "boot.py")],
         cwd=ROOT,
@@ -46,6 +46,13 @@ def start(payload, interpreter=sys.executable):
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+    return process
+
+
+def start(payload, interpreter=sys.executable):
+    if payload["mode"] not in ("offline", "simulated") or payload["key"]:
+        raise ValueError("SUPERVISION_REQUIRED")
+    process = spawn(interpreter)
     process.stdin.write(json.dumps(payload).encode() + b"\n")
     process.stdin.flush()
     return process
@@ -61,9 +68,11 @@ def stop(process):
         raise RuntimeError("SHUTDOWN") from None
 
 
-def wait_ready(process, token):
+def wait_ready(process, token, active=None):
     end = time.monotonic() + 90
     while time.monotonic() < end:
+        if active is not None and not active():
+            raise RuntimeError("OBSERVATION")
         if process.poll() is not None:
             raise RuntimeError("PROXY_EXIT")
         try:

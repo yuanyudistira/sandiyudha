@@ -223,7 +223,10 @@ class Guard:
 class Host:
     """Fixed graph. The caller selects a root, never a child grant or model alias."""
 
-    def __init__(self, stop=None, *, protected=False, budget=None, personal_token=None):
+    def __init__(
+        self, stop=None, *, protected=False, budget=None, personal_token=None, personal_check=None
+    ):
+        self._personal_check = personal_check
         self._personal_token = personal_token
         self.stop = stop if stop is not None else Event()
         self.protected = protected
@@ -265,11 +268,12 @@ class Host:
             if (
                 self.protected is not True
                 or not self._personal_token
+                or self._personal_check is None
                 or type(payload) is not Approved
                 or approve(payload.source) != payload
             ):
                 raise Rejected()
-        elif self._personal_token is not None:
+        elif self._personal_token is not None or self._personal_check is not None:
             raise Rejected()
         if agent_id not in (AGENT, MANUAL, PERSONAL_REVIEW) and payload is not None:
             raise Rejected()
@@ -297,10 +301,14 @@ class Host:
             raise Rejected() from None
         finally:
             self._personal_token = None
+            self._personal_check = None
             self._completed.clear()
             _ACTIVE.reset(token)
 
     def check_review(self):
+        if self._personal_check is None:
+            raise Rejected()
+        self._personal_check()
         if self.current is not self.root or self.root is None or self.root.run is None:
             raise Rejected()
         self.root.require(self.root.context)

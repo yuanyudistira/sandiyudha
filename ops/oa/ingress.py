@@ -215,7 +215,7 @@ class Ingress:
 
             async with asyncio.timeout(24):
                 await self.app(limited, request, response)
-            if status != 200 or not self.transport.sent:
+            if status != 200 or not self.transport.sent or not self.ready():
                 return await reply(send, 502)
             await send(
                 {

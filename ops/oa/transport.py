@@ -8,12 +8,18 @@ from ingress import MODEL, ROOT, unique
 
 
 class Transport:
-    def __init__(self, simulated):
+    def __init__(self, simulated, active=None):
+        self.active = active
         self.simulated = simulated
         self.expected = None
         self.sent = False
 
+    def check(self):
+        if not self.simulated and (self.active is None or not self.active()):
+            raise PermissionError("OBSERVATION")
+
     def arm(self, body):
+        self.check()
         if self.expected is not None:
             raise ValueError("BUSY")
         self.expected = body
@@ -97,6 +103,7 @@ class Transport:
                 or not context.check_hostname
             ):
                 raise PermissionError("TLS")
+            self.check()
             response = await original(transport, request)
             try:
                 if (
@@ -109,6 +116,7 @@ class Transport:
                     data.extend(item)
                     if len(data) > 16384:
                         raise ValueError("PROVIDER_SIZE")
+                self.check()
                 parsed = json.loads(data, object_pairs_hook=unique)
                 if parsed.get("model") != MODEL.split("/")[1]:
                     raise ValueError("PROVIDER_MODEL")

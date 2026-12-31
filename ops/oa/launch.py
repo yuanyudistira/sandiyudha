@@ -2,12 +2,9 @@
 
 import hashlib
 import json
-import os
 import re
 import secrets
-import subprocess
 import sys
-from contextlib import contextmanager
 from pathlib import Path
 from threading import Event
 from time import monotonic
@@ -15,7 +12,8 @@ from time import monotonic
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "ops/oa")]
 
-from probe import start, stop, wait_ready  # noqa: E402 - isolated interpreter with explicit source roots
+from observation import Limits, start_observer  # noqa: E402
+from probe import spawn, start, stop, wait_ready  # noqa: E402
 from score import score  # noqa: E402 - isolated interpreter with explicit source roots
 
 from sandiyudha.operational import conditional_access as ca  # noqa: E402
@@ -140,53 +138,9 @@ def desktop(session=None):
     root.mainloop()
 
 
-@contextmanager
-def observe(process):
-
-    ps = Path(os.environ["SYSTEMROOT"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    command = [
-        str(ps),
-        "-NoProfile",
-        "-NonInteractive",
-        "-File",
-        str(ROOT / "ops/oa/Observe-N005.ps1"),
-        "-ClientPid",
-        str(os.getpid()),
-        "-ProxyPid",
-        str(process.pid),
-    ]
-    with subprocess.Popen(  # noqa: S603 - fixed observer and own process identifiers
-        command,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        creationflags=subprocess.CREATE_NO_WINDOW,
-    ) as observer:
-        try:
-            first = observer.stdout.readline(80).strip()
-            if first != b"READY" or observer.poll() is not None:
-                if re.fullmatch(rb"OBSERVATION_FAILED [A-Z]+", first):
-                    print(first.decode("ascii"), flush=True)
-                raise ValueError("OBSERVATION")
-            yield observer
-        finally:
-            observer.stdin.close()
-            try:
-                observer.wait(timeout=12)
-            except subprocess.TimeoutExpired:
-                observer.kill()
-                observer.wait(timeout=5)
-                raise ValueError("OBSERVATION_TIMEOUT") from None
-            summary = observer.stdout.readline(80).strip()
-            if observer.returncode or not re.fullmatch(rb"SAMPLES [0-9]+ HTTPS [0-9]+", summary):
-                raise ValueError("OBSERVATION")
-            print("TCP", summary.decode("ascii"), flush=True)
-
-
-def run_single(process, session, mode):
-    with observe(process):
-        print(f"Network sampling active. Running {mode} once.", flush=True)
-        result = session.assess(ca.CASE if mode == "CA01" else TEXTS["N005"], Event())
+def run_single(session, mode):
+    print(f"Network sampling active. Running {mode} once.", flush=True)
+    result = session.assess(ca.CASE if mode == "CA01" else TEXTS["N005"], Event())
     print(mode, result.advice.disposition, " ".join(result.advice.risks))
     print(
         f"{result.duration_ms} ms, {result.input_tokens} input, {result.output_tokens} output, "
@@ -197,12 +151,14 @@ def run_single(process, session, mode):
 
 
 def main():
-    (mode,) = sys.argv[1:]
+    mode, *values = sys.argv[1:]
+    if mode not in ("Mock", "Simulated", "Benchmark", "N005", "CA01", "Workspace"):
+        raise ValueError("MODE")
+    limits = Limits(*map(int, values))
     if mode == "Mock":
         desktop()
         return
-    if mode not in ("Personal", "Benchmark", "Simulated", "N005", "CA01", "Workspace"):
-        raise ValueError("MODE")
+
     online = mode != "Simulated"
     started = monotonic()
     print("Checking the approved inputs and SandiRaksa privacy evidence...", flush=True)
@@ -237,24 +193,34 @@ def main():
             raise ValueError("CREDENTIAL")
         envelope["key"] = key
         del key
-    process = start(envelope, str(interpreter))
-    envelope.clear()
-    session = Session(token)
-    session.status = "Local proxy ready" if online else "Simulation · No external inference"
+    process = spawn(str(interpreter)) if online else start(envelope, str(interpreter))
+    observation = None
+    session = None
     try:
-        wait_ready(process, token)
+        if online:
+            observation = start_observer(process, limits)
+            observation.release(envelope)
+            active = observation.active
+        else:
+
+            def active():
+                return process.poll() is None
+
+        envelope.clear()
+        session = Session(token, active=active)
+        session.status = "Local proxy ready" if online else "Simulation · No external inference"
+        wait_ready(process, token, active)
         print(f"Local proxy ready ({monotonic() - started:.1f}s total).", flush=True)
         if mode == "Workspace":
             import tkinter as tk
 
             from sandiyudha.operational.workspace import window as workspace
 
-            with observe(process) as observer:
-                root = tk.Tk()
-                workspace(root, session, observer, process.stdin.close)
-                root.mainloop()
+            root = tk.Tk()
+            workspace(root, session, observation, observation.close)
+            root.mainloop()
         elif mode in ("N005", "CA01"):
-            result = run_single(process, session, mode)
+            result = run_single(session, mode)
         elif mode == "Benchmark":
             metrics = score(session)
             print(json.dumps(metrics))
@@ -263,8 +229,14 @@ def main():
         else:
             desktop(session)
     finally:
-        session.close()
-        stop(process)
+        envelope.clear()
+        if session is not None:
+            session.close()
+        try:
+            if observation is not None:
+                observation.finish()
+        finally:
+            stop(process)
     if mode == "CA01":
         show_draft(result.advice)
 

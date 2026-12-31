@@ -51,7 +51,7 @@ def check():
 
 def main():
     check()
-    session = Session("0" * 64)
+    session = Session("0" * 64, active=lambda: True)
     durations = []
     calls = []
 
