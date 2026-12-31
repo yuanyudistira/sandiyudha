@@ -49,7 +49,9 @@ def run(revision, target):
         "terminal_lock_sha256": sha(Path("ops/oa/terminal.lock")),
     }
     (target / "provenance.json").write_text(json.dumps(provenance, indent=2), encoding="utf8")
-    files = sorted(p for p in target.iterdir() if p.is_file() and p.name != "SHA256SUMS")
+    files = sorted(
+        p for p in target.iterdir() if p.is_file() and p.name not in {"SHA256SUMS", ".gitignore"}
+    )
     if not any(p.suffix == ".whl" for p in files):
         raise ValueError("MISSING_WHEEL")
     (target / "SHA256SUMS").write_text(
