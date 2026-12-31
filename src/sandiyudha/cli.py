@@ -369,6 +369,10 @@ class HostParser(argparse.ArgumentParser):
 def main() -> None:
     """Main entry point for CLI."""
     argv = sys.argv[1:]
+    if not argv and sys.stdin.isatty() and sys.stdout.isatty():
+        from sandiyudha.operational.shell import run
+
+        sys.exit(run(["chat"]))
     if argv and argv[0] in {"connections", "auth", "status", "config", "chat", "vault"}:
         from sandiyudha.operational.shell import run
 
