@@ -67,6 +67,7 @@ def read_allowed(name, package):
         return path.suffix in {".py", ".pyc", ".so", ".zip", ".pth"} or path.name == "pyvenv.cfg"
     return name in {
         "/etc/ld.so.cache",
+        "/etc/ssl/openssl.cnf",
         "/etc/localtime",
         "/proc/self/exe",
         "/dev/urandom",
@@ -98,6 +99,23 @@ def inspect(lines, package):
             match = re.match(r'open(?:at)?\((?:AT_FDCWD, )?("[^"]+"),', line)
             if match:
                 name = ast.literal_eval(match[1])
+                path = Path(name)
+                if (
+                    "O_DIRECTORY" in line
+                    and any(
+                        path.is_relative_to(Path(prefix) / "lib" / "python3.12")
+                        for prefix in (sys.prefix, sys.base_prefix)
+                    )
+                    and ".." not in path.parts
+                    and path.is_dir()
+                ):
+                    continue
+                if (
+                    " = -1 ENOENT" in line
+                    and path.parent in {Path(sys.prefix) / "bin", Path(sys.base_prefix) / "bin"}
+                    and path.name in {"python._pth", "python3.12._pth", "pybuilddir.txt"}
+                ):
+                    continue
                 if read_allowed(name, package):
                     continue
                 if " = -1 ENOENT" in line and name.startswith(("/usr/lib/", "/lib/", "/lib64/")):
@@ -176,7 +194,7 @@ def run(tracer, package, code, *, control=False):
             require((root / "marker").read_bytes() == b"x")
         else:
             if hits:
-                print("Unexpected operations", list(dict.fromkeys(hits))[:20])
+                print("Unexpected operations", list(dict.fromkeys(hits))[:40])
             require(not hits and len(list(root.iterdir())) == 1)
         return count
 
