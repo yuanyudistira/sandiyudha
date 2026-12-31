@@ -29,6 +29,16 @@ The [gateway-first prototype](docs/architecture/OA_ACCEPTANCE.md) supports local
 
 There is no production activation, live connector or permission to process real data.
 
+## Offline Personal Assistant · review candidate
+
+The OA5–OA7 review branch adds six local synthetic workflows, in-memory history, editable advisory drafts and a single-use payload rehearsal. Start the pinned Windows client from the repository root.
+
+```powershell
+.\ops\oa\Start-Assistant.ps1 -Mode Offline
+```
+
+See the [installation and demonstration](docs/reviews/OA7.md), [offline evaluation](docs/reviews/OA5.md) and [operator guide](docs/reviews/OA6.md). New cloud admission, enterprise and live Kiro execution remain disabled. Human productivity is unmeasured.
+
 ## Quick Start
 
 ### Prerequisites
