@@ -11,6 +11,7 @@ from sandiyudha.personal.extract import Rejected
 from sandiyudha.personal.manual import draft_for
 from sandiyudha.personal.policy import Partial, decide
 
+from . import conditional_access as ca
 from .gateway import Approved
 
 ROOT = Path(__file__).resolve().parent
@@ -64,22 +65,23 @@ def schema():
 
 
 def approve(text):
+    if type(text) is str and text == ca.CASE:
+        return Approved(ca.INSTRUCTION, text)
     if type(text) is not str or text not in TEXTS.values():
         raise Rejected()
     return Approved(SYSTEM, text)
 
 
+def message_hash(text):
+    messages = [
+        {"role": m.role.value, "content": m.content} for m in approve(text).request("").messages
+    ]
+    raw = json.dumps(messages, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
 def hashes():
-    result = []
-    for text in TEXTS.values():
-        messages = [
-            {"role": m.role.value, "content": m.content} for m in approve(text).request("").messages
-        ]
-        raw = json.dumps(
-            messages, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-        ).encode()
-        result.append(hashlib.sha256(raw).hexdigest())
-    return result
+    return [message_hash(text) for text in TEXTS.values()]
 
 
 def unique(items):
@@ -129,6 +131,8 @@ def project(text, content):
     if type(content) is not str or len(content.encode()) > 4096:
         raise Rejected()
     data = json.loads(content, object_pairs_hook=unique)
+    if text == ca.CASE:
+        return ca.validate(data)
     if type(data) is not dict or set(data) != set(FIELDS):
         raise Rejected()
     values = {}

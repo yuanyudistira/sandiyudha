@@ -17,9 +17,10 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "ops/oa")]
 from probe import start, stop, wait_ready  # noqa: E402 - isolated interpreter with explicit source roots
 from score import score  # noqa: E402 - isolated interpreter with explicit source roots
 
+from sandiyudha.operational import conditional_access as ca  # noqa: E402
 from sandiyudha.operational.gateway import inspect_text, privacy  # noqa: E402 - isolated interpreter with explicit source roots
 from sandiyudha.operational.mission import Session  # noqa: E402 - isolated interpreter with explicit source roots
-from sandiyudha.operational.review import SYSTEM, TEXTS, hashes, schema  # noqa: E402 - isolated interpreter with explicit source roots
+from sandiyudha.operational.review import SYSTEM, TEXTS, hashes, message_hash, schema  # noqa: E402
 from sandiyudha.personal.desktop import window  # noqa: E402 - isolated interpreter with explicit source roots
 
 
@@ -41,6 +42,38 @@ def preflight():
         raise ValueError("UNAPPROVED_BATCH")
 
 
+def ca_preflight():
+    payload = message_hash(ca.CASE)
+    spec = ca.schema()
+    serialized = json.dumps(spec, separators=(",", ":"))
+    if (
+        payload != "224d0ed196079a18cadddf3dd89262b7aff803ea2ad43e259c38cdb28961b447"
+        or hashlib.sha256(serialized.encode()).hexdigest()
+        != "e2834ac06c7d71c37e56cb36031c462da9efbf45b6641ff719aa9ccf95cd3159"
+    ):
+        raise ValueError("UNAPPROVED_CASE")
+    engine = privacy()
+    for text in (ca.CASE, ca.INSTRUCTION, serialized):
+        inspect_text(engine, text)
+    return [payload], spec
+
+
+def show_draft(result):
+    import tkinter as tk
+
+    root = tk.Tk()
+    view, entry, _, show = window(root)
+    root.title("SandiYudha | CA-01 | Draf untuk ditinjau")
+    entry.insert(0, ca.CASE)
+    entry.configure(state="readonly")
+    view.worker.status.set("CA-01  ·  OpenAI GPT-4o mini  ·  Draf untuk keputusan manusia")
+    show(
+        "Uji Report-only untuk dua pengguna  ·  Aktivasi ditunda\n"
+        "Autentikasi ulang dan pencabutan sesi perlu dibuktikan.\n\n" + result.advice.draft
+    )
+    root.mainloop()
+
+
 def desktop(session=None):
     import tkinter as tk
 
@@ -49,7 +82,7 @@ def desktop(session=None):
     root.mainloop()
 
 
-def run_n005(process, session):
+def run_single(process, session, mode):
     from sandiyudha.operational.review import CASES
 
     ps = Path(os.environ["SYSTEMROOT"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
@@ -77,8 +110,8 @@ def run_n005(process, session):
                 if re.fullmatch(rb"OBSERVATION_FAILED [A-Z]+", first):
                     print(first.decode("ascii"), flush=True)
                 raise ValueError("OBSERVATION")
-            print("Network sampling active. Running N005 once.", flush=True)
-            result = session.assess(CASES["N005"], Event())
+            print(f"Network sampling active. Running {mode} once.", flush=True)
+            result = session.assess(ca.CASE if mode == "CA01" else CASES["N005"], Event())
         finally:
             observer.stdin.close()
             try:
@@ -91,11 +124,13 @@ def run_n005(process, session):
             if observer.returncode or not re.fullmatch(rb"SAMPLES [0-9]+ HTTPS [0-9]+", summary):
                 raise ValueError("OBSERVATION")
             print("TCP", summary.decode("ascii"), flush=True)
-    print("N005", result.advice.disposition, " ".join(result.advice.risks))
+    print(mode, result.advice.disposition, " ".join(result.advice.risks))
     print(
         f"{result.duration_ms} ms, {result.input_tokens} input, {result.output_tokens} output, "
         f"estimated USD {result.estimate:.6f}"
     )
+
+    return result
 
 
 def main():
@@ -103,19 +138,24 @@ def main():
     if mode == "Mock":
         desktop()
         return
-    if mode not in ("Personal", "Benchmark", "Simulated", "N005"):
+    if mode not in ("Personal", "Benchmark", "Simulated", "N005", "CA01"):
         raise ValueError("MODE")
     online = mode != "Simulated"
     started = monotonic()
     print("Checking the approved inputs and SandiRaksa privacy evidence...", flush=True)
-    preflight()
+    if mode == "CA01":
+        permitted, spec = ca_preflight()
+    else:
+        preflight()
+        permitted = [message_hash(TEXTS["N005"])] if mode == "N005" else hashes()
+        spec = schema()
     print(f"Privacy checks passed ({monotonic() - started:.1f}s). Starting LiteLLM...", flush=True)
     token = secrets.token_hex(32)
     envelope = {
         "mode": "personal" if online else "simulated",
         "token": token,
-        "allow": [hashes()[4]] if mode == "N005" else hashes(),
-        "schema": schema(),
+        "allow": permitted,
+        "schema": spec,
         "key": "",
     }
     interpreter = ROOT / ".venv-oa-proxy/Scripts/python.exe"
@@ -132,8 +172,8 @@ def main():
     try:
         wait_ready(process, token)
         print(f"Local proxy ready ({monotonic() - started:.1f}s total).", flush=True)
-        if mode == "N005":
-            run_n005(process, session)
+        if mode in ("N005", "CA01"):
+            result = run_single(process, session, mode)
         elif mode == "Benchmark":
             metrics = score(session)
             print(json.dumps(metrics))
@@ -144,6 +184,8 @@ def main():
     finally:
         session.close()
         stop(process)
+    if mode == "CA01":
+        show_draft(result)
 
 
 if __name__ == "__main__":
