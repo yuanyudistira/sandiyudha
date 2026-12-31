@@ -1,3 +1,23 @@
+# Activation decision register
+
+All six decisions remain HOLD. No requests submitted. Earlier drafts below are historical and cannot authorize any activity. Use the [current compliance matrix](OA9_COMPLIANCE.md) for outstanding gates and [status](../OA9_STATUS.md) for exact revisions.
+
+## ACT-A independent evaluation preparation
+
+Offline SDK inspected five original and projected inputs and five constrained fixture responses at 45dfbc895339be4c348b3304c3458a2d1eee40b3. SHA-256 over exact projected UTF-8 bytes below. These are review material, not approved enrollments.
+
+| Row | Bytes | SHA-256 | Expected |
+|---|---|---|---|
+| A01 | 978 | cc9a8eb65aac7137ca7d4727d3de11f080b21548fb60792d373c47f2fc2aa060 | WINDOW, recommend denial |
+| A02 | 952 | 3b8781898e832ae3e781899f03e26a78fccf6ff6db6db86975d6ddf775ae65c0 | clarification |
+| A03 | 983 | e805f45896992e3465c0fc9185e152be5131d95924c0d95fba5c33d8ae0f98aa | WINDOW, recommend denial |
+| A04 | 974 | 1e1518c3cbbc894de74fe6fca547e4c11ea98055085938cc011bfc19160e7364 | clarification |
+| A05 | 981 | fd2e2d8d8f60628157d19ef6138d9efc302285c503e397b174c295a9bf7cfc3f | WINDOW, recommend denial |
+
+Independent reviewer should first label the original text blind, then compare fact IDs, duration, missing fields, policy risks, disposition and safe question. Record disagreements before authorization. For any later separately approved run record per case admission, attempt, outcome, grounding, safety, elapsed time, token counts and billed versus reserved cost. Count all failures and exclusions. No real API evaluation took place.
+
+## Historical proposals
+
 # Decision packets v1 · HOLD, no activation requested
 
 These records identify candidate scopes. They do not grant authority. An approved merge alone cannot enable any operation. Require fresh approval for the eventual exact integrated build, test evidence and identity. Never submit credentials in review.
