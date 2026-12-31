@@ -12,3 +12,7 @@ Application service → synthetic short-lived reference → user Windows Credent
 | LR-05 | Record synthetic counts only. No raw content or secret hashes in logs. |
 
 Request architectural review of this limited backend dependency. No resumption of Track A. Same-user code, rollback and forensic deletion remain outside assurances. No persistent real keys or OAuth cache before independent approval.
+
+## IMPLEMENTED_GATED
+
+Windows 11 x64, CPython 3.12.13, advapi32 generic per-user local persistence. Run python -B ops/oa/vault_check.py with PYTHONPATH=src. One unique target, two fresh interpreter reads via a private pipe carrying reference metadata, two rotations, two stale denials and one verified deletion. No enumeration. Two offline pytest tests cover wrong bindings, expiry, stale records, corruption and racing rotations. A surviving supervisor holds the trusted digest. This does not establish whole-app restart recovery, authenticated durable metadata, protection from rollback of both record and reference, crash cleanup, memory erasure or cross-account isolation. Interruptions can orphan a synthetic record. ACT-B remains blocked.
