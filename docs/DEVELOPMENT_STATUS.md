@@ -1,5 +1,13 @@
 # Development status
 
+## Track B · F3–F5 remediation R1
+
+The integrated synthetic prototype received conditional acceptance at [ce08e90](https://github.com/yuanyudistira/sandiyudha/commit/ce08e90312181a075a4036c14dbb3d103e039b33). The [R1 report](reviews/F3_F5_REMEDIATION_R1.md) and [residual risks](reviews/F3_F5_R1_RISKS.md) are submitted for one consolidated independent review. Main integration is **HOLD**. The seven milestone branches and the accepted main baseline at [762881a](https://github.com/yuanyudistira/sandiyudha/commit/762881a7429bd524868f7686bb845c73b39457a9) retain their recorded scope. Human productivity evaluation is DEFERRED and human time savings are NOT MEASURED.
+
+The next activation package requires a separate decision. Prioritize a verified local model, safe review of previously unseen synthetic natural-language requests, privacy and offline confinement qualification, measured operator productivity and only then connector qualification.
+
+## Historical decisions
+
 **Track B · F3-A accepted as a restricted synthetic prototype.** [F3-A-R1](https://github.com/yuanyudistira/sandiyudha/commit/8ac8cadddcf1bd5413331dfbb3a66f1c6e689395) received independent technical acceptance for the restricted synthetic prototype. Roadmap Revision 2 accepted at [f8cab1ec925ed8e7e653a3128e68317a45580a58](https://github.com/yuanyudistira/sandiyudha/commit/f8cab1ec925ed8e7e653a3128e68317a45580a58). The Product Owner authorized F3-A implementation only after the conditional architecture review at [e2644149d3364b01b43c82b5daacdab8e04ca6e7](https://github.com/yuanyudistira/sandiyudha/commit/e2644149d3364b01b43c82b5daacdab8e04ca6e7).
 
 [Architecture and product acceptance](architecture/F3_A_ACCEPTANCE.md) covers [7d2a629](https://github.com/yuanyudistira/sandiyudha/commit/7d2a629da04516e0f5ff3cfd868aca8b00d98698) on `feat/f3a-manual-approval-review`. The independent reviewer and Product Owner accepted the [amendment](specifications/F3_A/EVALUATION_AMENDMENT.md). [Implementation evidence](specifications/F3_A/VERIFICATION.md) and [automated evaluation](specifications/F3_A/EVALUATION.md) apply only to the fixed examples. Human evaluation is DEFERRED. Human usability and time savings are NOT MEASURED. Only controlled F3-A integration via PR is authorized. F3-B architecture remains a recommendation.
