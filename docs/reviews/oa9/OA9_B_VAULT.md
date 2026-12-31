@@ -16,3 +16,9 @@ Request architectural review of this limited backend dependency. No resumption o
 ## IMPLEMENTED_GATED
 
 Windows 11 x64, CPython 3.12.13, advapi32 generic per-user local persistence. Run python -B ops/oa/vault_check.py with PYTHONPATH=src. One unique target, two fresh interpreter reads via a private pipe carrying reference metadata, two rotations, two stale denials and one verified deletion. No enumeration. Two offline pytest tests cover wrong bindings, expiry, stale records, corruption and racing rotations. A surviving supervisor holds the trusted digest. This does not establish whole-app restart recovery, authenticated durable metadata, protection from rollback of both record and reference, crash cleanup, memory erasure or cross-account isolation. Interruptions can orphan a synthetic record. ACT-B remains blocked.
+
+## R1 decision requested
+
+Approve only current-user Credential Manager generic records with user DPAPI authenticated envelopes inside the record. No DPAPI files or Track A changes. Settings exposes synthetic check, rotate and delete through Connections.native_action and Vault. The fixed personal lab profile has a random generation tag. No independently persisted metadata exists. Both metadata and secret are bound together in one protected record. A failed protect or pre-write keeps the previous generation. A failure after write requires fresh authenticated recovery, never a blind retry. Damaged records fail closed. Atomicity under power loss is unproven.
+
+Windows CPython 3.12.13 ops/oa/windows_store_check.py passed fresh interpreter recovery without secret or metadata handoff, injected failures on either side of write, stale rejection, tamper and deletion. CI repeats on Windows only. The sole consumer verifies synthetic material. No real connector delivery, cross-user proof, cross-process serialization, anti-rollback anchor, forensic erasure, real credential or cache approval. ACT-B remains HOLD.

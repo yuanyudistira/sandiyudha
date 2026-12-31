@@ -193,6 +193,10 @@ jobs:
           uv pip check
           uv run --no-sync python -I -B ops/oa/terminal_check.py
 
+      - name: Native disposable Windows credential restart
+        if: runner.os == 'Windows'
+        run: uv run --no-sync python -I -B ops/oa/windows_store_check.py
+
   sdk-integration-summary:
     name: SDK Integration Summary
     runs-on: ubuntu-latest

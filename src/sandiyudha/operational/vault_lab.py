@@ -85,7 +85,7 @@ class Native:
                 or record.target != target
                 or record.user != "synthetic"
                 or not record.blob
-                or not 32 <= record.size <= 256
+                or not 32 <= record.size <= 2048
             ):
                 raise Denied()
             return c.string_at(record.blob, record.size)

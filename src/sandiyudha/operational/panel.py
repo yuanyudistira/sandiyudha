@@ -288,6 +288,24 @@ def panel(root, desk, bar, area, colors):
             ttk.Button(dialog, text=label, command=lambda flag=remove: configure(flag)).pack(
                 fill="x"
             )
+        native = tk.StringVar(value="Windows Credential Manager | sintetis saja")
+        ttk.Label(dialog, textvariable=native).pack()
+
+        def vault(action):
+            try:
+                if not desk.active(touch=True):
+                    return
+                desk.change()
+                native.set(desk.connections.native_action(action))
+            except Exception:
+                native.set("Vault tidak tersedia. Tidak ada fallback.")
+
+        for label, action in (
+            ("Periksa", "check"),
+            ("Buat / rotasi sintetis", "rotate"),
+            ("Hapus sintetis", "delete"),
+        ):
+            ttk.Button(dialog, text=label, command=lambda a=action: vault(a)).pack(fill="x")
         refresh()
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
 
