@@ -369,6 +369,10 @@ class HostParser(argparse.ArgumentParser):
 def main() -> None:
     """Main entry point for CLI."""
     argv = sys.argv[1:]
+    if argv and argv[0] in {"connections", "auth", "status", "config", "chat", "vault"}:
+        from sandiyudha.operational.shell import run
+
+        sys.exit(run(argv))
     if argv and (argv[0] == "review" or (argv[0].startswith("-") and "review" in argv)):
         from sandiyudha.experience.review import command
 

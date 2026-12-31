@@ -9,6 +9,7 @@ from sandiyudha.personal.manual import draft_for
 
 from .approval import ReviewSession
 from .intake import ACCESS, Assessment, intake
+from .services import Connections, PrivacyStartup
 
 TASKS = {
     "Email": "Tolong tinjau surel ini. Tim uji perlu konfirmasi besok.",
@@ -80,6 +81,17 @@ class Desk:
         self.preview = None
         self.authorization = None
         self.revision = 0
+        self.connections = Connections(clock)
+        self.startup = PrivacyStartup()
+
+    def configure(self, binding, *, disconnect=False):
+        if not self.active(touch=True):
+            raise Rejected()
+        self.change()
+        if disconnect:
+            self.connections.disconnect(binding)
+        else:
+            self.connections.configure(binding)
 
     def active(self, *, touch=False):
         now = self.clock()
@@ -99,6 +111,8 @@ class Desk:
 
     def close(self):
         self.closed = True
+        self.connections.close()
+        self.startup.stop()
         self.change()
         self.history.clear()
 

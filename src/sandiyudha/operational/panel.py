@@ -93,6 +93,9 @@ def panel(root, desk, bar, area, colors):
 
     def shutdown():
         desk.close()
+        for widget in root.winfo_children():
+            if isinstance(widget, tk.Toplevel):
+                widget.destroy()
         clear()
         put(source, "")
         history.configure(values=())
@@ -221,7 +224,7 @@ def panel(root, desk, bar, area, colors):
             put(preview, "Pratinjau kedaluwarsa.")
             authorize.configure(state="disabled")
         limits.set(
-            f"Offline · aturan lokal · cloud nonaktif · USD 0,00 · "
+            f"Offline · SDK {desk.startup.state} · cloud nonaktif · USD 0,00 · "
             f"{len(desk.history)}/{desk.retain} giliran · "
             f"{int(desk.deadline - desk.clock())} detik tersisa"
         )
@@ -253,6 +256,43 @@ def panel(root, desk, bar, area, colors):
     draft.bind("<<Modified>>", edit)
     tasks.bind("<<ComboboxSelected>>", select)
     history.bind("<<ComboboxSelected>>", restore)
+    from .services import Binding
+
+    def settings():
+        if worker.stopped or worker.thread or not desk.active(touch=True):
+            return
+        dialog = tk.Toplevel(root)
+        dialog.title("Pengaturan · sesi sintetis")
+        dialog.transient(root)
+        info = tk.StringVar()
+        choice = ttk.Combobox(
+            dialog, values=("personal", "enterprise", "office", "admin"), state="readonly"
+        )
+        choice.current(0)
+        choice.pack(fill="x", padx=15, pady=10)
+        ttk.Label(dialog, textvariable=info).pack(padx=15, pady=10)
+
+        def refresh():
+            info.set("\n".join(desk.connections.describe()))
+
+        def configure(disconnect):
+            if not desk.active(touch=True):
+                dialog.destroy()
+                return
+            desk.configure(Binding(choice.get(), "lab-a", "test-a"), disconnect=disconnect)
+            authorize.configure(state="disabled")
+            put(preview, "")
+            refresh()
+
+        for label, remove in (("Buat / rotasi kredensial uji", False), ("Putuskan", True)):
+            ttk.Button(dialog, text=label, command=lambda flag=remove: configure(flag)).pack(
+                fill="x"
+            )
+        refresh()
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+
+    ttk.Button(bar, text="Pengaturan", command=settings).pack(side="right", padx=8)
+    desk.startup.start()
     root.protocol("WM_DELETE_WINDOW", worker.close)
     select()
     monitor()
