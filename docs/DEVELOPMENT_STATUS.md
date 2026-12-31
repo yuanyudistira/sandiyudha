@@ -1,12 +1,20 @@
 # Development status
 
-## Track B · F3–F5 remediation R1
+## Track B · F3–F5 R2 accepted
+
+The independent reviewer closed CR-01 through CR-09 within the restricted synthetic scope. The Product Owner accepted the [R2 implementation](https://github.com/yuanyudistira/sandiyudha/commit/abd37f7234e7e01f7a5ad5d1079ee7f18a8c38a1) and [evidence](https://github.com/yuanyudistira/sandiyudha/commit/5e6db6af8df25daffc3a27e77ae1274e23e8cf02). The [acceptance decision](architecture/F3_F5_ACCEPTANCE.md) authorizes a controlled PR merge subject to verification. The [residual risks](reviews/F3_F5_R1_RISKS.md) and deferred human trial remain open. Human productivity is NOT MEASURED. Track A remains PAUSED.
+
+The next proposed package requires separate authorization for a real local model, unseen synthetic natural-language requests, privacy and offline confinement testing, human trials and later connector qualification.
+
+## Historical decisions
+
+### Track B · F3–F5 remediation R1
 
 The integrated synthetic prototype received conditional acceptance at [ce08e90](https://github.com/yuanyudistira/sandiyudha/commit/ce08e90312181a075a4036c14dbb3d103e039b33). The [R1 report](reviews/F3_F5_REMEDIATION_R1.md) and [residual risks](reviews/F3_F5_R1_RISKS.md) are submitted for one consolidated independent review. Main integration is **HOLD**. The seven milestone branches and the accepted main baseline at [762881a](https://github.com/yuanyudistira/sandiyudha/commit/762881a7429bd524868f7686bb845c73b39457a9) retain their recorded scope. Human productivity evaluation is DEFERRED and human time savings are NOT MEASURED.
 
 The next activation package requires a separate decision. Prioritize a verified local model, safe review of previously unseen synthetic natural-language requests, privacy and offline confinement qualification, measured operator productivity and only then connector qualification.
 
-## Historical decisions
+### Track B · F3-A
 
 **Track B · F3-A accepted as a restricted synthetic prototype.** [F3-A-R1](https://github.com/yuanyudistira/sandiyudha/commit/8ac8cadddcf1bd5413331dfbb3a66f1c6e689395) received independent technical acceptance for the restricted synthetic prototype. Roadmap Revision 2 accepted at [f8cab1ec925ed8e7e653a3128e68317a45580a58](https://github.com/yuanyudistira/sandiyudha/commit/f8cab1ec925ed8e7e653a3128e68317a45580a58). The Product Owner authorized F3-A implementation only after the conditional architecture review at [e2644149d3364b01b43c82b5daacdab8e04ca6e7](https://github.com/yuanyudistira/sandiyudha/commit/e2644149d3364b01b43c82b5daacdab8e04ca6e7).
 

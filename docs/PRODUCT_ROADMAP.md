@@ -14,6 +14,10 @@ SandiYudha should help a professional finish a review today and eventually manag
 
 Record comparator, workload, sample size and quality floor before each trial. Faster completion cannot compensate for a failed security requirement. Level 4 requires a future decision of its own. Neither scheduling nor collaboration implies delegation.
 
+## Accepted synthetic prototype
+
+[F3–F5 R2](architecture/F3_F5_ACCEPTANCE.md) covers bounded manual review in two languages, simulated read-only feeds, local commands, a desktop and a coordinated daily briefing. Operators retain all decisions. Human productivity is NOT MEASURED.
+
 ## Proposed milestones
 
 | Milestone | Intended product outcome |
@@ -28,7 +32,7 @@ Record comparator, workload, sample size and quality floor before each trial. Fa
 | F4 | Desktop experience and distribution. |
 | F5+ | Digital workforce and authenticated agent collaboration. |
 
-F3-B and later milestones remain proposals. Revisit the [deferred human trial](specifications/F3_A/EVALUATION_AMENDMENT.md) when approved unseen manual inputs are available. [Security dependencies](architecture/MILESTONE_DEPENDENCIES.md) and [current decisions](DEVELOPMENT_STATUS.md) determine what may proceed.
+The proposed outcomes above require separate authorization beyond the accepted synthetic scope. Prioritize a verified local model and safe review of unseen synthetic natural-language requests before live connectors. Revisit the [deferred human trial](specifications/F3_A/EVALUATION_AMENDMENT.md) when approved unseen manual inputs are available. [Security dependencies](architecture/MILESTONE_DEPENDENCIES.md) and [current decisions](DEVELOPMENT_STATUS.md) determine what may proceed.
 
 ## Initial agent backlog
 
