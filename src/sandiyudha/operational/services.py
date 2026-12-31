@@ -87,9 +87,18 @@ class Connections:
 
     def __init__(self, clock=monotonic):
         self.broker = Broker(clock)
+        self.network_evidence = None
+        self.enterprise_credentials = None
         self._refs = {}
         self._closed = False
         self.revision = 0
+
+    def enterprise(self):
+        from .enterprise_transport import Enterprise
+
+        if self._closed:
+            raise Rejected()
+        return Enterprise(self)
 
     def configure(self, binding):
         if type(binding) is not Binding or self._closed:
@@ -125,7 +134,7 @@ class Connections:
         return (
             f"Offline | {state}",
             f"Personal | {PERSONAL.endpoint} | {PERSONAL.alias} | fixed cases only",
-            f"Enterprise | {ENTERPRISE.destination} | BLOCKED",
+            f"Enterprise | {ENTERPRISE.destination} | ACT-D1 HOLD | admin GET disabled",
             f"{CLAUDE.provider} | BLOCKED",
             "Graph / Entra / Kiro | BLOCKED",
             *sorted(

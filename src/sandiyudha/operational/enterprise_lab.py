@@ -57,5 +57,7 @@ class Probe:
             raise Rejected()
         return "SIMULATED_BLOCKED"
 
-    def dispatch(self):
-        raise Rejected()
+    def dispatch(self, stop=None, grant=None):
+        if stop is None or grant is None:
+            raise Rejected()
+        return self.desk.connections.enterprise().dispatch(stop, grant)
