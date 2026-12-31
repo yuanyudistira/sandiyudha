@@ -124,9 +124,17 @@ jobs:
           /tmp/test-wheel-venv/bin/sandiyudha doctor
           /tmp/test-wheel-venv/bin/sandiyudha mission demo
       
+      - name: Verify installed upgrade and produce release evidence
+        run: |
+          uv pip install --python /tmp/test-wheel-venv --no-deps --reinstall dist/*.whl
+          /tmp/test-wheel-venv/bin/sandiyudha connections list
+          /tmp/test-wheel-venv/bin/python -I -B ops/oa/release_evidence.py "$GITHUB_SHA"
+          cd dist
+          sha256sum -c SHA256SUMS
+
       - name: Upload artifacts
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
-          name: dist
+          name: dist-${{ github.sha }}
           path: dist/
           retention-days: 7
