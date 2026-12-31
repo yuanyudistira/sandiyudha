@@ -92,6 +92,8 @@ def panel(root, desk, bar, area, colors):
         authorize.configure(state="disabled")
 
     def shutdown():
+        if hasattr(desk, "pilot"):
+            desk.pilot.cancel()
         desk.close()
         for widget in root.winfo_children():
             if isinstance(widget, tk.Toplevel):
@@ -292,6 +294,10 @@ def panel(root, desk, bar, area, colors):
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
 
     ttk.Button(bar, text="Pengaturan", command=settings).pack(side="right", padx=8)
+    if hasattr(desk, "pilot"):
+        from .pilot_panel import show
+
+        ttk.Button(bar, text="Pilot sintetis", command=lambda: show(root, desk)).pack(side="right")
     desk.startup.start()
     root.protocol("WM_DELETE_WINDOW", worker.close)
     select()

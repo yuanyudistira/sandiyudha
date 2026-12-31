@@ -56,6 +56,8 @@ def project(raw, case):
         "model": PERSONAL.upstream_model,
         "max_tokens": 512,
         "store": False,
+        "temperature": 0,
+        "stream": False,
         "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": PROMPT},
@@ -154,6 +156,9 @@ class Rehearsal:
             return view
 
     def simulate(self, preview_id, stop, *, fixture):
+        return self._consume(preview_id, stop, fixture, "SIMULATED")
+
+    def _consume(self, preview_id, stop, fixture, success):
         with self._lock:
             current, self._current = self._current, None
             if not current or self._busy:
@@ -174,7 +179,7 @@ class Rehearsal:
 
             deadline = self._clock() + 25
             check()
-            if len(self._used) >= 20 or project(self._raw, case) != p.body:
+            if (len(self._used) + 1) * p.reservation > 10000 or project(self._raw, case) != p.body:
                 raise Rejected()
             check()
             self._used.add(case)
@@ -187,12 +192,17 @@ class Rehearsal:
             outcome = "REJECTED"
             draft = validate(p.body, raw)
             check()
-            outcome = "SIMULATED"
+            outcome = success
             return draft
         finally:
             with self._lock:
                 self.audit.append((case, outcome, p.reservation))
                 self._busy = False
 
-    def dispatch(self, *args, **kwargs):
-        raise Rejected()
+    def dispatch(self, preview_id=None, stop=None, *, human=False):
+        channel = getattr(self._desk, "pilot", None)
+        if human is not True or channel is None or channel.host is not self or stop is None:
+            raise Rejected()
+        return self._consume(
+            preview_id, stop, channel.exchange, "VALIDATED" if channel.online else "SIMULATED"
+        )

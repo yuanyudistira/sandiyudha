@@ -61,6 +61,55 @@ class Transport:
             ):
                 raise PermissionError("UPSTREAM_BODY")
             self.sent = True
+            wire = getattr(self, "pilot_wire", None)
+            if wire is not None:
+                # LiteLLM may omit defaults. Replace only after validating every field.
+                normalized = {"store": False, "stream": False, "temperature": 0, **body}
+                canonical = json.dumps(normalized, sort_keys=True, separators=(",", ":")).encode()
+                if canonical != wire:
+                    raise PermissionError("WIRE")
+                headers = {
+                    "content-type": "application/json",
+                    "authorization": request.headers["authorization"],
+                }
+                request = httpx.Request(
+                    "POST",
+                    request.url,
+                    headers=headers,
+                    content=wire,
+                    extensions={"timeout": request.extensions["timeout"]},
+                )
+                if request.content != wire:
+                    raise PermissionError("WIRE")
+                if self.simulated:
+                    facts = json.loads(body["messages"][1]["content"])
+                    result = {
+                        "schema": "oa9.result.v1",
+                        "fact_ids": ["F001", "F002"],
+                        "draft": "Please confirm " + facts["missing"][0] + "?",
+                        **{key: facts[key] for key in ("risks", "missing", "disposition")},
+                    }
+                    return httpx.Response(
+                        200,
+                        json={
+                            "id": "pilot",
+                            "object": "chat.completion",
+                            "model": body["model"],
+                            "created": 1,
+                            "choices": [
+                                {
+                                    "index": 0,
+                                    "message": {"role": "assistant", "content": json.dumps(result)},
+                                    "finish_reason": "stop",
+                                }
+                            ],
+                            "usage": {
+                                "prompt_tokens": 900,
+                                "completion_tokens": 180,
+                                "total_tokens": 1080,
+                            },
+                        },
+                    )
             if self.simulated:
                 fixture = json.loads((ROOT / "../../tests/unit/oa_oracle.json").read_text("utf8"))
                 cases = json.loads(
