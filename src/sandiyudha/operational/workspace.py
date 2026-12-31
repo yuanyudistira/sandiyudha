@@ -10,7 +10,7 @@ from .review import TEXTS
 EXAMPLES = MappingProxyType({"CA-01": ca.CASE, **{k: v for k, v in TEXTS.items() if k != "D5"}})
 
 
-def window(root, session, observer, shutdown):
+def window(root, session, observer, shutdown, *, desk=None):
     import tkinter as tk
     from tkinter import ttk
 
@@ -30,6 +30,10 @@ def window(root, session, observer, shutdown):
     ).pack(side="left")
     area = tk.Frame(root, bg=bg, padx=20, pady=12)
     area.pack(fill="both", expand=True)
+    if desk is not None:
+        from .panel import panel
+
+        return panel(root, desk, bar, area, (bg, navy, teal))
     status = tk.StringVar(value="Proxy siap · Pilih kasus atau ketik contoh sintetis")
     tk.Label(area, textvariable=status, anchor="w", bg=bg, fg=teal, font=("Segoe UI", 10)).pack(
         fill="x"
