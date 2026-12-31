@@ -1,7 +1,7 @@
 name: Personal assistant regression
 on:
   push:
-    branches: ['main', 'feat/f3-f5-*', 'feat/f3b*', 'feat/f3c-*', 'feat/f3d-*', 'feat/f35-*', 'feat/f4-*', 'feat/f5-*', 'review/f3-f5-consolidated']
+    branches: ['main', 'feat/f3-f5-*', 'feat/f3b*', 'feat/f3c-*', 'feat/f3d-*', 'feat/f35-*', 'feat/f4-*', 'feat/f5-*', 'review/f3-f5-consolidated', 'feat/oa*', 'review/oa1-oa4-consolidated']
   pull_request:
     branches: [main]
   workflow_dispatch:

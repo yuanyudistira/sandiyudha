@@ -211,8 +211,20 @@ class ModelGatewayFacade:
 
             candidate = self._model_registry.get(request.model_alias)
             classification = request.classification
-            if candidate.destination == DestinationType.CLOUD:
-                raise ModelDenied("EXTERNAL_DESTINATION_DENIED")
+            personal = candidate.destination == DestinationType.CLOUD
+            if personal:
+                from sandiyudha.operational.gateway import POLICY, PersonalAdapter
+
+                if (
+                    type(self._litellm_adapter) is not PersonalAdapter
+                    or not self._is_protected_profile
+                    or self._reversible
+                    or self._expected_privacy_policy != POLICY
+                ):
+                    raise ModelDenied("EXTERNAL_DESTINATION_DENIED")
+                self._litellm_adapter.authorize(
+                    request, run, candidate, self._privacy_adapter, self._privacy_gate
+                )
             if candidate.destination == DestinationType.LOCAL:
                 self._validate_synthetic_workload(request, run)
                 if (
@@ -244,8 +256,13 @@ class ModelGatewayFacade:
                 timeout = None
             elif (
                 registration.backend == BackendType.LITELLM
-                and registration.destination == DestinationType.LOCAL
-                and registration.backend_model == "sandiyudha-synthetic"
+                and (
+                    personal
+                    or (
+                        registration.destination == DestinationType.LOCAL
+                        and registration.backend_model == "sandiyudha-synthetic"
+                    )
+                )
                 and self._litellm_adapter is not None
             ):
                 backend_request = request.model_copy(
@@ -342,6 +359,12 @@ class ModelGatewayFacade:
                         or not validate_issued_tokens(result.protected_text, scope.mapping_store)
                     ):
                         raise ModelDenied("INVALID_TOKEN_EVIDENCE")
+                if personal and (
+                    result.status != "clean"
+                    or result.entity_counts
+                    or result.protected_text != message.content
+                ):
+                    raise ModelDenied("PRIVACY_BLOCKED")
                 protected_messages.append(
                     message.model_copy(update={"content": result.protected_text})
                 )
