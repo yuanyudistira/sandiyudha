@@ -152,9 +152,25 @@ def run_single(session, mode):
 
 def main():
     mode, *values = sys.argv[1:]
-    if mode not in ("Mock", "Simulated", "Benchmark", "N005", "CA01", "Workspace"):
+    if mode not in ("Offline", "Mock", "Simulated", "Benchmark", "N005", "CA01", "Workspace"):
         raise ValueError("MODE")
     limits = Limits(*map(int, values))
+    if mode == "Offline":
+        import tkinter as tk
+
+        from sandiyudha.operational.desk import Desk
+        from sandiyudha.operational.workspace import window as workspace
+
+        root = tk.Tk()
+        workspace(
+            root,
+            None,
+            None,
+            None,
+            desk=Desk(idle=limits.idle, maximum=int(limits.deadline - limits.started)),
+        )
+        root.mainloop()
+        return
     if mode == "Mock":
         desktop()
         return

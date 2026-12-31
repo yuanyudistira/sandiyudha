@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Mock','Benchmark','Simulated','N005','CA01','Workspace')][string]$Mode = 'Mock',
+    [ValidateSet('Offline','Mock','Benchmark','Simulated','N005','CA01','Workspace')][string]$Mode = 'Mock',
     [ValidateRange(1,86400)][int]$IdleSeconds = 1800,
     [ValidateRange(1,86400)][int]$MaxSessionSeconds = 28800
 )
@@ -50,6 +50,6 @@ if ($Mode -in @('Benchmark','N005','CA01','Workspace')) {
     } finally { $client.Dispose() }
     return
 } else {
-    & $exe -I -B $launch $Mode
+    & $exe -I -B $launch $Mode $IdleSeconds $MaxSessionSeconds
 }
 if ($LASTEXITCODE) { throw 'Session failed or blocked. No automatic retry.' }
