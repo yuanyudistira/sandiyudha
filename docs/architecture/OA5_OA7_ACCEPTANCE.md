@@ -20,3 +20,9 @@ At inspection main and OA5 had no required status checks or branch protection. R
 [PR #11](https://github.com/yuanyudistira/sandiyudha/pull/11) passed all 16 checks at the combined head. Its temporary merge tree matches the full OA6 tree. [PR #13](https://github.com/yuanyudistira/sandiyudha/pull/13) passed all 16 checks at the reviewed OA7 revision. The delta from OA6 is limited to README, OA7 architecture and review, Kiro inventory, routing, delegation and tests. The inherited SDK manifest, dependency locks, existing knowledge layer and historical review oracle remain pinned.
 
 The reconciled candidate requires fresh verification against main. Keep owner authorization, final merge IDs and exact post-merge run references in the respective PR timelines. The [operator guide](../reviews/OA7.md) describes the offline demo and remaining gates. OA8 starts with shared application services, a scoped synthetic credential broker and controlled connection management after local baseline verification.
+
+## Product Owner authorization and integration
+
+Yuan Yudistira explicitly authorized merge commits for #11 followed by #13 after each applicable verification, including acceptance documentation. The first merge preserved both parents and the accepted OA6 tree. #13 now targets the resulting main. The authorization excludes OA8 merges.
+
+Verified 16/16 jobs at `d1ab02f8ea6cf37060e408f89b879b1c2829fd6f`. [CI (8)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52952679437) · [SDK Integration (6)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52952704081) · [F3-A observation (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52952679364) · [Personal regression (1)](https://github.com/yuanyudistira/sandiyudha/actions/runs/52952679378)
