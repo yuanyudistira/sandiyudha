@@ -21,12 +21,17 @@ async def check():
         await pilot.press("ctrl+y")
         await app.workers.wait_for_complete()
         assert app.desk.preview, str(app.query_one("#status").content)
-        await pilot.click("#confirm")
+        # Preview changes the layout. Wait for refresh, then require actual hit delivery.
+        await pilot.pause()
+        assert not app.query_one("#confirm").disabled
+        assert await pilot.click("#confirm", offset=(3, 1)), "confirmation click missed"
+        await pilot.pause()
         await app.workers.wait_for_complete()
-        assert app.desk.preview is None
+        assert app.desk.preview is None, str(app.query_one("#status").content)
         assert "confirm complete" in str(app.query_one("#status").content)
-        await pilot.click("#settings")
-        await pilot.click("#disconnect")
+        assert await pilot.click("#settings", offset=(3, 1))
+        await pilot.pause()
+        assert await pilot.click("#disconnect", offset=(3, 1))
         await pilot.press("escape", "ctrl+e")
         assert app.desk.closed and not app.desk.history
 
