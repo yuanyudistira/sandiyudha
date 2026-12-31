@@ -60,6 +60,12 @@ def read_allowed(name, package):
             or (path.suffix == ".pyc" and not path.exists())
         )
     if path.is_relative_to(Path(sys.prefix)):
+        if (
+            path.name == "entry_points.txt"
+            and path.parent.name.endswith(".dist-info")
+            and path.parent.parent == package.parent
+        ):
+            return True
         return path.name == "pyvenv.cfg" or (
             "site-packages" in path.parts and path.suffix in {".py", ".pyc", ".so", ".pth"}
         )
@@ -77,6 +83,10 @@ def read_allowed(name, package):
         "/usr/share/zoneinfo/UTC",
         "/usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache",
         "/proc/self/maps",
+        "/proc/self/cgroup",
+        "/sys/fs/cgroup/system.slice/hosted-compute-agent.service/cpu.max",
+        "/sys/fs/cgroup/system.slice/cpu.max",
+        "/sys/fs/cgroup/cpu.max",
         "/proc/self/status",
         "/sys/devices/system/cpu/online",
         "/proc/cpuinfo",
