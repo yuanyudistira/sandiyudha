@@ -1,5 +1,15 @@
 # Personal gateway lab
 
+See [OA-R1](../../docs/reviews/OA_R1.md) for the current session and review controls. The supported online modes are Workspace, Benchmark, N005 and CA01. Personal is disabled. Do not start a new session without approval of the associated synthetic inputs, network observation and spending limits.
+
+```powershell
+.\ops\oa\Start-Assistant.ps1 -Mode Workspace -IdleSeconds 1800 -MaxSessionSeconds 28800
+```
+
+Use a standard local console. Confirm the approved scope and enter the key only at the hidden prompt. Active user edits, case selection and review actions reset the idle timer. The absolute lifetime is fixed. The workspace closes access on expiry, Emergency stop or loss of the observer. Close the window to finish the launcher. Select the local review button for supported synthetic text outside the cloud allowlist.
+
+**Cost evidence.** The displayed USD amount uses token counts returned by the model. The session reserves USD 0.002 before each attempt, including attempts that fail. Neither the estimated charge nor the reservation is a provider invoice. Reconcile the authorized project and time interval with [OpenAI usage and costs](https://help.openai.com/en/articles/10478918-reviewing-api-usage-and-costs) through the account owner. Do not collect credentials or raw prompts in the review evidence.
+
 Windows x64, CPython 3.12.13, uv 0.11.27. The proxy environment has 146 distributions including LiteLLM 1.116.0. Both dependency lists are independent of the application lock. Windows SHA-256 pins cover wheel resolution. The separate client installs the historical SandiRaksa 1.1.0.dev6 wheel (SHA-256 fccabb79e49496d3d93a1dd9f10bfb95d40cd96db5d38ab7cf6243e9fad8027b) with client-privacy-windows.lock. No model weights are required.
 
 The 2026-12-30 release review checked the 100 most recent public advisories against 1.116.0. No matching affected range was found in that set. This check covers the project advisories, with transitive dependency risk remaining. Release hashes for litellm and litellm-proxy respectively are 097240ad3000488678a7c6924a24a077f8cbf28123b17ee407e6b18e28840a47 and a0f309da6b40710f045b4fcf99c7192398213818a2a7262e99e5df0a303d6435. [Advisories](https://github.com/BerriAI/litellm/security/advisories) · [Release](https://github.com/BerriAI/litellm/releases/tag/v1.116.0) · [PyPI](https://pypi.org/project/litellm/1.116.0/)

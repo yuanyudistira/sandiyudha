@@ -2,6 +2,10 @@
 
 **Decision requested** — Approve integration into `main` as a restricted synthetic Personal Review Assistant, or identify the changes required before approval. This request covers the current implementation. A broader input policy, production activation and operational automation require separate decisions.
 
+## OA-R1 review update
+
+The independent review of `cd224b697829ea2563d0a2a5c98461a421742f29` requested changes. [OA-R1](OA_R1.md) documents the remediation, operating limits, test scope, remaining risks and OA5 proposal. The earlier evidence below remains tied to its original revision. Integration approval is pending.
+
 ## Review scope
 
 | Reference | Revision |
