@@ -29,9 +29,11 @@ The [gateway-first prototype](docs/architecture/OA_ACCEPTANCE.md) supports local
 
 There is no production activation, live connector or permission to process real data.
 
-## Offline Personal Assistant · review candidate
+## Offline Personal Assistant
 
-The OA5–OA7 review branch adds six local synthetic workflows, in-memory history, editable advisory drafts and a single-use payload rehearsal. Start the pinned Windows client from the repository root.
+The accepted baseline includes [OA5–OA7](docs/architecture/OA5_OA7_ACCEPTANCE.md). The [OA8 review runbook](docs/reviews/OA8_READINESS.md) covers the proposed terminal, settings and installation steps.
+
+The Windows offline client provides six local synthetic workflows, in-memory history, editable advisory drafts and a single-use payload rehearsal. Start the pinned Windows client from the repository root.
 
 ```powershell
 .\ops\oa\Start-Assistant.ps1 -Mode Offline

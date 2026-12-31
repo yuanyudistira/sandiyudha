@@ -33,6 +33,35 @@ def sample(start):
     ready = perf_counter()
     assert desk.startup.state == "READY"
     worker.close()
+    report(start, imported, visible, ready, latency)
+
+
+async def terminal_sample(start):
+    import asyncio
+    from threading import Event
+
+    from sandiyudha.operational.desk import TASKS, review
+    from sandiyudha.operational.terminal import Assistant
+
+    imported = perf_counter()
+    app = Assistant()
+    async with app.run_test(size=(130, 42)) as pilot:
+        await pilot.pause()
+        visible = perf_counter()
+        latency = []
+        for _ in range(20):
+            begin = perf_counter()
+            review("Akses", TASKS["Akses"], Event())
+            await asyncio.sleep(0)
+            latency.append(perf_counter() - begin)
+        while app.desk.startup.state == "INITIALIZING" and perf_counter() - start < 30:
+            await asyncio.sleep(0.01)
+        ready = perf_counter()
+        assert app.desk.startup.state == "READY"
+    report(start, imported, visible, ready, latency)
+
+
+def report(start, imported, visible, ready, latency):
     import ctypes
     from ctypes import wintypes
 
@@ -61,15 +90,27 @@ def sample(start):
 
 ENTRY = perf_counter()
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        sample(float(sys.argv[1]))
+    if len(sys.argv) == 3:
+        if sys.argv[2] == "terminal":
+            import asyncio
+
+            asyncio.run(terminal_sample(float(sys.argv[1])))
+        else:
+            sample(float(sys.argv[1]))
     else:
         rows = []
         for _ in range(5):
             rows.append(
                 json.loads(
                     subprocess.check_output(  # noqa: S603
-                        [sys.executable, "-B", __file__, str(perf_counter())], timeout=45
+                        [
+                            sys.executable,
+                            "-B",
+                            __file__,
+                            str(perf_counter()),
+                            sys.argv[1] if len(sys.argv) > 1 else "tk",
+                        ],
+                        timeout=45,
                     )
                 )
             )
