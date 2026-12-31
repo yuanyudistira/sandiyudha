@@ -186,6 +186,13 @@ jobs:
           assert not skipped, f"Mandatory SDK integration cases were skipped: {skipped}"
           PY
 
+      - name: Mandatory offline Textual and MSAL smoke
+        run: |
+          echo "441c9cb2f1922b7f36b5f83e7e6e9e51a904ac33ce2ccbb15a2cd3efc2ce6527  ops/oa/terminal.lock" | sha256sum -c -
+          uv pip install --only-binary :all: --require-hashes -r ops/oa/terminal.lock
+          uv pip check
+          uv run --no-sync python -I -B ops/oa/terminal_check.py
+
   sdk-integration-summary:
     name: SDK Integration Summary
     runs-on: ubuntu-latest

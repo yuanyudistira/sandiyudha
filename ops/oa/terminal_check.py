@@ -8,6 +8,8 @@ from sandiyudha.operational.terminal import Assistant
 
 
 async def check():
+    if not __debug__:
+        raise RuntimeError("Assertions required")
     sys.addaudithook(deny)
     assert exercise_pkce() == "REAUTHENTICATION_REQUIRED"
     app = Assistant()
@@ -22,6 +24,7 @@ async def check():
         await pilot.click("#confirm")
         await app.workers.wait_for_complete()
         assert app.desk.preview is None
+        assert "confirm complete" in str(app.query_one("#status").content)
         await pilot.click("#settings")
         await pilot.click("#disconnect")
         await pilot.press("escape", "ctrl+e")
