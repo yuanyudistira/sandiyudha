@@ -10,7 +10,7 @@ from .review import TERMS
 
 ACCESS = frozenset(TERMS["category"].values())
 INTENTS = {
-    "VPN": r"vpn(?: access)?",
+    "VPN": r"vpn(?: access)?|virtual private network(?: connection)?",
     "USER": r"user access|akses pengguna|akses user",
     "PRIV": r"privileged access|akses istimewa|akses admin",
     "CHANGE": r"change request|permintaan perubahan",
@@ -30,7 +30,7 @@ BLOCKED = re.compile(
 )
 DURATION = re.compile(
     r"\b(?:(expiry after|expires? after|kedaluwarsa setelah|masa berlaku|valid for)\s+)?"
-    r"(\d{1,3})\s*(?:jam|hours?|hrs?)\b",
+    r"(\d{1,3}|ten|sepuluh)\s*(?:jam|hours?|hrs?)\b",
     re.I,
 )
 COUNTS = {"two": 2, "dua": 2, "one": 1, "satu": 1}
@@ -83,19 +83,24 @@ def intake(text: str) -> Assessment:
         spans.append(Span(key, match.start(), match.end(), value))
 
     if intent in ACCESS | {"CA"}:
+        if re.search(r"(?:\d[.,/]|-)\s*\d+\s*(?:hours?|jam|hrs?)\b", text, re.I):
+            raise Rejected()
         for match in DURATION.finditer(text):
-            value = int(match[2])
+            value = 10 if match[2].lower() in ("ten", "sepuluh") else int(match[2])
             if not 1 <= value <= 168:
                 raise Rejected()
             record("expiry" if match[1] else "hours", match, value)
         for key, terms in TERMS.items():
-            if key == "category" or (intent == "CA" and key not in ("scope", "claimed")):
+            if key in ("category", "claimed") or (intent == "CA" and key != "scope"):
                 continue
             for term, value in terms.items():
                 for hit in occurrences(re.escape(term), text):
                     record(key, hit, value)
-        for hit in occurrences(r"approved|disetujui", text):
-            if not any(s.field == "claimed" and s.start <= hit.start() < s.end for s in spans):
+        for hit in occurrences(r"(?:already )?approved|(?:sudah )?disetujui", text):
+            prefix = text[: hit.start()]
+            if not re.search(
+                r"\b(?:not|never|belum|tidak)(?:\s+(?:been|yet|pernah))?\s+$", prefix, re.I
+            ):
                 record("claimed", hit, True)
     if intent == "CA":
         for hit in occurrences(r"(\d{1,3}|two|dua|one|satu)\s+(?:users?|pengguna|orang)", text):
