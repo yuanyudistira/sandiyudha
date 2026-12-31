@@ -162,13 +162,11 @@ def main():
         from sandiyudha.operational.workspace import window as workspace
 
         root = tk.Tk()
-        workspace(
-            root,
-            None,
-            None,
-            None,
-            desk=Desk(idle=limits.idle, maximum=int(limits.deadline - limits.started)),
-        )
+        from pilot import Pilot
+
+        desk = Desk(idle=limits.idle, maximum=int(limits.deadline - limits.started))
+        desk.pilot = Pilot(desk)
+        workspace(root, None, None, None, desk=desk)
         root.mainloop()
         return
     if mode == "Mock":

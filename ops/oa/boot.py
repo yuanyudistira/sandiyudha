@@ -100,6 +100,14 @@ async def main():
     from transport import Transport
 
     application.transport = Transport(not online, lease.active)
+    if type(envelope["schema"]) is dict and "pilot" in envelope["schema"]:
+        from pilot import approved
+
+        wire = envelope["schema"]["pilot"].encode()
+        if online and not approved(wire):
+            raise ValueError("ACT_A")
+        application.transport.pilot_wire = wire
+        application.schema = {"type": "json_object"}
     application.transport.install()
     server = uvicorn.Server(
         uvicorn.Config(
