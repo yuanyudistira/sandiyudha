@@ -1,6 +1,7 @@
 """Host-owned composition for one bounded synthetic mission tree."""
 
 from contextvars import ContextVar
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from threading import Event
@@ -182,12 +183,19 @@ class Guard:
         if run.agent_id == ROOT:
             if len(self.host.children) != MAX_CHILDREN or self.host.reserved != MAX_OPERATIONS:
                 raise Rejected()
-            if tuple(m.evidence for m in self.output.messages) != tuple(self.host.children):
+            from .supervisor import verify_summary
+
+            completed = tuple(self.host._completed)
+            if tuple(m.evidence for m in completed) != tuple(self.host.children):
                 raise Rejected()
+            canonical = verify_summary(self.output, run.mission_id, run.run_id, completed)
+            self.check()
+            return AgentResult.success(run.run_id, run.agent_id, {"value": canonical})
         elif run.tool_operations:
             from .feeds import verify_rows
 
             verify_rows(run.agent_id.removeprefix("personal."), self.output)
+        return result
 
     def evidence(self, audit):
         run = self.run
@@ -216,6 +224,7 @@ class Host:
         self.root = None
         self.current = None
         self.children = []
+        self._completed = []
         self.records = []
         self.used = False
         self.reserved = 0
@@ -266,6 +275,7 @@ class Host:
         except Exception:
             raise Rejected() from None
         finally:
+            self._completed.clear()
             _ACTIVE.reset(token)
 
     def delegate(self, context, key):
@@ -295,7 +305,10 @@ class Host:
         self.children.append(evidence)
         from .supervisor import Message
 
-        return Message(context.mission_id, key, rows, evidence)
+        message = Message(context.mission_id, key, rows, evidence)
+        # Keep the completed result private until the host has verified the parent.
+        self._completed.append(message)
+        return deepcopy(message)
 
     def _issue(self, agent_id, payload, parent):
         if self._pending != (agent_id, parent):

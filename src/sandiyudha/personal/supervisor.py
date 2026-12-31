@@ -1,6 +1,6 @@
 """One host-owned plan, fresh specialist runs, no delegated authority."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 
 from sandiyudha.contracts.agent import AgentManifest
 from sandiyudha.personal.daily import SOURCES
@@ -73,6 +73,33 @@ def validate(correlation, messages, *, parent_run=None):
         rows,
         tuple(row.record for row in rows if row.label in ("high", "pending", "follow_up")),
     )
+
+
+def verify_summary(candidate, mission_id, run_id, completed):
+    """Compare against host-owned child results, including types that compare equal in Python."""
+    canonical = validate(mission_id, completed, parent_run=run_id)
+
+    def match(actual, expected):
+        if type(actual) is not type(expected):
+            raise Rejected()
+        if is_dataclass(expected):
+            if vars(actual).keys() != vars(expected).keys():
+                raise Rejected()
+            for field in fields(expected):
+                match(getattr(actual, field.name), getattr(expected, field.name))
+        elif type(expected) is tuple:
+            if len(actual) != len(expected):
+                raise Rejected()
+            for value, reference in zip(actual, expected, strict=True):
+                match(value, reference)
+        elif type(expected) is frozenset:
+            if any(type(grant) is not str for grant in actual) or actual != expected:
+                raise Rejected()
+        elif actual != expected:
+            raise Rejected()
+
+    match(candidate, canonical)
+    return canonical
 
 
 class Supervisor:

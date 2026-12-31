@@ -500,7 +500,7 @@ class MissionService:
                 if reviewing:
                     result = review.validate(result, selected, active_run)
                 elif personal:
-                    guard.verify(result, active_run)
+                    result = guard.verify(result, active_run)
 
             # Phase 5: Post-execution limit check
             # F0-002: Check limits after execution (agent may have violated)
