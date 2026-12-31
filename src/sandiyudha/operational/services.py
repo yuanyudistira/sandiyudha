@@ -87,9 +87,31 @@ class Connections:
 
     def __init__(self, clock=monotonic):
         self.broker = Broker(clock)
+        self.native = None
         self._refs = {}
         self._closed = False
         self.revision = 0
+
+    def native_action(self, action):
+        from .windows_store import Vault
+
+        if self._closed or action not in ("check", "rotate", "delete"):
+            raise Rejected()
+        if self.native is None:
+            self.native = Vault()
+        ref = self.native.current()
+        if action == "rotate":
+            self.revision += 1
+            ref = self.native.rotate(ref)
+        if action == "delete":
+            self.revision += 1
+            self.native.delete(ref)
+            return "Dihapus"
+        if not ref:
+            return "Kosong"
+        if not self.native.check(self.native.lease(ref, "synthetic-check")):
+            raise Rejected()
+        return "Sintetis saja | generasi " + str(ref[0])
 
     def configure(self, binding):
         if type(binding) is not Binding or self._closed:
@@ -136,6 +158,8 @@ class Connections:
 
     def close(self):
         self._closed = True
+        if self.native:
+            self.native.close()
         self.broker.close()
         self._refs.clear()
 
