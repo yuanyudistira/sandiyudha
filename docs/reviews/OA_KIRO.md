@@ -1,0 +1,11 @@
+# Kiro CLI integration boundary
+
+Windows inventory found Kiro CLI 3.14.0 at `%LOCALAPPDATA%\Kiro-Cli\kiro-cli.exe`. Only version and help were inspected. No login, model request, agent run, scheduled task, configuration or session was opened.
+
+The installed help exposes `chat --no-interactive`, V3 selection, named agents, model selection, empty tool trust, workspace trust and text or streaming JSON Lines. The structured stream describes events. A bounded task still needs an independent result schema. The documented headless authentication options include stored login and a separately provisioned API key. Stored login can take precedence. Login help also lists Builder ID, IAM Identity Center and social identity options. [Headless documentation](https://kiro.dev/docs/cli/headless/) · [Command reference](https://kiro.dev/docs/cli/reference/cli-commands/)
+
+The reviewed CLI help and documentation did not establish a supported custom LiteLLM endpoint. Keep Kiro outside the review gateway. The named model flag is a model selector. Untrusted workspace mode suppresses workspace configuration. User-level configuration, MCP servers, permission rules and identity state need separate isolation. An empty trusted-tool list alone cannot establish that boundary. [Permissions](https://kiro.dev/docs/cli/chat/permissions/) · [Agent configuration](https://kiro.dev/docs/cli/custom-agents/configuration-reference/)
+
+The [mock adapter](../../src/sandiyudha/operational/kiro.py) accepts only the host-owned static contract. The mock executable lives in a fresh temporary directory with a closed environment and no credentials. Its fixed argv uses no shell, no trusted tools, a named synthetic agent, untrusted workspace and structured output. A three-second deadline, 8192-byte ceiling, cancellation and exact fixture validation fail closed. No output supplies commands, tools, identity or authorization.
+
+**Blocked** for actual Kiro. A separate approved disposable profile must prove credential isolation, no inherited MCP or hooks, zero tool grants, bounded child process teardown, structured event validation, approved destination confinement and authentication boundaries. No use of installed sessions or automatic fallback is authorized.

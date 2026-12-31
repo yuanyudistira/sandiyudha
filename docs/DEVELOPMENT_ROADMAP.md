@@ -1,6 +1,6 @@
 # SandiYudha development roadmap
 
-[F3–F5 R2](architecture/F3_F5_ACCEPTANCE.md) is accepted within its restricted synthetic boundary. The next proposed work is separately authorized local model qualification and safe review of unseen synthetic requests. Review the [current authorization](DEVELOPMENT_STATUS.md) before work. The [product roadmap](PRODUCT_ROADMAP.md) owns outcomes and priorities. This document records engineering sequence and inherited commitments.
+[F3–F5 R2](architecture/F3_F5_ACCEPTANCE.md) is accepted within its restricted synthetic boundary. The [gateway-first decision](architecture/OA_ACCEPTANCE.md) supersedes the earlier local inference priority. Review the [current authorization](DEVELOPMENT_STATUS.md) before work. The [product roadmap](PRODUCT_ROADMAP.md) owns outcomes and priorities. This document records engineering sequence and inherited commitments.
 
 ## Accepted engineering scope
 
@@ -20,7 +20,7 @@ The accepted development starting point is [32a48ee0b7f4a12a3a1ede7de63b5a562e42
 
 1. **Accepted F3-A.** Preserve the frozen benchmark, negative controls and independent observation. Keep the [human protocol](MVP_STRATEGY.md) for later use.
 2. **Accepted F3–F5.** Retain the 60-case corpus, scoped observation, supervisor integrity tests and [residual risks](reviews/F3_F5_R1_RISKS.md).
-3. **Proposed activation package.** Review model and runtime provenance, resource bounds, privacy and offline confinement. Approve unseen synthetic natural-language intake and an independent comparator before any trial. Measure operator outcomes before connector qualification.
+3. **OA5–OA7.** After PR #10 verification, build local extraction and reviewed payload previews, then session-based desktop workflows and finally hybrid routing and governed Kiro contracts. Each milestone requires independent acceptance. External expansion requires separate approval.
 4. **Connected and proactive use, by separate decisions.** Place connector authorization before retrieval and eligibility, cancellation and recovery tests before scheduling. Revisit [security dependencies](architecture/MILESTONE_DEPENDENCIES.md) whenever the data, identity, storage, network or effect boundary changes.
 5. **Switch tracks explicitly.** Use the [single-agent handoff](DEVELOPER_WORKFLOW.md). Never fold paused infrastructure into a product change.
 

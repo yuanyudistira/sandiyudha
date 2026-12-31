@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feat/*']
+    branches: [main, 'feat/*', 'review/oa1-oa4-consolidated']
   pull_request:
     branches: [main]
 
@@ -85,6 +85,10 @@ jobs:
           assert any(case.attrib["name"].startswith("test_process_death") for case in cases)
           assert cases and all(case.find("skipped") is None for case in cases)
           PY
+
+      - name: Check foreground review lifecycle in native Tk
+        if: runner.os == 'Windows'
+        run: uv run --no-sync python -B ops/oa/workspace_check.py
 
   build:
     name: Build

@@ -5,8 +5,13 @@ from threading import Event, Thread
 from time import monotonic
 
 
+class ReviewFailure(str):
+    """A safe operator message for a review that did not deliver advice."""
+
+
 class Worker:
-    def __init__(self, root, status, display, on_stop):
+    def __init__(self, root, status, display, on_stop, *, expiry_ms=300000, delivery=None):
+        self.delivery = delivery
         self.root = root
         self.status = status
         self.display = display
@@ -18,7 +23,7 @@ class Worker:
         self.closing = None
         self.kind = None
         self.timer = None
-        self.expiry = root.after(300000, self.stop)
+        self.expiry = root.after(expiry_ms, self.stop) if expiry_ms is not None else None
         self.schedule = None
 
     def start(self, label, work):
@@ -44,7 +49,10 @@ class Worker:
         except RuntimeError:
             self.thread = None
             self.signal = None
-            self.status.set("Failed  ·  Worker unavailable")
+            if self.delivery is not None:
+                self.delivery("failed", None)
+            else:
+                self.status.set("Failed  ·  Worker unavailable")
             return False
         self.timer = self.root.after(20, self.poll)
         return True
@@ -59,7 +67,8 @@ class Worker:
         if self.stopped:
             return
         self.stopped = True
-        self.root.after_cancel(self.expiry)
+        if self.expiry is not None:
+            self.root.after_cancel(self.expiry)
         if self.schedule is not None:
             self.root.after_cancel(self.schedule)
         if self.signal:
@@ -87,10 +96,20 @@ class Worker:
         value = None if self.pending.empty() else self.pending.get_nowait()
         if self.stopped:
             self.status.set("Stopped")
+        elif self.delivery is not None:
+            if self.signal.is_set():
+                self.delivery("cancelled", None)
+            elif value is None or isinstance(value, ReviewFailure):
+                self.delivery("failed", None)
+            else:
+                self.delivery("completed", value)
         elif self.signal.is_set():
             self.status.set("Cancelled")
         elif value is None:
             self.status.set("Failed  ·  Review unavailable")
+        elif isinstance(value, ReviewFailure):
+            self.display(value)
+            self.status.set(self.kind + "  ·  Failed")
         else:
             self.display(value)
             self.status.set(self.kind + "  ·  Completed")

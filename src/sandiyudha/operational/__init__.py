@@ -1,0 +1,1 @@
+"""Explicitly bounded gateway laboratory."""

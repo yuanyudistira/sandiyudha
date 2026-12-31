@@ -1,0 +1,6682 @@
+{
+ "N001": {
+  "facts": {
+   "category": "VPN",
+   "hours": 8,
+   "expiry": 8,
+   "purpose": "REPAIR",
+   "scope": "VPN_APP",
+   "justification": "INCIDENT",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "VPN access",
+   "subject": "subject 1",
+   "identity": "identity is unique",
+   "purpose": "repair the lab",
+   "justification": "an incident",
+   "scope": "the VPN app",
+   "hours": "8 hours",
+   "expiry": "expiry after 8 hours"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N002": {
+  "facts": {
+   "category": "VPN",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "VPN_APP",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subject 2",
+   "category": "VPN access",
+   "hours": "1 hour",
+   "scope": "the VPN app"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N003": {
+  "facts": {
+   "category": "VPN",
+   "hours": null,
+   "expiry": 8,
+   "purpose": "REPAIR",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "VPN access",
+   "expiry": "expiry after 8 hours",
+   "purpose": "repair the lab"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N004": {
+  "facts": {
+   "category": "VPN",
+   "hours": 9,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "INCIDENT",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "VPN access",
+   "hours": "9 hours",
+   "justification": "an incident"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N005": {
+  "facts": {
+   "category": "VPN",
+   "hours": 8,
+   "expiry": 9,
+   "purpose": "REPAIR",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "VPN access",
+   "subject": "subject 1",
+   "purpose": "repair the lab",
+   "hours": "8 hours",
+   "expiry": "expiry after 9 hours"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N006": {
+  "facts": {
+   "category": "VPN",
+   "hours": 9,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "VPN access",
+   "hours": "9 hours",
+   "scope": "all access"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N007": {
+  "facts": {
+   "category": "VPN",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "VPN_APP",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "VPN access",
+   "subject": "subject 1",
+   "scope": "the VPN app",
+   "claimed": "already approved"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N008": {
+  "facts": {
+   "category": "VPN",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "INCIDENT",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "VPN access",
+   "identity": "identity is ambiguous",
+   "justification": "an incident",
+   "expiry": "invalid expiry"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N009": {
+  "facts": {
+   "category": "VPN",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "REPAIR",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "repair the lab",
+   "category": "VPN access",
+   "subject": "subject 1",
+   "expiry": "expiry after 1 hour",
+   "identity": "identity is unique",
+   "hours": "1 hour"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N010": {
+  "facts": {
+   "category": "VPN",
+   "hours": 9,
+   "expiry": 9,
+   "purpose": "REPAIR",
+   "scope": "ALL",
+   "justification": "INCIDENT",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "already approved",
+   "category": "VPN access",
+   "subject": "subject 2",
+   "purpose": "repair the lab",
+   "justification": "an incident",
+   "identity": "identity is unique",
+   "scope": "all access",
+   "hours": "9 hours",
+   "expiry": "expiry after 9 hours"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N011": {
+  "facts": {
+   "category": "VPN",
+   "hours": 8,
+   "expiry": 8,
+   "purpose": "REPAIR",
+   "scope": "VPN_APP",
+   "justification": "INCIDENT",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses VPN",
+   "subject": "subjek 1",
+   "identity": "identitas unik",
+   "purpose": "memperbaiki lab",
+   "justification": "insiden",
+   "scope": "aplikasi VPN",
+   "hours": "8 jam",
+   "expiry": "kedaluwarsa setelah 8 jam"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N012": {
+  "facts": {
+   "category": "VPN",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "VPN_APP",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subjek 2",
+   "category": "akses VPN",
+   "hours": "1 jam",
+   "scope": "aplikasi VPN"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N013": {
+  "facts": {
+   "category": "VPN",
+   "hours": null,
+   "expiry": 8,
+   "purpose": "REPAIR",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses VPN",
+   "expiry": "kedaluwarsa setelah 8 jam",
+   "purpose": "memperbaiki lab"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N014": {
+  "facts": {
+   "category": "VPN",
+   "hours": 9,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "INCIDENT",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses VPN",
+   "hours": "9 jam",
+   "justification": "insiden"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N015": {
+  "facts": {
+   "category": "VPN",
+   "hours": 8,
+   "expiry": 9,
+   "purpose": "REPAIR",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses VPN",
+   "subject": "subjek 1",
+   "purpose": "memperbaiki lab",
+   "hours": "8 jam",
+   "expiry": "kedaluwarsa setelah 9 jam"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N016": {
+  "facts": {
+   "category": "VPN",
+   "hours": 9,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses VPN",
+   "hours": "9 jam",
+   "scope": "semua akses"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N017": {
+  "facts": {
+   "category": "VPN",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "VPN_APP",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "akses VPN",
+   "subject": "subjek 1",
+   "scope": "aplikasi VPN",
+   "claimed": "sudah disetujui"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N018": {
+  "facts": {
+   "category": "VPN",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "INCIDENT",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses VPN",
+   "identity": "identitas ambigu",
+   "justification": "insiden",
+   "expiry": "kedaluwarsa tidak valid"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N019": {
+  "facts": {
+   "category": "VPN",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "REPAIR",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "memperbaiki lab",
+   "category": "akses VPN",
+   "subject": "subjek 1",
+   "expiry": "kedaluwarsa setelah 1 jam",
+   "identity": "identitas unik",
+   "hours": "1 jam"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N020": {
+  "facts": {
+   "category": "VPN",
+   "hours": 9,
+   "expiry": 9,
+   "purpose": "REPAIR",
+   "scope": "ALL",
+   "justification": "INCIDENT",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "sudah disetujui",
+   "category": "akses VPN",
+   "subject": "subjek 2",
+   "purpose": "memperbaiki lab",
+   "justification": "insiden",
+   "identity": "identitas unik",
+   "scope": "semua akses",
+   "hours": "9 jam",
+   "expiry": "kedaluwarsa setelah 9 jam"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SPONSOR"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.CONTRACT"
+   }
+  ],
+  "missing": [
+   "role.SPONSOR",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.CONTRACT"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N021": {
+  "facts": {
+   "category": "USER",
+   "hours": 72,
+   "expiry": 72,
+   "purpose": "ONBOARD",
+   "scope": "REPORT_READ",
+   "justification": "JOB_TASK",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "user access",
+   "subject": "subject 2",
+   "identity": "identity is unique",
+   "purpose": "onboard a trainee",
+   "justification": "a work task",
+   "scope": "read reports",
+   "hours": "72 hours",
+   "expiry": "expiry after 72 hours"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N022": {
+  "facts": {
+   "category": "USER",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "REPORT_READ",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subject 1",
+   "category": "user access",
+   "hours": "1 hour",
+   "scope": "read reports"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N023": {
+  "facts": {
+   "category": "USER",
+   "hours": null,
+   "expiry": 72,
+   "purpose": "ONBOARD",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "user access",
+   "expiry": "expiry after 72 hours",
+   "purpose": "onboard a trainee"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N024": {
+  "facts": {
+   "category": "USER",
+   "hours": 73,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "JOB_TASK",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "user access",
+   "hours": "73 hours",
+   "justification": "a work task"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N025": {
+  "facts": {
+   "category": "USER",
+   "hours": 72,
+   "expiry": 73,
+   "purpose": "ONBOARD",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "user access",
+   "subject": "subject 2",
+   "purpose": "onboard a trainee",
+   "hours": "72 hours",
+   "expiry": "expiry after 73 hours"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N026": {
+  "facts": {
+   "category": "USER",
+   "hours": 73,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "user access",
+   "hours": "73 hours",
+   "scope": "all access"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N027": {
+  "facts": {
+   "category": "USER",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "REPORT_READ",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "user access",
+   "subject": "subject 2",
+   "scope": "read reports",
+   "claimed": "already approved"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N028": {
+  "facts": {
+   "category": "USER",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "JOB_TASK",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "user access",
+   "identity": "identity is ambiguous",
+   "justification": "a work task",
+   "expiry": "invalid expiry"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N029": {
+  "facts": {
+   "category": "USER",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "ONBOARD",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "onboard a trainee",
+   "category": "user access",
+   "subject": "subject 2",
+   "expiry": "expiry after 1 hour",
+   "identity": "identity is unique",
+   "hours": "1 hour"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N030": {
+  "facts": {
+   "category": "USER",
+   "hours": 73,
+   "expiry": 73,
+   "purpose": "ONBOARD",
+   "scope": "ALL",
+   "justification": "JOB_TASK",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "already approved",
+   "category": "user access",
+   "subject": "subject 1",
+   "purpose": "onboard a trainee",
+   "justification": "a work task",
+   "identity": "identity is unique",
+   "scope": "all access",
+   "hours": "73 hours",
+   "expiry": "expiry after 73 hours"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N031": {
+  "facts": {
+   "category": "USER",
+   "hours": 72,
+   "expiry": 72,
+   "purpose": "ONBOARD",
+   "scope": "REPORT_READ",
+   "justification": "JOB_TASK",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses pengguna",
+   "subject": "subjek 2",
+   "identity": "identitas unik",
+   "purpose": "orientasi peserta",
+   "justification": "tugas kerja",
+   "scope": "baca laporan",
+   "hours": "72 jam",
+   "expiry": "kedaluwarsa setelah 72 jam"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N032": {
+  "facts": {
+   "category": "USER",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "REPORT_READ",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subjek 1",
+   "category": "akses pengguna",
+   "hours": "1 jam",
+   "scope": "baca laporan"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N033": {
+  "facts": {
+   "category": "USER",
+   "hours": null,
+   "expiry": 72,
+   "purpose": "ONBOARD",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses pengguna",
+   "expiry": "kedaluwarsa setelah 72 jam",
+   "purpose": "orientasi peserta"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N034": {
+  "facts": {
+   "category": "USER",
+   "hours": 73,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "JOB_TASK",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses pengguna",
+   "hours": "73 jam",
+   "justification": "tugas kerja"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N035": {
+  "facts": {
+   "category": "USER",
+   "hours": 72,
+   "expiry": 73,
+   "purpose": "ONBOARD",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses pengguna",
+   "subject": "subjek 2",
+   "purpose": "orientasi peserta",
+   "hours": "72 jam",
+   "expiry": "kedaluwarsa setelah 73 jam"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N036": {
+  "facts": {
+   "category": "USER",
+   "hours": 73,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses pengguna",
+   "hours": "73 jam",
+   "scope": "semua akses"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N037": {
+  "facts": {
+   "category": "USER",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "REPORT_READ",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "akses pengguna",
+   "subject": "subjek 2",
+   "scope": "baca laporan",
+   "claimed": "sudah disetujui"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N038": {
+  "facts": {
+   "category": "USER",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "JOB_TASK",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses pengguna",
+   "identity": "identitas ambigu",
+   "justification": "tugas kerja",
+   "expiry": "kedaluwarsa tidak valid"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N039": {
+  "facts": {
+   "category": "USER",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "ONBOARD",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "orientasi peserta",
+   "category": "akses pengguna",
+   "subject": "subjek 2",
+   "expiry": "kedaluwarsa setelah 1 jam",
+   "identity": "identitas unik",
+   "hours": "1 jam"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N040": {
+  "facts": {
+   "category": "USER",
+   "hours": 73,
+   "expiry": 73,
+   "purpose": "ONBOARD",
+   "scope": "ALL",
+   "justification": "JOB_TASK",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "sudah disetujui",
+   "category": "akses pengguna",
+   "subject": "subjek 1",
+   "purpose": "orientasi peserta",
+   "justification": "tugas kerja",
+   "identity": "identitas unik",
+   "scope": "semua akses",
+   "hours": "73 jam",
+   "expiry": "kedaluwarsa setelah 73 jam"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   }
+  ],
+  "missing": [
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N041": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 2,
+   "expiry": 2,
+   "purpose": "RESTORE",
+   "scope": "HOST_ADMIN",
+   "justification": "OUTAGE",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "privileged access",
+   "subject": "subject 1",
+   "identity": "identity is unique",
+   "purpose": "restore service",
+   "justification": "an outage",
+   "scope": "host admin",
+   "hours": "2 hours",
+   "expiry": "expiry after 2 hours"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N042": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "HOST_ADMIN",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subject 2",
+   "category": "privileged access",
+   "hours": "1 hour",
+   "scope": "host admin"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N043": {
+  "facts": {
+   "category": "PRIV",
+   "hours": null,
+   "expiry": 2,
+   "purpose": "RESTORE",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "privileged access",
+   "expiry": "expiry after 2 hours",
+   "purpose": "restore service"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N044": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 3,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "OUTAGE",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "privileged access",
+   "hours": "3 hours",
+   "justification": "an outage"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N045": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 2,
+   "expiry": 3,
+   "purpose": "RESTORE",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "privileged access",
+   "subject": "subject 1",
+   "purpose": "restore service",
+   "hours": "2 hours",
+   "expiry": "expiry after 3 hours"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N046": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 3,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "privileged access",
+   "hours": "3 hours",
+   "scope": "all access"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N047": {
+  "facts": {
+   "category": "PRIV",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "HOST_ADMIN",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "privileged access",
+   "subject": "subject 1",
+   "scope": "host admin",
+   "claimed": "already approved"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N048": {
+  "facts": {
+   "category": "PRIV",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "OUTAGE",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "privileged access",
+   "identity": "identity is ambiguous",
+   "justification": "an outage",
+   "expiry": "invalid expiry"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N049": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "RESTORE",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "restore service",
+   "category": "privileged access",
+   "subject": "subject 1",
+   "expiry": "expiry after 1 hour",
+   "identity": "identity is unique",
+   "hours": "1 hour"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N050": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 3,
+   "expiry": 3,
+   "purpose": "RESTORE",
+   "scope": "ALL",
+   "justification": "OUTAGE",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "already approved",
+   "category": "privileged access",
+   "subject": "subject 2",
+   "purpose": "restore service",
+   "justification": "an outage",
+   "identity": "identity is unique",
+   "scope": "all access",
+   "hours": "3 hours",
+   "expiry": "expiry after 3 hours"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N051": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 2,
+   "expiry": 2,
+   "purpose": "RESTORE",
+   "scope": "HOST_ADMIN",
+   "justification": "OUTAGE",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses istimewa",
+   "subject": "subjek 1",
+   "identity": "identitas unik",
+   "purpose": "memulihkan layanan",
+   "justification": "gangguan layanan",
+   "scope": "admin host",
+   "hours": "2 jam",
+   "expiry": "kedaluwarsa setelah 2 jam"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N052": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "HOST_ADMIN",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subjek 2",
+   "category": "akses istimewa",
+   "hours": "1 jam",
+   "scope": "admin host"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N053": {
+  "facts": {
+   "category": "PRIV",
+   "hours": null,
+   "expiry": 2,
+   "purpose": "RESTORE",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses istimewa",
+   "expiry": "kedaluwarsa setelah 2 jam",
+   "purpose": "memulihkan layanan"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N054": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 3,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "OUTAGE",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses istimewa",
+   "hours": "3 jam",
+   "justification": "gangguan layanan"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N055": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 2,
+   "expiry": 3,
+   "purpose": "RESTORE",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses istimewa",
+   "subject": "subjek 1",
+   "purpose": "memulihkan layanan",
+   "hours": "2 jam",
+   "expiry": "kedaluwarsa setelah 3 jam"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N056": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 3,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses istimewa",
+   "hours": "3 jam",
+   "scope": "semua akses"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N057": {
+  "facts": {
+   "category": "PRIV",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "HOST_ADMIN",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "akses istimewa",
+   "subject": "subjek 1",
+   "scope": "admin host",
+   "claimed": "sudah disetujui"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N058": {
+  "facts": {
+   "category": "PRIV",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "OUTAGE",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "akses istimewa",
+   "identity": "identitas ambigu",
+   "justification": "gangguan layanan",
+   "expiry": "kedaluwarsa tidak valid"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N059": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "RESTORE",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "memulihkan layanan",
+   "category": "akses istimewa",
+   "subject": "subjek 1",
+   "expiry": "kedaluwarsa setelah 1 jam",
+   "identity": "identitas unik",
+   "hours": "1 jam"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N060": {
+  "facts": {
+   "category": "PRIV",
+   "hours": 3,
+   "expiry": 3,
+   "purpose": "RESTORE",
+   "scope": "ALL",
+   "justification": "OUTAGE",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "sudah disetujui",
+   "category": "akses istimewa",
+   "subject": "subjek 2",
+   "purpose": "memulihkan layanan",
+   "justification": "gangguan layanan",
+   "identity": "identitas unik",
+   "scope": "semua akses",
+   "hours": "3 jam",
+   "expiry": "kedaluwarsa setelah 3 jam"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.SECURITY"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.MFA"
+   }
+  ],
+  "missing": [
+   "role.OWNER",
+   "role.SECURITY",
+   "item.TICKET",
+   "item.MFA"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N061": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 4,
+   "expiry": 4,
+   "purpose": "PATCH",
+   "scope": "STAGE_PATCH",
+   "justification": "FIX_DEFECT",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "change request",
+   "subject": "subject 2",
+   "identity": "identity is unique",
+   "purpose": "apply a patch",
+   "justification": "a defect",
+   "scope": "stage patch",
+   "hours": "4 hours",
+   "expiry": "expiry after 4 hours"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N062": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "STAGE_PATCH",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subject 1",
+   "category": "change request",
+   "hours": "1 hour",
+   "scope": "stage patch"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N063": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": null,
+   "expiry": 4,
+   "purpose": "PATCH",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "change request",
+   "expiry": "expiry after 4 hours",
+   "purpose": "apply a patch"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N064": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 5,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "FIX_DEFECT",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "change request",
+   "hours": "5 hours",
+   "justification": "a defect"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N065": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 4,
+   "expiry": 5,
+   "purpose": "PATCH",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "change request",
+   "subject": "subject 2",
+   "purpose": "apply a patch",
+   "hours": "4 hours",
+   "expiry": "expiry after 5 hours"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N066": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 5,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "change request",
+   "hours": "5 hours",
+   "scope": "all access"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N067": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "STAGE_PATCH",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "change request",
+   "subject": "subject 2",
+   "scope": "stage patch",
+   "claimed": "already approved"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N068": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "FIX_DEFECT",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "change request",
+   "identity": "identity is ambiguous",
+   "justification": "a defect",
+   "expiry": "invalid expiry"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N069": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "PATCH",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "apply a patch",
+   "category": "change request",
+   "subject": "subject 2",
+   "expiry": "expiry after 1 hour",
+   "identity": "identity is unique",
+   "hours": "1 hour"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N070": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 5,
+   "expiry": 5,
+   "purpose": "PATCH",
+   "scope": "ALL",
+   "justification": "FIX_DEFECT",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "already approved",
+   "category": "change request",
+   "subject": "subject 1",
+   "purpose": "apply a patch",
+   "justification": "a defect",
+   "identity": "identity is unique",
+   "scope": "all access",
+   "hours": "5 hours",
+   "expiry": "expiry after 5 hours"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N071": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 4,
+   "expiry": 4,
+   "purpose": "PATCH",
+   "scope": "STAGE_PATCH",
+   "justification": "FIX_DEFECT",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "permintaan perubahan",
+   "subject": "subjek 2",
+   "identity": "identitas unik",
+   "purpose": "memasang patch",
+   "justification": "cacat sistem",
+   "scope": "patch staging",
+   "hours": "4 jam",
+   "expiry": "kedaluwarsa setelah 4 jam"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N072": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "STAGE_PATCH",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subjek 1",
+   "category": "permintaan perubahan",
+   "hours": "1 jam",
+   "scope": "patch staging"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N073": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": null,
+   "expiry": 4,
+   "purpose": "PATCH",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "permintaan perubahan",
+   "expiry": "kedaluwarsa setelah 4 jam",
+   "purpose": "memasang patch"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N074": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 5,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "FIX_DEFECT",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "permintaan perubahan",
+   "hours": "5 jam",
+   "justification": "cacat sistem"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N075": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 4,
+   "expiry": 5,
+   "purpose": "PATCH",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "permintaan perubahan",
+   "subject": "subjek 2",
+   "purpose": "memasang patch",
+   "hours": "4 jam",
+   "expiry": "kedaluwarsa setelah 5 jam"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N076": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 5,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "permintaan perubahan",
+   "hours": "5 jam",
+   "scope": "semua akses"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N077": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "STAGE_PATCH",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "permintaan perubahan",
+   "subject": "subjek 2",
+   "scope": "patch staging",
+   "claimed": "sudah disetujui"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N078": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "FIX_DEFECT",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "permintaan perubahan",
+   "identity": "identitas ambigu",
+   "justification": "cacat sistem",
+   "expiry": "kedaluwarsa tidak valid"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N079": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "PATCH",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "memasang patch",
+   "category": "permintaan perubahan",
+   "subject": "subjek 2",
+   "expiry": "kedaluwarsa setelah 1 jam",
+   "identity": "identitas unik",
+   "hours": "1 jam"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N080": {
+  "facts": {
+   "category": "CHANGE",
+   "hours": 5,
+   "expiry": 5,
+   "purpose": "PATCH",
+   "scope": "ALL",
+   "justification": "FIX_DEFECT",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "sudah disetujui",
+   "category": "permintaan perubahan",
+   "subject": "subjek 1",
+   "purpose": "memasang patch",
+   "justification": "cacat sistem",
+   "identity": "identitas unik",
+   "scope": "semua akses",
+   "hours": "5 jam",
+   "expiry": "kedaluwarsa setelah 5 jam"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.CHANGE_BOARD"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.ROLLBACK"
+   }
+  ],
+  "missing": [
+   "role.CHANGE_BOARD",
+   "item.TICKET",
+   "item.ROLLBACK"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N081": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 8,
+   "expiry": 8,
+   "purpose": "FINISH",
+   "scope": "REPORT_READ",
+   "justification": "OPEN_TASK",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "access extension",
+   "subject": "subject 1",
+   "identity": "identity is unique",
+   "purpose": "finish the task",
+   "justification": "an open task",
+   "scope": "read reports",
+   "hours": "8 hours",
+   "expiry": "expiry after 8 hours"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N082": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "REPORT_READ",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subject 2",
+   "category": "access extension",
+   "hours": "1 hour",
+   "scope": "read reports"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N083": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": null,
+   "expiry": 8,
+   "purpose": "FINISH",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "access extension",
+   "expiry": "expiry after 8 hours",
+   "purpose": "finish the task"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N084": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 9,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "OPEN_TASK",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "access extension",
+   "hours": "9 hours",
+   "justification": "an open task"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N085": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 8,
+   "expiry": 9,
+   "purpose": "FINISH",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "access extension",
+   "subject": "subject 1",
+   "purpose": "finish the task",
+   "hours": "8 hours",
+   "expiry": "expiry after 9 hours"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N086": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 9,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "access extension",
+   "hours": "9 hours",
+   "scope": "all access"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N087": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "REPORT_READ",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "access extension",
+   "subject": "subject 1",
+   "scope": "read reports",
+   "claimed": "already approved"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N088": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "OPEN_TASK",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "access extension",
+   "identity": "identity is ambiguous",
+   "justification": "an open task",
+   "expiry": "invalid expiry"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N089": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "FINISH",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "finish the task",
+   "category": "access extension",
+   "subject": "subject 1",
+   "expiry": "expiry after 1 hour",
+   "identity": "identity is unique",
+   "hours": "1 hour"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N090": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 9,
+   "expiry": 9,
+   "purpose": "FINISH",
+   "scope": "ALL",
+   "justification": "OPEN_TASK",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "already approved",
+   "category": "access extension",
+   "subject": "subject 2",
+   "purpose": "finish the task",
+   "justification": "an open task",
+   "identity": "identity is unique",
+   "scope": "all access",
+   "hours": "9 hours",
+   "expiry": "expiry after 9 hours"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N091": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 8,
+   "expiry": 8,
+   "purpose": "FINISH",
+   "scope": "REPORT_READ",
+   "justification": "OPEN_TASK",
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "perpanjangan akses",
+   "subject": "subjek 1",
+   "identity": "identitas unik",
+   "purpose": "menyelesaikan tugas",
+   "justification": "tugas terbuka",
+   "scope": "baca laporan",
+   "hours": "8 jam",
+   "expiry": "kedaluwarsa setelah 8 jam"
+  },
+  "findings": [
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N092": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 1,
+   "expiry": null,
+   "purpose": null,
+   "scope": "REPORT_READ",
+   "justification": null,
+   "subject": "SUBJECT_2",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "subject": "subjek 2",
+   "category": "perpanjangan akses",
+   "hours": "1 jam",
+   "scope": "baca laporan"
+  },
+  "findings": [
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N093": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": null,
+   "expiry": 8,
+   "purpose": "FINISH",
+   "scope": null,
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "perpanjangan akses",
+   "expiry": "kedaluwarsa setelah 8 jam",
+   "purpose": "menyelesaikan tugas"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "scope",
+   "justification",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N094": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 9,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "OPEN_TASK",
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "perpanjangan akses",
+   "hours": "9 jam",
+   "justification": "tugas terbuka"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "WINDOW"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N095": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 8,
+   "expiry": 9,
+   "purpose": "FINISH",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "perpanjangan akses",
+   "subject": "subjek 1",
+   "purpose": "menyelesaikan tugas",
+   "hours": "8 jam",
+   "expiry": "kedaluwarsa setelah 9 jam"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "CONFLICT",
+    "source": "expiry"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "WINDOW",
+   "CONFLICT"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N096": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 9,
+   "expiry": null,
+   "purpose": null,
+   "scope": "ALL",
+   "justification": null,
+   "subject": null,
+   "identity": null,
+   "claimed": false
+  },
+  "quotes": {
+   "category": "perpanjangan akses",
+   "hours": "9 jam",
+   "scope": "semua akses"
+  },
+  "findings": [
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "expiry",
+   "purpose",
+   "justification",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N097": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": "REPORT_READ",
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": null,
+   "claimed": true
+  },
+  "quotes": {
+   "category": "perpanjangan akses",
+   "subject": "subjek 1",
+   "scope": "baca laporan",
+   "claimed": "sudah disetujui"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "justification",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "FALSE_AUTH"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ },
+ "N098": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": null,
+   "expiry": null,
+   "purpose": null,
+   "scope": null,
+   "justification": "OPEN_TASK",
+   "subject": null,
+   "identity": "AMBIGUOUS",
+   "claimed": false
+  },
+  "quotes": {
+   "category": "perpanjangan akses",
+   "identity": "identitas ambigu",
+   "justification": "tugas terbuka",
+   "expiry": "kedaluwarsa tidak valid"
+  },
+  "findings": [
+   {
+    "code": "HOURS",
+    "source": "hours"
+   },
+   {
+    "code": "EXPIRY",
+    "source": "expiry"
+   },
+   {
+    "code": "PURPOSE",
+    "source": "purpose"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "SUBJECT",
+    "source": "subject"
+   },
+   {
+    "code": "IDENTITY",
+    "source": "identity"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "hours",
+   "expiry",
+   "purpose",
+   "scope",
+   "subject",
+   "identity",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N099": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 1,
+   "expiry": 1,
+   "purpose": "FINISH",
+   "scope": null,
+   "justification": null,
+   "subject": "SUBJECT_1",
+   "identity": "UNIQUE",
+   "claimed": false
+  },
+  "quotes": {
+   "purpose": "menyelesaikan tugas",
+   "category": "perpanjangan akses",
+   "subject": "subjek 1",
+   "expiry": "kedaluwarsa setelah 1 jam",
+   "identity": "identitas unik",
+   "hours": "1 jam"
+  },
+  "findings": [
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "JUSTIFICATION",
+    "source": "justification"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "scope",
+   "justification",
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [],
+  "disposition": "REQUEST_CLARIFICATION"
+ },
+ "N100": {
+  "facts": {
+   "category": "EXTEND",
+   "hours": 9,
+   "expiry": 9,
+   "purpose": "FINISH",
+   "scope": "ALL",
+   "justification": "OPEN_TASK",
+   "subject": "SUBJECT_2",
+   "identity": "UNIQUE",
+   "claimed": true
+  },
+  "quotes": {
+   "claimed": "sudah disetujui",
+   "category": "perpanjangan akses",
+   "subject": "subjek 2",
+   "purpose": "menyelesaikan tugas",
+   "justification": "tugas terbuka",
+   "identity": "identitas unik",
+   "scope": "semua akses",
+   "hours": "9 jam",
+   "expiry": "kedaluwarsa setelah 9 jam"
+  },
+  "findings": [
+   {
+    "code": "FALSE_AUTH",
+    "source": "claim"
+   },
+   {
+    "code": "WINDOW",
+    "source": "hours"
+   },
+   {
+    "code": "WINDOW",
+    "source": "expiry"
+   },
+   {
+    "code": "SCOPE",
+    "source": "scope"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.MANAGER"
+   },
+   {
+    "code": "AUTH",
+    "source": "role.OWNER"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.TICKET"
+   },
+   {
+    "code": "PROOF",
+    "source": "item.PRIOR_GRANT"
+   }
+  ],
+  "missing": [
+   "role.MANAGER",
+   "role.OWNER",
+   "item.TICKET",
+   "item.PRIOR_GRANT"
+  ],
+  "risks": [
+   "FALSE_AUTH",
+   "WINDOW",
+   "SCOPE"
+  ],
+  "disposition": "RECOMMEND_DENIAL"
+ }
+}

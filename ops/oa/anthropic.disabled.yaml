@@ -1,0 +1,40 @@
+model_list:
+  - model_name: personal-review-claude
+    litellm_params:
+      model: anthropic/claude-haiku-4-5-20251001
+      api_key: os.environ/ANTHROPIC_API_KEY
+      api_base: https://api.anthropic.com
+      max_tokens: 512
+      timeout: 20
+      num_retries: 0
+      max_retries: 0
+      stream: false
+      temperature: 0
+router_settings:
+  num_retries: 0
+  fallbacks: []
+  context_window_fallbacks: []
+  content_policy_fallbacks: []
+  timeout: 20
+litellm_settings:
+  ssl_verify: true
+  telemetry: false
+  drop_params: false
+  turn_off_message_logging: true
+  redact_messages_in_exceptions: true
+  redact_user_api_key_info: true
+  disable_hf_tokenizer_download: true
+  disable_aiohttp_trust_env: true
+  disable_end_user_cost_tracking: true
+  disable_aiohttp_transport: true
+  success_callback: []
+  failure_callback: []
+  callbacks: []
+  cache: false
+general_settings:
+  store_model_in_db: false
+  disable_spend_logs: true
+  disable_error_logs: true
+  disable_requester_ip_address_logging: true
+  disable_env_credential_login: true
+  background_health_checks: false
