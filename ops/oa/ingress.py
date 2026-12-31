@@ -19,6 +19,15 @@ MAX_MICRO_USD = 250000
 CONFIG_HASH = "1eac7778eb7f3ef9c76122a8c6df600cd32c02269cae17f8004990ed2419f766"
 
 
+def check_resolution(host, port, online):
+    # AnyIO hands CPython a byte hostname. Accept only the exact ASCII provider name.
+    if host in (HOST, None, "localhost"):
+        return
+    if online and host in ("api.openai.com", b"api.openai.com") and port in (443, "443"):
+        return
+    raise PermissionError("DESTINATION")
+
+
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 

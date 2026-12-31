@@ -70,12 +70,14 @@ def exercise(session):
     result = next(w for w in entry.master.master.winfo_children() if w.winfo_class() == "Text")
     content = result.get("1.0", "end")
     assert "CONFLICT" in content and "Advisory only" in content
+    assert "Simulated tokens · No charge" in content
     capture(root, path / "oa-review.bmp")
     manual()
     while view.worker.thread and monotonic() < end:
         root.update()
         root.after(20)
     assert "FAILED" in result.get("1.0", "end")
+    assert view.worker.status.get().endswith("Failed")
     print("Tk, LiteLLM, synthetic N005, repeat denied PASS")
     view.worker.close()
 

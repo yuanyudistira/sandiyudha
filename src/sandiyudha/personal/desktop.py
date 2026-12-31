@@ -7,6 +7,7 @@ from sandiyudha.personal.command import Console, Denied
 from sandiyudha.personal.daily import Daily
 from sandiyudha.personal.feeds import NAMES
 from sandiyudha.personal.manual import review
+from sandiyudha.personal.worker import ReviewFailure, Worker
 
 
 def display(rows):
@@ -43,7 +44,7 @@ class Workspace:
         try:
             result = review(text, protected=self.protected, cancel=signal)
         except Exception:
-            return "REJECTED  ·  Use the synthetic request format."
+            return ReviewFailure("REJECTED  ·  Use the synthetic request format.")
         values = dict.fromkeys(("purpose", "scope", "justification", "subject", "identity"))
         values.update(result.details)
         values.update(hours=result.facts.hours, expiry=result.facts.expiry)
@@ -60,16 +61,21 @@ class Workspace:
         from sandiyudha.operational.review import TEXTS
 
         if self.profile != "Personal" or self.session is None or signal is None:
-            return "BLOCKED  ·  Gateway unavailable."
+            return ReviewFailure("BLOCKED  ·  Gateway unavailable.")
         if text not in TEXTS.values():
-            return "REJECTED  ·  Select an approved synthetic request."
+            return ReviewFailure("REJECTED  ·  Select an approved synthetic request.")
         try:
             result = self.session.assess(text, signal)
         except Exception:
-            return "FAILED  ·  Gateway, privacy or evidence check failed. No retry."
+            return ReviewFailure("FAILED  ·  Gateway, privacy or evidence check failed. No retry.")
         if self.closed or signal.is_set():
             raise Denied()
         advice = result.advice
+        cost = (
+            "Simulated tokens · No charge"
+            if self.session.status.startswith("Simulation")
+            else f"Estimated USD {result.estimate:.6f}"
+        )
         values = advice.facts.model_dump()
         facts = "   ".join(f"{k} {v if v is not None else 'unknown'}" for k, v in values.items())
         proof = "\n".join(f"{key} [{a}:{b}]   {text[a:b]}" for key, a, b in advice.evidence)
@@ -77,7 +83,7 @@ class Workspace:
             f"{advice.disposition.replace('_', ' ')}  ·  Advisory only\n"
             f"{result.duration_ms} ms  ·  {result.input_tokens} input / "
             f"{result.output_tokens} output"
-            f"  ·  Estimated USD {result.estimate:.6f}\n\n"
+            f"  ·  {cost}\n\n"
             f"{facts}\n\nEvidence  ·  zero-based offsets\n{proof}\n\n"
             f"Missing    {', '.join(advice.missing)}\n"
             f"Risks    {', '.join(advice.risks) or 'None identified'}\n\n{advice.draft}"
@@ -201,8 +207,6 @@ def window(root, session=None):
         output.insert("1.0", text)
         output.configure(state="disabled")
 
-    from .worker import Worker
-
     mode = tk.StringVar()
     schedule_status = tk.StringVar()
     tk.Label(area, textvariable=mode, font=("Segoe UI", 10), bg=bg, fg=navy, anchor="w").pack(
@@ -215,6 +219,11 @@ def window(root, session=None):
     def show_mode():
         if view.profile == "Personal":
             state = view.session.status if view.session is not None else "Disconnected"
+            if state.startswith("Simulation"):
+                mode.set(
+                    "Local simulation   ·   Fixture usage only   ·   SandiRaksa on original text"
+                )
+                return
             mode.set(
                 f"{state}   ·   OpenAI GPT-4o mini   ·   api.openai.com"
                 "   ·   SandiRaksa on original text"

@@ -1,12 +1,16 @@
 [CmdletBinding()]
-param([ValidateSet('Mock','Personal','Benchmark','Simulated')][string]$Mode = 'Mock')
+param([ValidateSet('Mock','Personal','Benchmark','Simulated','N005')][string]$Mode = 'Mock')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $exe = Join-Path $root '.venv-oa-client\Scripts\python.exe'
 $launch = Join-Path $PSScriptRoot 'launch.py'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Install the client first.' }
-if ($Mode -in @('Personal','Benchmark')) {
-    Write-Host 'OpenAI GPT-4o mini. Approved synthetic corpus only. Up to 105 calls, estimated USD 0.25 ceiling.'
+if ($Mode -in @('Personal','Benchmark','N005')) {
+    if ($Mode -eq 'N005') {
+        Write-Host 'OpenAI GPT-4o mini. N005 only. One call, maximum 512 output tokens, estimated USD 0.002 ceiling.'
+    } else {
+        Write-Host 'OpenAI GPT-4o mini. Approved synthetic corpus only. Up to 105 calls, estimated USD 0.25 ceiling.'
+    }
     Write-Host 'The API may retain abuse monitoring logs for up to 30 days. Cancellation cannot retract sent data.'
     Write-Host 'Review cases.json and demo.json and confirm the approved network controls first.'
     if ((Read-Host 'Type APPROVE-OA to authorize this session') -cne 'APPROVE-OA') { return }

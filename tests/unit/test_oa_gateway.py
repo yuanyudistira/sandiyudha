@@ -3,7 +3,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from ops.oa.ingress import ALIAS, Budget, config
+from ops.oa.ingress import ALIAS, Budget, check_resolution, config
 
 from sandiyudha.contracts.privacy import Classification
 from sandiyudha.gateway.adapters import AdapterResponseError
@@ -16,6 +16,23 @@ from sandiyudha.operational.gateway import (
     PublicOnly,
 )
 from sandiyudha.operational.profiles import CLAUDE, ENTERPRISE, MOCK, PERSONAL, authorize
+
+
+@pytest.mark.parametrize("host", ["api.openai.com", b"api.openai.com"])
+def test_provider_dns_accepts_only_the_approved_https_destination(host):
+    check_resolution(host, 443, True)
+    with pytest.raises(PermissionError):
+        check_resolution(host, 443, False)
+    with pytest.raises(PermissionError):
+        check_resolution(host, 80, True)
+
+
+@pytest.mark.parametrize(
+    "host", [b"api.openai.com.example", b"api.openai.com\x00", b"other.invalid"]
+)
+def test_provider_dns_rejects_lookalikes(host):
+    with pytest.raises(PermissionError):
+        check_resolution(host, 443, True)
 
 
 def body(text="synthetic"):

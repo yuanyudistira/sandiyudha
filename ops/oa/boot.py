@@ -11,7 +11,7 @@ import sys
 import threading
 
 import uvicorn
-from ingress import HOST, PORT, Budget, Ingress, config
+from ingress import HOST, PORT, Budget, Ingress, check_resolution, config
 
 
 def restrict_network(online):
@@ -19,11 +19,7 @@ def restrict_network(online):
 
     def audit(event, args):
         if event == "socket.getaddrinfo":
-            host, port = args[:2]
-            if host not in (HOST, None, "localhost") and not (
-                online and host == "api.openai.com" and port in (443, "443")
-            ):
-                raise PermissionError("DESTINATION")
+            check_resolution(*args[:2], online)
         if event == "socket.bind" and args[1] != (HOST, PORT):
             raise PermissionError("BIND")
         if event == "socket.connect":

@@ -5,6 +5,10 @@ from threading import Event, Thread
 from time import monotonic
 
 
+class ReviewFailure(str):
+    """A safe operator message for a review that did not deliver advice."""
+
+
 class Worker:
     def __init__(self, root, status, display, on_stop):
         self.root = root
@@ -91,6 +95,9 @@ class Worker:
             self.status.set("Cancelled")
         elif value is None:
             self.status.set("Failed  ·  Review unavailable")
+        elif isinstance(value, ReviewFailure):
+            self.display(value)
+            self.status.set(self.kind + "  ·  Failed")
         else:
             self.display(value)
             self.status.set(self.kind + "  ·  Completed")

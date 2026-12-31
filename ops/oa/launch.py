@@ -2,10 +2,14 @@
 
 import hashlib
 import json
+import os
 import re
 import secrets
+import subprocess
 import sys
 from pathlib import Path
+from threading import Event
+from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "ops/oa")]
@@ -45,20 +49,72 @@ def desktop(session=None):
     root.mainloop()
 
 
+def run_n005(process, session):
+    from sandiyudha.operational.review import CASES
+
+    ps = Path(os.environ["SYSTEMROOT"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    command = [
+        str(ps),
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        str(ROOT / "ops/oa/Observe-N005.ps1"),
+        "-ClientPid",
+        str(os.getpid()),
+        "-ProxyPid",
+        str(process.pid),
+    ]
+    with subprocess.Popen(  # noqa: S603 - fixed observer and own process identifiers
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    ) as observer:
+        try:
+            first = observer.stdout.readline(80).strip()
+            if first != b"READY" or observer.poll() is not None:
+                if re.fullmatch(rb"OBSERVATION_FAILED [A-Z]+", first):
+                    print(first.decode("ascii"), flush=True)
+                raise ValueError("OBSERVATION")
+            print("Network sampling active. Running N005 once.", flush=True)
+            result = session.assess(CASES["N005"], Event())
+        finally:
+            observer.stdin.close()
+            try:
+                observer.wait(timeout=12)
+            except subprocess.TimeoutExpired:
+                observer.kill()
+                observer.wait(timeout=5)
+                raise ValueError("OBSERVATION_TIMEOUT") from None
+            summary = observer.stdout.readline(80).strip()
+            if observer.returncode or not re.fullmatch(rb"SAMPLES [0-9]+ HTTPS [0-9]+", summary):
+                raise ValueError("OBSERVATION")
+            print("TCP", summary.decode("ascii"), flush=True)
+    print("N005", result.advice.disposition, " ".join(result.advice.risks))
+    print(
+        f"{result.duration_ms} ms, {result.input_tokens} input, {result.output_tokens} output, "
+        f"estimated USD {result.estimate:.6f}"
+    )
+
+
 def main():
     (mode,) = sys.argv[1:]
     if mode == "Mock":
         desktop()
         return
-    if mode not in ("Personal", "Benchmark", "Simulated"):
+    if mode not in ("Personal", "Benchmark", "Simulated", "N005"):
         raise ValueError("MODE")
     online = mode != "Simulated"
+    started = monotonic()
+    print("Checking the approved inputs and SandiRaksa privacy evidence...", flush=True)
     preflight()
+    print(f"Privacy checks passed ({monotonic() - started:.1f}s). Starting LiteLLM...", flush=True)
     token = secrets.token_hex(32)
     envelope = {
         "mode": "personal" if online else "simulated",
         "token": token,
-        "allow": hashes(),
+        "allow": [hashes()[4]] if mode == "N005" else hashes(),
         "schema": schema(),
         "key": "",
     }
@@ -72,10 +128,13 @@ def main():
     process = start(envelope, str(interpreter))
     envelope.clear()
     session = Session(token)
-    session.status = "Connected" if online else "Simulation · No external inference"
+    session.status = "Local proxy ready" if online else "Simulation · No external inference"
     try:
         wait_ready(process, token)
-        if mode == "Benchmark":
+        print(f"Local proxy ready ({monotonic() - started:.1f}s total).", flush=True)
+        if mode == "N005":
+            run_n005(process, session)
+        elif mode == "Benchmark":
             metrics = score(session)
             print(json.dumps(metrics))
             if not metrics["quality_pass"]:
