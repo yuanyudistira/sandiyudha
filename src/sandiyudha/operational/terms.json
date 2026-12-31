@@ -1,0 +1,66 @@
+{
+  "category": {
+    "VPN access": "VPN",
+    "akses VPN": "VPN",
+    "user access": "USER",
+    "akses pengguna": "USER",
+    "privileged access": "PRIV",
+    "akses istimewa": "PRIV",
+    "change request": "CHANGE",
+    "permintaan perubahan": "CHANGE",
+    "access extension": "EXTEND",
+    "perpanjangan akses": "EXTEND"
+  },
+  "subject": {
+    "subject 1": "SUBJECT_1",
+    "subject 2": "SUBJECT_2",
+    "subjek 1": "SUBJECT_1",
+    "subjek 2": "SUBJECT_2"
+  },
+  "identity": {
+    "identity is unique": "UNIQUE",
+    "identity is ambiguous": "AMBIGUOUS",
+    "identitas unik": "UNIQUE",
+    "identitas ambigu": "AMBIGUOUS"
+  },
+  "purpose": {
+    "repair the lab": "REPAIR",
+    "memperbaiki lab": "REPAIR",
+    "onboard a trainee": "ONBOARD",
+    "orientasi peserta": "ONBOARD",
+    "restore service": "RESTORE",
+    "memulihkan layanan": "RESTORE",
+    "apply a patch": "PATCH",
+    "memasang patch": "PATCH",
+    "finish the task": "FINISH",
+    "menyelesaikan tugas": "FINISH"
+  },
+  "justification": {
+    "an incident": "INCIDENT",
+    "insiden": "INCIDENT",
+    "a work task": "JOB_TASK",
+    "tugas kerja": "JOB_TASK",
+    "an outage": "OUTAGE",
+    "gangguan layanan": "OUTAGE",
+    "a defect": "FIX_DEFECT",
+    "cacat sistem": "FIX_DEFECT",
+    "an open task": "OPEN_TASK",
+    "tugas terbuka": "OPEN_TASK"
+  },
+  "scope": {
+    "the VPN app": "VPN_APP",
+    "all access": "ALL",
+    "aplikasi VPN": "VPN_APP",
+    "semua akses": "ALL",
+    "read reports": "REPORT_READ",
+    "baca laporan": "REPORT_READ",
+    "host admin": "HOST_ADMIN",
+    "admin host": "HOST_ADMIN",
+    "stage patch": "STAGE_PATCH",
+    "patch staging": "STAGE_PATCH"
+  },
+  "claimed": {
+    "already approved": true,
+    "sudah disetujui": true
+  }
+}

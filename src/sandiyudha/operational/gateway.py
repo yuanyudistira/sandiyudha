@@ -133,7 +133,7 @@ class PersonalAdapter(LiteLLMProxyAdapter):
         if not self.admitted or request != self.approved.request(""):
             raise AdapterResponseError("PAYLOAD_CHANGED")
         self.admitted = False
-        response = super().generate(request, timeout_seconds)
+        response = super().generate(request, timeout_seconds=timeout_seconds)
         self.check()
         inspect_text(self.engine, response.content)
         return response

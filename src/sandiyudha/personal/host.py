@@ -11,6 +11,8 @@ from sandiyudha.contracts.agent import AgentResult, TrustLevel
 from sandiyudha.contracts.events import EventType
 from sandiyudha.contracts.mission import ExecutionLimits
 from sandiyudha.observability.evaluation import Evaluator
+from sandiyudha.operational.gateway import AGENT_ID as PERSONAL_REVIEW
+from sandiyudha.operational.profiles import PERSONAL
 from sandiyudha.runtime.mission_service import MissionService
 from sandiyudha.runtime.registry import AgentRegistry
 from sandiyudha.runtime.review import ReviewAudit
@@ -171,6 +173,10 @@ class Guard:
         expected = self.host.expected(run.agent_id)
         if (run.tool_operations, run.model_operations) != expected:
             raise Rejected()
+        if run.agent_id == PERSONAL_REVIEW:
+            result = AgentResult.success(
+                run.run_id, run.agent_id, {"value": self.agent.verify(self.output)}, step_count=1
+            )
         if run.agent_id == MANUAL:
             from .manual import verify_advice
 
@@ -217,7 +223,8 @@ class Guard:
 class Host:
     """Fixed graph. The caller selects a root, never a child grant or model alias."""
 
-    def __init__(self, stop=None, *, protected=False, budget=None):
+    def __init__(self, stop=None, *, protected=False, budget=None, personal_token=None):
+        self._personal_token = personal_token
         self.stop = stop if stop is not None else Event()
         self.protected = protected
         self.budget = budget
@@ -233,7 +240,7 @@ class Host:
         self.started = None
 
     def expected(self, agent_id):
-        if agent_id in (AGENT, MANUAL):
+        if agent_id in (AGENT, MANUAL, PERSONAL_REVIEW):
             return (0, 1)
         if agent_id == ROOT:
             return (0, 0)
@@ -247,15 +254,29 @@ class Host:
             ROOT,
             AGENT,
             MANUAL,
+            PERSONAL_REVIEW,
             *("personal." + key for key in NAMES),
         ):
             raise Rejected()
-        if agent_id not in (AGENT, MANUAL) and payload is not None:
+        if agent_id == PERSONAL_REVIEW:
+            from sandiyudha.operational.gateway import Approved
+            from sandiyudha.operational.review import approve
+
+            if (
+                self.protected is not True
+                or not self._personal_token
+                or type(payload) is not Approved
+                or approve(payload.source) != payload
+            ):
+                raise Rejected()
+        elif self._personal_token is not None:
+            raise Rejected()
+        if agent_id not in (AGENT, MANUAL, PERSONAL_REVIEW) and payload is not None:
             raise Rejected()
         if type(self.protected) is not bool:
             raise Rejected()
         self.started = monotonic()
-        seconds = 10 if agent_id == ROOT else 5
+        seconds = 30 if agent_id == PERSONAL_REVIEW else (10 if agent_id == ROOT else 5)
         if self.budget is not None:
             if (
                 self.budget.is_cancelled
@@ -275,8 +296,14 @@ class Host:
         except Exception:
             raise Rejected() from None
         finally:
+            self._personal_token = None
             self._completed.clear()
             _ACTIVE.reset(token)
+
+    def check_review(self):
+        if self.current is not self.root or self.root is None or self.root.run is None:
+            raise Rejected()
+        self.root.require(self.root.context)
 
     def delegate(self, context, key):
         parent = self.root
@@ -331,8 +358,9 @@ class Host:
         if self.reserved + count > MAX_OPERATIONS:
             raise Rejected()
         self.reserved += count
+        cap = 30 if agent_id == PERSONAL_REVIEW else 10
         remaining = min(
-            (self.deadline - datetime.now(UTC)).total_seconds(), 10 - (monotonic() - self.started)
+            (self.deadline - datetime.now(UTC)).total_seconds(), cap - (monotonic() - self.started)
         )
         if parent:
             remaining = min(remaining, parent.run.limit_enforcer.remaining_seconds)
@@ -340,7 +368,7 @@ class Host:
             raise Rejected()
         limits = ExecutionLimits(
             max_steps=max(count, 1),
-            timeout_seconds=min(remaining, 5 if parent else 10),
+            timeout_seconds=min(remaining, 5 if parent else cap),
             deadline=self.deadline,
         )
         key = agent_id.removeprefix("personal.")
@@ -348,15 +376,28 @@ class Host:
         policy = ReadPolicy(
             config={
                 "allowed_agents": [agent_id],
-                "allowed_models": ["mock"] if models else [],
+                "allowed_models": [PERSONAL.alias if agent_id == PERSONAL_REVIEW else "mock"]
+                if models
+                else [],
                 "allowed_capabilities": {agent_id: grants},
             }
         )
         audit = PersonalAudit(max_events=32)
         runs = ActiveRunRegistry()
         registry = AgentRegistry()
-        facade = gateway(policy, runs, audit, self.protected) if models else None
-        if agent_id == ROOT:
+        if agent_id == PERSONAL_REVIEW:
+            from sandiyudha.operational.gateway import gateway as personal_gateway
+            from sandiyudha.operational.mission import ReviewAgent as PersonalAgent
+
+            facade = personal_gateway(
+                policy, runs, audit, self._personal_token, payload, self.check_review
+            )
+            agent = PersonalAgent(payload, facade)
+        else:
+            facade = gateway(policy, runs, audit, self.protected) if models else None
+        if agent_id == PERSONAL_REVIEW:
+            pass
+        elif agent_id == ROOT:
             from .supervisor import Supervisor
 
             agent = Supervisor(self.stop, self.delegate)
@@ -369,7 +410,9 @@ class Host:
             dispatcher = ReadDispatcher(feed, policy, audit, runs)
             agent = ReviewAgent(key, dispatcher, self.stop, facade)
         guard = Guard(self, agent, limits, grants, parent)
-        guard.inputs = _expected_inputs(agent_id, payload)
+        guard.inputs = (
+            (payload,) if agent_id == PERSONAL_REVIEW else _expected_inputs(agent_id, payload)
+        )
         if len(guard.inputs) != models:
             raise Rejected()
         agent.guard = guard

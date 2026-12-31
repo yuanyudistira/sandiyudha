@@ -157,7 +157,10 @@ class Ingress:
         except (ValueError, TimeoutError, RecursionError):
             return await reply(send, 403)
         try:
-            if len(json.dumps(self.schema, ensure_ascii=False).encode()) > 1800:
+            if (
+                len(json.dumps(self.schema, ensure_ascii=False, separators=(",", ":")).encode())
+                > 1800
+            ):
                 raise ValueError("SCHEMA_LIMIT")
             body["response_format"] = self.schema
             body["store"] = False

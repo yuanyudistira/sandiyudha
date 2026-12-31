@@ -1,0 +1,7 @@
+{
+  "D1": "Could we arrange VPN access for subject 1 in the exercise? Please use the VPN app for 8 hours with expiry after 8 hours.",
+  "D2": "Could we arrange user access for subject 2 in the exercise? Please use read reports for 72 hours with expiry after 72 hours.",
+  "D3": "Could we arrange privileged access for subject 1 in the exercise? Please use host admin for 2 hours with expiry after 2 hours.",
+  "D4": "Could we arrange change request for subject 2 in the exercise? Please use stage patch for 4 hours with expiry after 4 hours.",
+  "D5": "Could we arrange access extension for subject 1 in the exercise? Please use read reports for 8 hours with expiry after 8 hours."
+}
