@@ -86,8 +86,8 @@ if __name__ == "__main__":
     launch.desktop = exercise
     ready = launch.wait_ready
 
-    def observe(process, token):
-        ready(process, token)
+    def observe(process, token, active):
+        ready(process, token, active)
         snapshot(process)
 
     launch.wait_ready = observe

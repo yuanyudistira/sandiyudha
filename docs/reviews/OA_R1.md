@@ -55,11 +55,14 @@ Actual provider billing can differ due to cached input, pricing changes, incompl
 
 On the Windows development checkout, lint and formatting passed. The selected 100 tests passed, including 71 OA tests and 29 inherited desktop, host and supervisor tests. The Tk exercise passed on the Windows event loop. The observed offline proxy bound to loopback. Terminating its observer caused `OBSERVATION_LOST`, revoked the control pipe and released port 4000. This is a local fault-injection result. No provider credentials were used.
 
+The [offline smoke check](../../ops/oa/smoke.py) now forwards the launcher readiness guard. The rerun exercised actual Tk and LiteLLM with the N005 fixture, rejected a repeated request, and confirmed shutdown. The observed startup was 79.3 seconds. This single run provides no production latency estimate.
+
 ```powershell
 $env:PYTHONPATH = (Resolve-Path .\src).Path
 $python = '.\.venv-oa-client\Scripts\python.exe'
 & $python -B -m pytest -q -o addopts='' (Get-ChildItem tests/unit/test_oa*.py).FullName tests/unit/test_personal_desktop.py tests/unit/test_personal_host.py tests/unit/test_personal_supervisor_integrity.py
 & $python -B ops/oa/workspace_check.py
+& $python -I -B ops/oa/smoke.py
 .\ops\oa\Test-Gateway.ps1
 ```
 
