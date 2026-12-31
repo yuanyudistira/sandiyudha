@@ -1,6 +1,10 @@
 # Development status
 
-## Track B · OA1–OA4 accepted
+## Track B · OA5–OA7 accepted for offline synthetic use
+
+Main reached a2db703 after the authorized merges of #11 and #13. [OA8](reviews/OA8_READINESS.md) is under independent review. External admission, persistent secrets, enterprise connectivity, Kiro execution and human acceptance remain gated.
+
+## Historical status · OA1–OA4 accepted
 
 The [acceptance](architecture/OA_ACCEPTANCE.md) and [authorization](architecture/OA_AUTHORIZATION.md) govern PR #10. The [OA milestone](milestones/OA1_OA4.md) records remaining risks. OA5–OA7 offline development starts after exact merge verification. Track A is paused. Human productivity remains unmeasured.
 
