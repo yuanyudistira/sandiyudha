@@ -102,6 +102,11 @@ class Connections:
         self._refs.pop(binding, None)
         self.revision += 1
 
+    def check_fixture(self, binding):
+        if self._closed or binding not in self._refs:
+            raise Rejected()
+        self.broker.check(binding, self._refs[binding])
+
     def status(self, binding):
         if self._closed:
             return State.STOPPED
