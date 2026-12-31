@@ -5,6 +5,7 @@ import pytest
 
 from sandiyudha.personal import supervisor
 from sandiyudha.personal.extract import Rejected
+from sandiyudha.personal.host import Host
 
 
 def test_briefing():
@@ -19,7 +20,7 @@ def test_briefing():
 def test_cancel_before_start(monkeypatch):
     stop = Event()
     stop.set()
-    monkeypatch.setattr(supervisor, "run_feed", lambda *a, **k: pytest.fail("unexpected call"))
+    monkeypatch.setattr(Host, "delegate", lambda *a, **k: pytest.fail("unexpected call"))
     with pytest.raises(Rejected):
         supervisor.briefing(stop)
 
@@ -27,11 +28,11 @@ def test_cancel_before_start(monkeypatch):
 def test_fault(monkeypatch):
     calls = []
 
-    def fail(source, **kwargs):
+    def fail(self, context, source):
         calls.append(source)
         raise RuntimeError("TEST_CANARY")
 
-    monkeypatch.setattr(supervisor, "run_feed", fail)
+    monkeypatch.setattr(Host, "delegate", fail)
     with pytest.raises(Rejected, match=r"^REJECTED$"):
         supervisor.briefing()
     assert len(calls) == 1
@@ -39,16 +40,16 @@ def test_fault(monkeypatch):
 
 def test_cancel_midway(monkeypatch):
     calls = []
-    old = supervisor.run_feed
+    old = Host.delegate
     stop = Event()
 
-    def cancel(source, **kwargs):
-        rows = old(source, **kwargs)
+    def cancel(self, context, source):
+        rows = old(self, context, source)
         calls.append(source)
         stop.set()
         return rows
 
-    monkeypatch.setattr(supervisor, "run_feed", cancel)
+    monkeypatch.setattr(Host, "delegate", cancel)
     with pytest.raises(Rejected):
         supervisor.briefing(stop)
     assert len(calls) == 1

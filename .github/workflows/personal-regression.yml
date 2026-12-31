@@ -1,7 +1,9 @@
 name: Personal assistant regression
 on:
   push:
-    branches: ['feat/f3b*', 'feat/f3c-*', 'feat/f3d-*', 'feat/f35-*', 'feat/f4-*', 'feat/f5-*', 'review/f3-f5-consolidated']
+    branches: ['main', 'feat/f3-f5-*', 'feat/f3b*', 'feat/f3c-*', 'feat/f3d-*', 'feat/f35-*', 'feat/f4-*', 'feat/f5-*', 'review/f3-f5-consolidated']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,5 +20,10 @@ jobs:
         with:
           version: "0.7.12"
       - run: uv sync --locked --extra dev --no-editable --python 3.12
+      - name: Verify exact checkout and installed product
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          .venv/bin/python -I -B tests/observe_personal.py
       - run: uv run --no-sync python -B scripts/forward_review.py
+      - run: uv run --no-sync python -B scripts/personal_corpus.py
       - run: uv run --no-sync python -B scripts/personal_check.py

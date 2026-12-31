@@ -20,10 +20,10 @@ class Briefing:
     follow_up: tuple[str, ...]
 
 
-def collect(cancel):
+def collect(cancel, protected=False):
     from sandiyudha.personal.supervisor import briefing
 
-    return briefing(cancel).rows
+    return (briefing(cancel, protected=True) if protected else briefing(cancel)).rows
 
 
 class Daily:
@@ -54,12 +54,14 @@ class Daily:
             if self.active:
                 self.active.set()
 
-    def tick(self, now):
+    def tick(self, now, *, cancel=None, protected=False):
         try:
             now = instant(now)
         except Exception:
             raise Rejected() from None
         with self.lock:
+            if cancel is not None and cancel.is_set():
+                raise Rejected()
             if self.active or self.paused or now < self.next_due:
                 return None
             due, following = span(self.next_due, now, self.spec.kind, 0, 0, self.spec.zone)
@@ -68,11 +70,11 @@ class Daily:
             ):
                 raise Rejected()
             self.next_due = following
-            self.active = Event()
+            self.active = cancel if cancel is not None else Event()
             self.status = "RUNNING"
         completed = False
         try:
-            rows = collect(self.active)
+            rows = collect(self.active, protected)
             proposals = tuple(x.record for x in rows if x.label in ("high", "pending", "follow_up"))
             summary = Briefing(self.schedule_id + "/" + due.isoformat(), due, rows, proposals)
             with self.lock:

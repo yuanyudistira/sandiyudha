@@ -1,5 +1,6 @@
 """Local Tk workspace. The command surface only accepts synthetic inputs."""
 
+import contextlib
 from datetime import UTC, datetime
 
 from sandiyudha.personal.command import Console, Denied
@@ -32,15 +33,21 @@ class Workspace:
         if self.closed:
             raise Denied()
 
-    def assess(self, text):
+    def assess(self, text, signal=None):
         self.check()
         self.console.catalog(self.token)
         try:
-            result = review(text, protected=self.protected)
+            result = review(text, protected=self.protected, cancel=signal)
         except Exception:
             return "REJECTED  ·  Use the synthetic request format."
+        values = dict.fromkeys(("purpose", "scope", "justification", "subject", "identity"))
+        values.update(result.details)
+        values.update(hours=result.facts.hours, expiry=result.facts.expiry)
+        facts = "   ".join(f"{k} {v if v is not None else 'unknown'}" for k, v in values.items())
+        positions = "   ".join(f"{key} [{pos}]" for key, pos in result.evidence)
         return (
-            f"{result.facts.category}    {result.disposition.replace('_', ' ')}\n\n"
+            f"{result.facts.category}    {result.disposition.replace('_', ' ')}   ·   Advice only\n"
+            f"Facts    {facts}\nEvidence (zero-based)    {positions}\n"
             f"Missing    {', '.join(result.missing)}\n"
             f"Risks    {', '.join(result.risks) or 'None identified'}\n\n{result.draft}"
         )
@@ -58,18 +65,20 @@ class Workspace:
         self.current = None
         return "CANCELLED"
 
-    def run(self):
+    def run(self, signal=None):
         self.check()
         try:
-            result = self.console.run(self.token, self.current)
+            result = self.console.run(
+                self.token, self.current, signal=signal, protected=self.protected
+            )
             return display(result.rows)
         finally:
             self.current = None
 
-    def brief(self):
+    def brief(self, signal=None):
         self.check()
         self.console.catalog(self.token)
-        result = self.daily.tick(self.now())
+        result = self.daily.tick(self.now(), cancel=signal, protected=self.protected)
         if result is None:
             return "Paused or waiting for the next occurrence."
         return display(result.rows) + "\n\nFollow up    " + ", ".join(result.follow_up)
@@ -87,8 +96,8 @@ def window(root):
 
     view = Workspace()
     root.title("SandiYudha  |  Personal review")
-    root.geometry("980x680")
-    root.minsize(600, 540)
+    root.geometry("1020x760")
+    root.minsize(760, 600)
     bg = "#f1f5f7"
     navy = "#102b42"
     teal = "#006c65"
@@ -150,100 +159,150 @@ def window(root):
         output.insert("1.0", text)
         output.configure(state="disabled")
 
-    def action(label, fn):
-        try:
-            value = fn()
-            show(value)
-            status.set(label + "   ·   Synthetic data   ·   Advice only")
-        except Exception:
-            show("Request unavailable. Check the session and mission status.")
-            status.set("Denied")
+    from .worker import Worker
+
+    mode = tk.StringVar()
+    schedule_status = tk.StringVar()
+    tk.Label(area, textvariable=mode, font=("Segoe UI", 10), bg=bg, fg=navy, anchor="w").pack(
+        fill="x", before=row
+    )
+    tk.Label(
+        area, textvariable=schedule_status, font=("Segoe UI", 9), bg=bg, fg=teal, anchor="w"
+    ).pack(fill="x", after=schedule)
+
+    def show_mode():
+        privacy = (
+            "SandiRaksa required on minimized projection"
+            if view.protected
+            else "Closed synthetic vocabulary"
+        )
+        mode.set("Privacy    " + privacy + "   ·   Model    Mock   ·   Real inference blocked")
+
+    show_mode()
+    auto = False
+
+    def revoke():
+        view.close()
+        entry.delete(0, "end")
+        for parent in (row, actions, schedule):
+            for widget in parent.winfo_children():
+                widget.configure(state="disabled")
+        schedule_status.set("Schedule discarded on close")
+
+    worker = Worker(root, status, show, revoke)
+    view.worker = worker
 
     def manual():
+        if worker.thread or worker.stopped:
+            return
         text = entry.get()
         entry.delete(0, "end")
-        action("Manual review", lambda: view.assess(text))
+        worker.start("Manual review", lambda signal: view.assess(text, signal))
 
     def button(parent, title, fn):
         widget = ttk.Button(parent, text=title, command=fn)
         widget.pack(side="left", padx=(5, 0), ipady=3)
         return widget
 
-    button(row, "Review", manual)
-    entry.bind("<Return>", lambda event: manual())
-    button(
-        actions,
-        "Submit",
-        lambda: action("Mission", lambda: view.submit(tuple(NAMES)[agent.current()])),
-    )
-    button(actions, "Run", lambda: action("Mission results", view.run))
-    button(actions, "Cancel", lambda: action("Mission", view.cancel))
-    button(schedule, "Daily briefing", lambda: action("Daily briefing", view.brief))
+    def submit():
+        if worker.thread or worker.stopped:
+            return
+        try:
+            status.set(view.submit(tuple(NAMES)[agent.current()]))
+            show("Mission queued. Select Run or Cancel.")
+        except Denied:
+            status.set("Denied")
+
+    def cancel():
+        if worker.thread:
+            worker.cancel()
+            if worker.kind == "Mission":
+                with contextlib.suppress(Denied):
+                    view.cancel()
+            elif worker.kind == "Daily briefing":
+                view.daily.cancel()
+        elif view.current:
+            try:
+                status.set(view.cancel())
+            except Denied:
+                status.set("Denied")
+
+    def briefing():
+        if not worker.thread and not worker.stopped:
+            worker.start("Daily briefing", view.brief)
 
     def pause():
-        if view.closed:
+        nonlocal auto
+        if worker.stopped:
             return
-        if view.daily.paused:
-            view.daily.resume()
-        else:
+        if auto and not view.daily.paused:
             view.daily.pause()
-        status.set("Schedule paused" if view.daily.paused else "Schedule active")
-
-    button(schedule, "Pause / resume", pause)
+            if worker.kind == "Daily briefing":
+                worker.cancel()
+        else:
+            auto = True
+            view.daily.resume()
+        update_schedule()
 
     def settings():
+        if worker.thread or worker.stopped:
+            return
         view.protected = not view.protected
-        mode = "SandiRaksa required" if view.protected else "Closed synthetic vocabulary"
-        show(
-            "Manual privacy profile    "
-            + mode
-            + "\nDaily schedule    UTC   ·   No notification delivery"
-        )
-        status.set("Settings   ·   " + mode)
+        show_mode()
+        show("")
 
+    def update_schedule():
+        state = "Off" if not auto else "Paused" if view.daily.paused else "Enabled"
+        due = view.daily.next_due.strftime("%d %b %H:%M:%S UTC")
+        schedule_status.set(
+            f"{state}   ·   Next {due}   ·   Last {view.daily.status}"
+            "   ·   Closing discards schedule"
+        )
+
+    def poll_schedule():
+        if worker.stopped:
+            return
+        if (
+            auto
+            and not view.daily.paused
+            and not worker.thread
+            and view.now() >= view.daily.next_due
+        ):
+            briefing()
+        update_schedule()
+        worker.schedule = root.after(250, poll_schedule)
+
+    button(row, "Review", manual)
+    entry.bind("<Return>", lambda event: manual())
+    button(actions, "Submit", submit)
+    button(actions, "Run", lambda: worker.start("Mission", view.run) if view.current else None)
+    button(actions, "Cancel", cancel)
+    button(schedule, "Daily briefing", briefing)
+    button(schedule, "Enable / pause / resume", pause)
     button(schedule, "Privacy mode", settings)
     button(
         schedule,
         "Diagnostics",
-        lambda: show(
-            "Mock extraction  ·  LAB-1 policy  ·  In-memory schedule\n"
-            + "Session state    "
-            + ("Stopped" if view.closed else "Local operator")
+        lambda: (
+            show("LAB-1   ·   Local operator   ·   Ephemeral state")
+            if not worker.thread and not worker.stopped
+            else None
         ),
     )
-
-    def stop():
-        if view.closed:
-            return
-        view.close()
-        entry.delete(0, "end")
-        show("")
-        status.set("Stopped   ·   Close this window to exit")
-        for parent in (row, actions, schedule):
-            for widget in parent.winfo_children():
-                widget.configure(state="disabled")
-
     tk.Button(
         bar,
         text="Emergency stop",
-        command=stop,
+        command=worker.stop,
         fg="white",
         bg="#9e3443",
         relief="flat",
         padx=12,
         pady=5,
     ).pack(side="right")
-
-    def close():
-        view.close()
-        root.destroy()
-
-    root.protocol("WM_DELETE_WINDOW", close)
-    root.after(300000, stop)
-    show(
-        "Enter a synthetic request in Indonesian or English.\n\n"
-        "minta vpn selama 3 jam berakhir 3\nrequest user for 4 hours expires 4"
-    )
+    root.protocol("WM_DELETE_WINDOW", worker.close)
+    # The worker owns session expiry and scheduled callbacks.
+    poll_schedule()
+    show("Synthetic only. Example    minta vpn selama 3 jam berakhir 3")
     entry.focus_set()
     return view, entry, manual, show
 

@@ -1,21 +1,15 @@
 """One host-owned plan, fresh specialist runs, no delegated authority."""
 
 from dataclasses import dataclass
-from threading import Event
 
-from sandiyudha.contracts.agent import AgentManifest, AgentResult, TrustLevel
-from sandiyudha.contracts.mission import ExecutionLimits
-from sandiyudha.governance.audit import AuditLog
-from sandiyudha.governance.policy import Policy
-from sandiyudha.observability.evaluation import Evaluator
+from sandiyudha.contracts.agent import AgentManifest
 from sandiyudha.personal.daily import SOURCES
 from sandiyudha.personal.extract import Rejected
-from sandiyudha.personal.feeds import FEEDS, Finding, project, run_feed
-from sandiyudha.runtime.mission_service import MissionService
-from sandiyudha.runtime.registry import AgentRegistry
+from sandiyudha.personal.feeds import Finding, verify_rows
+
+from .host import PLAN, ROOT, Evidence, Host
 
 AGENT = "personal.supervisor"
-PLAN = ("email", "security", "approval", "calendar", "message")
 
 
 @dataclass(frozen=True)
@@ -23,6 +17,7 @@ class Message:
     correlation: str
     source: str
     rows: tuple[Finding, ...]
+    evidence: Evidence
 
 
 @dataclass(frozen=True)
@@ -31,9 +26,11 @@ class Summary:
     messages: tuple[Message, ...]
     rows: tuple[Finding, ...]
     follow_up: tuple[str, ...]
+    parent: Evidence | None = None
 
 
-def validate(correlation, messages):
+def validate(correlation, messages, *, parent_run=None):
+    seen = set()
     if type(messages) is not tuple or len(messages) != len(PLAN):
         raise Rejected()
     if type(correlation) is not str or not correlation:
@@ -48,9 +45,25 @@ def validate(correlation, messages):
             or any(type(row) is not Finding or row.source != key for row in msg.rows)
         ):
             raise Rejected()
-        expected = tuple(project(key, row, i) for i, row in enumerate(FEEDS[key], 1))
-        if msg.rows != expected:
+        proof = msg.evidence
+        if (
+            type(proof) is not Evidence
+            or proof.parent_mission != correlation
+            or proof.parent_run is None
+            or (parent_run is not None and proof.parent_run != parent_run)
+            or proof.agent != "personal." + key
+            or proof.grants != frozenset({"tool:" + key + ".read"})
+            or proof.state != "COMPLETED"
+            or proof.run in seen
+            or proof.mission in seen
+            or proof.tools != (2 if key == "email" else 1)
+            or proof.models != 2 * int(key == "approval")
+            or proof.audit[-1:] != ("MISSION_COMPLETED",)
+        ):
             raise Rejected()
+        parent_run = proof.parent_run
+        seen.update((proof.run, proof.mission))
+        verify_rows(key, msg.rows)
     rows = tuple(
         row for key in SOURCES for msg in messages if msg.source == key for row in msg.rows
     )
@@ -63,7 +76,8 @@ def validate(correlation, messages):
 
 
 class Supervisor:
-    def __init__(self, stop):
+    def __init__(self, stop, delegate=None):
+        self.delegate = delegate
         self.stop = stop
 
     @property
@@ -77,48 +91,25 @@ class Supervisor:
         )
 
     def execute(self, context, input_data):
+        self.guard.require(context)
         if input_data or context.granted_capabilities or context.agent_id != AGENT:
             raise Rejected()
         messages = []
         for key in PLAN:
             if self.stop.is_set():
                 raise Rejected()
-            rows = run_feed(key, cancel=self.stop)
-            messages.append(Message(context.mission_id, key, rows))
+            messages.append(self.delegate(context, key))
         if self.stop.is_set():
             raise Rejected()
-        return AgentResult.success(
-            context.run_id, AGENT, {"messages": tuple(messages)}, step_count=5
-        )
+        result = validate(context.mission_id, tuple(messages), parent_run=context.run_id)
+        if tuple(x.evidence for x in messages) != tuple(self.guard.host.children):
+            raise Rejected()
+        return self.guard.deliver(context, result)
 
 
-def briefing(stop=None):
-    if stop is None:
-        stop = Event()
-    registry = AgentRegistry()
-    registry.register(Supervisor(stop), trust_level=TrustLevel.BUILTIN)
-    policy = Policy(
-        config={"allowed_agents": [AGENT], "allowed_models": [], "allowed_capabilities": {}}
-    )
-    service = MissionService(policy, registry, Evaluator(), AuditLog(max_events=32))
-    try:
-        result = service.execute(
-            "synthetic", AGENT, {}, ExecutionLimits(max_steps=5, timeout_seconds=10)
-        )
-        if not result.is_success or service.run_registry.active_count or stop.is_set():
-            raise Rejected()
-        run = service.run_registry.get(result.context.run_id)
-        if (
-            run.granted_capabilities
-            or run.tool_operations
-            or run.model_attempts
-            or run.denied_operations
-        ):
-            raise Rejected()
-        report = validate(result.context.mission_id, result.result.output["messages"])
-        run.limit_enforcer.check_all()
-        if stop.is_set():
-            raise Rejected()
-        return report
-    except Exception:
-        raise Rejected() from None
+def briefing(stop=None, *, protected=False):
+    from dataclasses import replace
+
+    host = Host(stop, protected=protected)
+    report = host.execute(ROOT)
+    return replace(report, parent=host.records[-1])

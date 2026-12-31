@@ -1,16 +1,11 @@
 """Closed synthetic extraction. Only host-approved vocabulary crosses the model boundary."""
 
 from dataclasses import dataclass
-from uuid import uuid4
 
-from sandiyudha.agents.review.catalog import canonical, decode, resource
-from sandiyudha.agents.review.rules import assess
+from sandiyudha.agents.review.catalog import canonical, decode
 from sandiyudha.config import SandiRaksaPrivacyConfig
-from sandiyudha.contracts.agent import TrustLevel
-from sandiyudha.contracts.mission import Principal
 from sandiyudha.contracts.model import Message, MessageRole, ModelRequest
 from sandiyudha.contracts.privacy import Classification
-from sandiyudha.contracts.review import PolicyBundle, Request
 from sandiyudha.gateway.mock import MockModelAdapter
 from sandiyudha.gateway.model import ModelGatewayFacade
 from sandiyudha.gateway.model_registry import (
@@ -21,10 +16,6 @@ from sandiyudha.gateway.model_registry import (
 )
 from sandiyudha.gateway.privacy import MockPrivacyGate
 from sandiyudha.gateway.privacy_adapter import SandiRaksaTextPrivacyAdapter
-from sandiyudha.governance.audit import AuditLog
-from sandiyudha.governance.limits import LimitEnforcer, Limits
-from sandiyudha.governance.policy import Policy
-from sandiyudha.runtime.run_registry import ActiveRunRegistry, RunState
 
 AGENT = "personal.extract"
 CATEGORIES = ("VPN", "USER", "PRIV", "CHANGE", "EXTEND")
@@ -86,10 +77,7 @@ def validate(raw, words):
     )
 
 
-def gateway(registry, audit, protected):
-    policy = Policy(
-        config={"allowed_agents": [AGENT], "allowed_models": ["mock"], "allowed_capabilities": {}}
-    )
+def gateway(policy, registry, audit, protected):
     models = ModelRegistry(
         (
             ModelRegistration(
@@ -119,76 +107,61 @@ def gateway(registry, audit, protected):
                 timeout_seconds=1,
             ),
         }
-    return policy, ModelGatewayFacade(
+    return ModelGatewayFacade(
         policy, MockPrivacyGate(), MockExtractor(), audit, registry, models, **options
     )
 
 
-def extract(text, budget=None, *, protected=False):
-    registry = ActiveRunRegistry()
-    audit = AuditLog(max_events=16)
-    try:
-        words = admit(text)
-        policy, facade = gateway(registry, audit, protected)
-        budget = budget or LimitEnforcer(Limits(max_steps=1, timeout_seconds=2))
-        run = registry.register(
-            uuid4().hex,
-            AGENT,
-            Principal(principal_id="synthetic"),
-            TrustLevel.BUILTIN,
-            policy.get_granted_capabilities(AGENT),
-            policy.version,
-            budget,
-        )
-        state = RunState.FAILED
-        try:
-            request = ModelRequest(
-                model_alias="mock",
-                purpose="synthetic_extraction",
-                messages=[Message(role=MessageRole.USER, content=" ".join(words))],
-                classification=Classification.PUBLIC,
-                request_id=run.run_id,
-                max_tokens=64,
-            )
-            response = facade.generate(request, run.run_id)
-            result = validate(response.content, words)
-            budget.check_all()
-            if (
-                response.is_mock is not True
-                or run.model_attempts != 1
-                or run.model_completed != 1
-                or run.denied_operations
-                or run.tool_operations
-                or run.has_budget_violation()
-            ):
-                raise Rejected()
-            state = RunState.COMPLETED
-        finally:
-            registry.complete(run.run_id, state)
-        return result
-    except Exception:
-        raise Rejected() from None
+def invoke(text, facade, context):
+    from .host import authorized_model
 
-
-def evaluate(facts, *, subject, purpose, scope, identity, justification):
-    """Use the inherited rule engine with an internal correlation placeholder only."""
-    policy = PolicyBundle.model_validate_json(canonical(resource("policy", 16384)))
-    request = Request.model_validate(
-        {
-            "case_id": "C01",
-            "category": facts.category,
-            "hours": facts.hours,
-            "expiry": facts.expiry,
-            "note": "",
-            "authorizations": [],
-            "evidence": [],
-            "subject": subject,
-            "purpose": purpose,
-            "scope": scope,
-            "identity": identity,
-            "justification": justification,
-        }
+    words = admit(text)
+    authorized_model(context, facade)
+    request = ModelRequest(
+        model_alias="mock",
+        purpose="synthetic_extraction",
+        messages=[Message(role=MessageRole.USER, content=" ".join(words))],
+        classification=Classification.PUBLIC,
+        request_id=context.run_id,
+        max_tokens=64,
     )
-    result = assess(request, policy)
-    del result["case_id"]
-    return result
+    response = facade.generate(request, context.run_id)
+    if (
+        response.is_mock is not True
+        or response.request_id != context.run_id
+        or response.model_alias != "mock"
+    ):
+        raise Rejected()
+    return validate(response.content, words)
+
+
+def extract(text, budget=None, *, protected=False):
+    from .host import Host
+
+    return Host(protected=protected, budget=budget).execute(AGENT, text)
+
+
+def evaluate(
+    facts,
+    *,
+    subject=None,
+    purpose=None,
+    scope=None,
+    identity=None,
+    justification=None,
+    claimed=False,
+):
+    from .policy import Partial, decide
+
+    request = Partial(
+        category=facts.category,
+        hours=facts.hours,
+        expiry=facts.expiry,
+        subject=subject,
+        purpose=purpose,
+        scope=scope,
+        identity=identity,
+        justification=justification,
+        claimed=claimed,
+    )
+    return decide(request)

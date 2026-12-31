@@ -14,9 +14,9 @@ from sandiyudha.personal.command import Console, Denied
 from sandiyudha.personal.daily import Daily
 from sandiyudha.personal.desktop import Workspace
 from sandiyudha.personal.extract import Rejected, extract
-from sandiyudha.personal.feeds import run_feed
+from sandiyudha.personal.feeds import run_feed, verify_rows
 from sandiyudha.personal.manual import review
-from sandiyudha.personal.supervisor import briefing
+from sandiyudha.personal.supervisor import briefing, validate
 
 POLICY = str(Path(catalog.__file__).with_name("policy.json"))
 
@@ -105,6 +105,16 @@ def run():
     final = briefing()
     if len(final.messages) != 5 or len(final.rows) != 11 or final.follow_up != ("E1", "M1", "S1"):
         raise AssertionError("DELEGATION")
+    if final.parent.models or final.parent.tools:
+        raise AssertionError("PARENT_OPERATIONS")
+    if (
+        sum(m.evidence.tools for m in final.messages) != 6
+        or sum(m.evidence.models for m in final.messages) != 2
+    ):
+        raise AssertionError("CHILD_OPERATIONS")
+    for msg in final.messages:
+        verify_rows(msg.source, msg.rows)
+    validate(final.correlation, final.messages, parent_run=final.parent.run)
     if any(m.correlation != final.correlation for m in final.messages):
         raise AssertionError("TRACE")
     if [r.advisory for r in final.rows if r.source == "approval"] != [

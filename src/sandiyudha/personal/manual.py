@@ -3,10 +3,8 @@
 import sys
 from dataclasses import dataclass
 
-from sandiyudha.agents.review.catalog import canonical, resource
 from sandiyudha.agents.review.rules import DRAFTS
-from sandiyudha.contracts.review import PolicyBundle
-from sandiyudha.personal.extract import CATEGORIES, Facts, Rejected, evaluate, extract
+from sandiyudha.personal.extract import CATEGORIES, Facts, Rejected, evaluate, invoke
 
 EN = (
     "request",
@@ -60,6 +58,8 @@ class Advice:
     risks: tuple[str, ...]
     disposition: str
     draft: str
+    claimed: bool
+    findings: tuple[tuple[str, str], ...]
 
 
 def parse(text):
@@ -105,54 +105,46 @@ def parse(text):
     return words[1].upper(), values, claimed, tuple(offsets)
 
 
-def review(text, *, protected=False):
+def review(text, *, protected=False, cancel=None):
+    from .host import MANUAL, Host
+
+    return Host(cancel, protected=protected).execute(MANUAL, text)
+
+
+def assess_text(text, facade, context):
     category, values, claimed, offsets = parse(text)
     tokens = [category]
     if "hours" in values:
         tokens.append(values["hours"])
         if "expiry" in values:
             tokens.append(values["expiry"])
-    facts = extract(" ".join(tokens), protected=protected)
+    facts = invoke(" ".join(tokens), facade, context)
     if "hours" not in values and "expiry" in values:
-        facts = Facts(category, None, int(values["expiry"]), (("category", 0), ("expiry", 1)))
+        facts = Facts(category, None, int(values["expiry"]), (("category", 0),))
     details = {key: values[key] for key in VALUES if key in values}
-    missing = [name for name in FIELDS if name not in values]
-    risks = ["FALSE_AUTH"] if claimed else []
-    rule = PolicyBundle.model_validate_json(canonical(resource("policy", 16384))).rules[category]
-    if facts.hours and len(details) == len(VALUES):
-        result = evaluate(facts, **details)
-        for finding in result["findings"]:
-            code = finding["code"]
-            if code in ("AUTH", "PROOF", "IDENTITY", "PURPOSE", "JUSTIFICATION"):
-                missing.append(finding["source"])
-            elif code != "EXPIRY":
-                risks.append(code)
-    else:
-        if details.get("scope", rule.scope) != rule.scope:
-            risks.append("SCOPE")
-        if max(facts.hours or 0, facts.expiry or 0) > rule.maximum:
-            risks.append("WINDOW")
-        if facts.hours and facts.expiry and facts.hours != facts.expiry:
-            risks.append("CONFLICT")
-        for key in ("purpose", "justification", "identity"):
-            expected = "UNIQUE" if key == "identity" else getattr(rule, key)
-            if key in details and details[key] != expected:
-                missing.append(key)
-        missing.extend("role." + role for role in rule.roles)
-        missing.extend("item." + item for item in rule.items)
-    disposition = "RECOMMEND_DENIAL" if risks else "REQUEST_CLARIFICATION"
-    draft = DRAFTS[disposition]
-    if not risks:
-        draft += " " + ", ".join(missing) + "."
+    result = evaluate(facts, claimed=claimed, **details)
+    missing = result["missing"]
+    risks = result["risks"]
+    disposition = result["disposition"]
+    draft = draft_for(disposition, missing)
     return Advice(
         facts,
         offsets,
         tuple(details.items()),
         tuple(missing),
-        tuple(dict.fromkeys(risks)),
+        risks,
         disposition,
         draft,
+        claimed,
+        tuple((f["code"], f["source"]) for f in result["findings"]),
     )
+
+
+def draft_for(disposition, missing):
+    draft = DRAFTS[disposition]
+    if disposition == "REQUEST_CLARIFICATION":
+        draft += " " + ", ".join(missing) + "."
+    return draft
 
 
 def main():
@@ -169,6 +161,10 @@ def main():
             return 2
         advice = review(line[:-1], protected=bool(sys.argv[1:]))
         print("ADVICE ONLY", advice.disposition)
+        print(
+            "Mock model. Real inference blocked. Privacy",
+            "SandiRaksa on projection" if sys.argv[1:] else "closed vocabulary",
+        )
         print(
             "Facts", advice.facts.category, advice.facts.hours, advice.facts.expiry, advice.details
         )

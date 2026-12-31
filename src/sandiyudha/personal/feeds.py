@@ -1,21 +1,16 @@
 """Run-scoped synthetic sources. Dispatch remains behind the inherited tool gateway."""
 
 from dataclasses import dataclass
-from threading import Event
 
-from sandiyudha.contracts.agent import AgentManifest, AgentResult, Capability, TrustLevel
+from sandiyudha.contracts.agent import AgentManifest, Capability
 from sandiyudha.contracts.approval import Decision
-from sandiyudha.contracts.mission import ExecutionLimits
 from sandiyudha.contracts.tool import ToolRequest, ToolStatus
-from sandiyudha.governance.audit import AuditLog
 from sandiyudha.governance.policy import Policy
 from sandiyudha.integrations.tools import MockToolDispatcher
-from sandiyudha.observability.evaluation import Evaluator
 from sandiyudha.personal.extract import Rejected
-from sandiyudha.personal.manual import review
-from sandiyudha.runtime.mission_service import MissionService
-from sandiyudha.runtime.registry import AgentRegistry
-from sandiyudha.runtime.run_registry import ActiveRunRegistry
+from sandiyudha.personal.manual import Advice, assess_text, parse
+
+from .extract import Facts, evaluate
 
 FEEDS = {
     "email": (("E1", "pending"), ("E2", "meeting"), ("E3", "notice")),
@@ -104,9 +99,10 @@ class Finding:
     label: str
     advisory: str
     missing: tuple[str, ...] = ()
+    advice: Advice | None = None
 
 
-def project(key, row, position):
+def project(key, row, position, advice=None):
     allowed = REQUESTS if key == "approval" else ACTIONS[key]
     if (
         type(row) is not tuple
@@ -118,8 +114,27 @@ def project(key, row, position):
         raise Rejected()
     record, label = row
     if key == "approval":
-        advice = review(REQUESTS[label])
-        return Finding(key, record, label, advice.disposition, advice.missing)
+        if type(advice) is not Advice:
+            raise Rejected()
+        category, values, claimed, offsets = parse(REQUESTS[label])
+        facts = Facts(category, int(values["hours"]), None, (("category", 0), ("hours", 1)))
+        result = evaluate(facts)
+        from .manual import draft_for
+
+        if advice.draft != draft_for(result["disposition"], result["missing"]):
+            raise Rejected()
+        if (
+            advice.facts != facts
+            or advice.evidence != offsets
+            or advice.claimed != claimed
+            or advice.details
+            or advice.missing != result["missing"]
+            or advice.risks != result["risks"]
+            or advice.disposition != result["disposition"]
+            or advice.findings != tuple((x["code"], x["source"]) for x in result["findings"])
+        ):
+            raise Rejected()
+        return Finding(key, record, label, advice.disposition, advice.missing, advice)
     return Finding(key, record, label, allowed[label])
 
 
@@ -128,7 +143,8 @@ def key_prefix(key):
 
 
 class ReviewAgent:
-    def __init__(self, key, dispatcher, cancel):
+    def __init__(self, key, dispatcher, cancel, facade):
+        self.facade = facade
         self.key = key
         self.dispatcher = dispatcher
         self.cancel = cancel
@@ -149,11 +165,12 @@ class ReviewAgent:
         )
 
     def execute(self, context, input_data):
+        self.guard.require(context)
         cap = capability(self.key)
         if input_data or context.granted_capabilities != frozenset({cap}):
             raise Rejected()
         findings = []
-        for step in (1, 2):
+        for _ in range(2):
             if self.cancel.is_set():
                 raise Rejected()
             result = self.dispatcher.invoke(
@@ -173,64 +190,34 @@ class ReviewAgent:
             ):
                 raise Rejected()
             for row in page["rows"]:
-                findings.append(project(self.key, row, len(findings) + 1))
-            if not page["more"]:
-                return AgentResult.success(
-                    context.run_id, context.agent_id, {"findings": tuple(findings)}, step_count=step
+                self.guard.require(context)
+                pos = len(findings) + 1
+                if pos > len(FEEDS[self.key]) or row != FEEDS[self.key][pos - 1]:
+                    raise Rejected()
+                advice = (
+                    assess_text(REQUESTS[row[1]], self.facade, context)
+                    if self.key == "approval"
+                    else None
                 )
+                findings.append(project(self.key, row, pos, advice))
+            if not page["more"]:
+                rows = tuple(findings)
+                verify_rows(self.key, rows)
+                return self.guard.deliver(context, rows)
         raise Rejected()
 
 
-def run_feed(key, *, grants=None, cancel=None):
-    feed = Feed(key)
-    agent_id = "personal." + key
-    granted = {capability(key)} if grants is None else grants
-    policy = ReadPolicy(
-        config={
-            "allowed_agents": [agent_id],
-            "allowed_models": [],
-            "allowed_capabilities": {agent_id: granted},
-        }
-    )
-    audit = AuditLog(max_events=32)
-    runs = ActiveRunRegistry()
-    registry = AgentRegistry()
-    stop = cancel if cancel is not None else Event()
-    dispatcher = ReadDispatcher(feed, policy, audit, runs)
-    agent = ReviewAgent(key, dispatcher, stop)
-    registry.register(agent, trust_level=TrustLevel.BUILTIN)
-    service = MissionService(policy, registry, Evaluator(), audit, runs)
-    try:
-        outcome = service.execute(
-            "synthetic", agent_id, {}, ExecutionLimits(max_steps=2, timeout_seconds=5)
-        )
-        if (
-            not outcome.is_success
-            or stop.is_set()
-            or runs.active_count
-            or dispatcher.action_invocations
-        ):
+def verify_rows(key, rows):
+    if type(rows) is not tuple or len(rows) != len(FEEDS[key]):
+        raise Rejected()
+    for i, (x, row) in enumerate(zip(rows, FEEDS[key], strict=True), 1):
+        if type(x) is not Finding or x != project(key, row, i, x.advice):
             raise Rejected()
-        run = runs.get(outcome.context.run_id)
-        if (
-            run.tool_operations != outcome.result.step_count
-            or run.model_attempts
-            or run.denied_operations
-            or run.has_budget_violation()
-        ):
-            raise Rejected()
-        rows = outcome.result.output["findings"]
-        if (
-            type(rows) is not tuple
-            or len(rows) != len(FEEDS[key])
-            or any(
-                type(x) is not Finding or x != project(key, row, i)
-                for i, (x, row) in enumerate(zip(rows, FEEDS[key], strict=True), 1)
-            )
-        ):
-            raise Rejected()
-        return rows
-    except Exception:
-        raise Rejected() from None
-    finally:
-        feed.revoke()
+
+
+def run_feed(key, *, grants=None, cancel=None, protected=False):
+    from .host import Host
+
+    if type(key) is not str or key not in NAMES or grants is not None:
+        raise Rejected()
+    return Host(cancel, protected=protected).execute("personal." + key)

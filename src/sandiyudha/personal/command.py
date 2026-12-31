@@ -1,5 +1,6 @@
 """Local-only command contract. Session handles are process-local object identities."""
 
+import contextlib
 from dataclasses import dataclass, field
 from threading import Event, RLock
 from time import monotonic
@@ -129,14 +130,19 @@ class Console:
             mission.stop.set()
             mission.status = Status("CANCELLED")
 
-    def run(self, token, key):
+    def run(self, token, key, *, signal=None, protected=False):
         with self.lock:
             mission = self._mission(token, key, True)
             if mission.status.state != "PENDING":
                 raise Denied()
+            if signal is not None:
+                if signal.is_set():
+                    mission.status = Status("CANCELLED")
+                    raise Denied()
+                mission.stop = signal
             mission.status = Status("RUNNING")
         try:
-            rows = run_feed(mission.agent, cancel=mission.stop)
+            rows = run_feed(mission.agent, cancel=mission.stop, protected=protected)
             with self.lock:
                 if mission.stop.is_set() or token not in self.sessions:
                     raise Denied()
@@ -151,7 +157,7 @@ class Console:
         finally:
             with self.lock:
                 if mission.status.state == "RUNNING":
-                    mission.status = Status("FAILED")
+                    mission.status = Status("CANCELLED" if mission.stop.is_set() else "FAILED")
 
 
 def window(root):
@@ -171,29 +177,61 @@ def window(root):
     choice.current(0)
     choice.grid(row=1, column=0, padx=16, sticky="ew")
     state = tk.StringVar(value="Ready")
+    ttk.Label(root, text="Closed vocabulary  ·  Mock only", anchor="center").grid(
+        row=6, column=0, pady=6
+    )
     ttk.Label(root, textvariable=state).grid(row=3, column=0, pady=10)
     display = tk.Message(root, text="Select an agent and submit a review.", anchor="nw")
     display.grid(row=4, column=0, padx=16, sticky="nsew")
     display.bind("<Configure>", lambda event: display.configure(width=max(120, event.width - 12)))
     current = None
 
+    from .worker import Worker
+
+    def show(text):
+        display.configure(text=text)
+
+    def revoke():
+        console.kill()
+        choice.configure(state="disabled")
+        for btn in controls.winfo_children():
+            btn.configure(state="disabled")
+
+    worker = Worker(root, state, show, revoke)
+    console.worker = worker
+
     def act(action):
         nonlocal current
+        if worker.stopped:
+            return
         try:
+            if action == "Cancel" and worker.thread is not None:
+                worker.cancel()
+                if current:
+                    with contextlib.suppress(Denied):
+                        console.cancel(token, current)
+                return
+            if worker.thread is not None:
+                return
             if action == "Submit":
                 if current and console.status(token, current).state in ("PENDING", "RUNNING"):
                     raise Denied()
                 current = console.submit(token, choice.get())
-                display.configure(text="Select Run or Cancel.")
+                show("Select Run or Cancel.")
             elif action == "Run":
-                result = console.run(token, current)
-                display.configure(text="\n".join(f"{r.record}  {r.advisory}" for r in result.rows))
+
+                def run(signal):
+                    result = console.run(token, current, signal=signal)
+                    return "\n".join(f"{r.record}  {r.advisory}" for r in result.rows)
+
+                worker.start("Mission", run)
+                return
             else:
                 console.cancel(token, current)
-                display.configure(text="Cancelled.")
+                show("Cancelled.")
             state.set(console.status(token, current).state)
         except Denied:
-            display.configure(text="")
+            show("")
             state.set("Denied")
 
     controls = ttk.Frame(root)
@@ -203,23 +241,11 @@ def window(root):
         ttk.Button(controls, text=label, command=lambda label=label: act(label)).grid(
             row=0, column=i, sticky="ew", padx=3, ipady=5
         )
-
-    def kill():
-        console.kill()
-        display.configure(text="")
-        state.set("Stopped")
-        for btn in controls.winfo_children():
-            btn.configure(state="disabled")
-
-    ttk.Button(root, text="Emergency stop", command=kill).grid(
+    ttk.Button(root, text="Emergency stop", command=worker.stop).grid(
         row=5, column=0, sticky="ew", padx=16, pady=16
     )
-
-    def close():
-        console.kill()
-        root.destroy()
-
-    root.protocol("WM_DELETE_WINDOW", close)
+    root.protocol("WM_DELETE_WINDOW", worker.close)
+    # The worker owns session expiry.
     return console
 
 
