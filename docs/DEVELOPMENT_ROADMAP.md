@@ -16,7 +16,11 @@ The accepted development starting point is [32a48ee0b7f4a12a3a1ede7de63b5a562e42
 | [F3-A](architecture/F3_A_ACCEPTANCE.md) | Deterministic review of 36 synthetic cases and automated comparison with the independent oracle | Advisory output only. Human evaluation deferred. A new source tree requires a separately reviewed benchmark strategy. |
 | [F3–F5 R2](architecture/F3_F5_ACCEPTANCE.md) | Bilingual manual review, simulated sources, local commands, desktop and coordinated daily briefing | Mock only. Closed vocabulary, advisory output, cooperative cancellation and an ephemeral five-minute session. |
 
-## Engineering sequence
+## OA8 sequence
+
+Review shared session services and startup first, then terminal and identity fixtures, followed by build evidence. Each increment requires separate acceptance and authorization before integration. Prioritize measured workflow quality, qualified secure storage and independent network evidence. See the [assessment](reviews/OA8_READINESS.md).
+
+## Historical engineering sequence
 
 1. **Accepted F3-A.** Preserve the frozen benchmark, negative controls and independent observation. Keep the [human protocol](MVP_STRATEGY.md) for later use.
 2. **Accepted F3–F5.** Retain the 60-case corpus, scoped observation, supervisor integrity tests and [residual risks](reviews/F3_F5_R1_RISKS.md).
