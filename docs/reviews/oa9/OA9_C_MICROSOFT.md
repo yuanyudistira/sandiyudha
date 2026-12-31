@@ -1,0 +1,13 @@
+# ACT-C v1 · IMPLEMENTED_GATED
+
+Desk → Office single-flight delegated client contract → fixture /me → inbox handles → one plain-text selection. Inert output only. No egress or model authority. Test doubles implement MSAL public-client methods. The separate PR #15 offline S256/invalid grant smoke is not proof of successful login. This candidate rejects every real bearer.
+
+Windows Python 3.12.13, pytest tests/unit/test_oa9c.py, 18 passed. Checks cover issuer, account and scope mismatches, reauth, stopped action, redirect-like continuation, denial, throttling, unsafe content and stale handle. No retry. Two pages of twenty at most, 32 KiB, 15s per GET. Continuations intentionally recognize only a fixture grammar. No enterprise enrollment or admin scope.
+
+Before qualification register a disposable tenant public desktop client, localhost redirect and one seeded test mailbox. Independently review [MSAL interactive PKCE and silent acquisition](https://learn.microsoft.com/en-us/entra/msal/python/getting-started/acquiring-tokens), delegated User.Read for /me and [Mail.Read for message content](https://learn.microsoft.com/en-us/graph/api/message-get?view=graph-rest-1.0), consent and CA. Require isolated in-memory cache and independently confined transport. Verify cancel during browser login, consent denial, concurrent refresh, service pagination, local advisory, logout and reauth. Cache removal cannot revoke browser sessions. No persistence until separate cache review. No live tenant, SDK success flow, mailbox or administrative read qualified.
+
+## Completion candidate
+
+Settings → Connections.mailbox → Office.perform → office_transport. The synthetic client is selected internally. Constructor injection removed. Tests patch only the offline fixture. Live selection checks the empty reviewed build enrollment before MSAL construction, interactive sign-in, silent acquisition and Graph GET. MSAL public client uses tenant-specific authority, system browser default localhost PKCE and an in-memory cache. Graph transport uses verified HTTPS, fixed host and operation grammar, no redirects, 128 KiB JSON and 32 KiB body limits. Settings offers a single test message for local review only.
+
+21 local tests passed including previous Graph tests. MSAL 1.40.0 offline PKCE returned REAUTHENTICATION_REQUIRED for invalid grant. Successful identity flow remains synthetic. ACT-C HOLD. Missing independently validated successful browser flow and redirect lifecycle, observed identity egress, cache-specific encrypted persistence approval, concurrent disconnect and real tenant scope and pagination qualification. The login timeout is not immediate cancellation. No live enrollment or admin access.

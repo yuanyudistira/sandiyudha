@@ -87,9 +87,21 @@ class Connections:
 
     def __init__(self, clock=monotonic):
         self.broker = Broker(clock)
+        self.office = None
         self._refs = {}
         self._closed = False
         self.revision = 0
+
+    def mailbox(self, desk, *, live=False):
+        from .office_lab import Office
+
+        if self._closed or desk.connections is not self or not desk.active():
+            raise Rejected()
+        if self.office is None:
+            self.office = Office(desk, live=live)
+        if bool(self.office.profile) != live:
+            raise Rejected()
+        return self.office
 
     def configure(self, binding):
         if type(binding) is not Binding or self._closed:
@@ -136,6 +148,9 @@ class Connections:
 
     def close(self):
         self._closed = True
+        if self.office is not None:
+            self.office.disconnect()
+            self.office = None
         self.broker.close()
         self._refs.clear()
 

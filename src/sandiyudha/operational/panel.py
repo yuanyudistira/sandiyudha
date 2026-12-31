@@ -288,6 +288,40 @@ def panel(root, desk, bar, area, colors):
             ttk.Button(dialog, text=label, command=lambda flag=remove: configure(flag)).pack(
                 fill="x"
             )
+        from threading import Event
+
+        mailbox = tk.StringVar(value="Office simulasi | ACT-C HOLD")
+        ttk.Label(dialog, textvariable=mailbox, wraplength=420).pack()
+
+        def inbox(action):
+            service = desk.connections.mailbox(desk)
+            if action == "disconnect":
+                service.disconnect()
+                mailbox.set("Office | sesi ditutup")
+                return
+            try:
+                if service.state != "SIMULATED":
+                    service.perform("connect", Event())
+                rows = service.perform("list", Event())
+                handle, title = rows[0]
+                if action == "list":
+                    mailbox.set("SIMULATED | " + title)
+                else:
+                    content = service.perform("body", Event(), handle)
+                    tasks.set("Email")
+                    desk.change()
+                    clear()
+                    put(source, content, True)
+                    mailbox.set("SIMULATED | teks lokal siap ditinjau")
+            except Exception:
+                mailbox.set("Office | diblokir")
+
+        for label, action in (
+            ("Kotak masuk sintetis", "list"),
+            ("Buka pesan uji", "body"),
+            ("Keluar Office", "disconnect"),
+        ):
+            ttk.Button(dialog, text=label, command=lambda a=action: inbox(a)).pack(fill="x")
         refresh()
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
 
