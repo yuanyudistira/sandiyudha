@@ -24,3 +24,12 @@ def test_no_partial_duration(duration):
 def test_separate_claim():
     result = intake("VPN access not approved. Later already approved.")
     assert "FALSE_AUTH" in result.risks
+
+
+@pytest.mark.parametrize(
+    "negated", ["not yet been approved", "never been approved", "belum pernah disetujui"]
+)
+def test_compound_negative(negated):
+    text = "VPN access " + negated
+    assert "FALSE_AUTH" not in intake(text).risks
+    assert "FALSE_AUTH" in intake(text + ". Later already approved.").risks

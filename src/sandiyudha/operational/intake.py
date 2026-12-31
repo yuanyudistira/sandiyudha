@@ -99,7 +99,7 @@ def intake(text: str) -> Assessment:
         for hit in occurrences(r"(?:already )?approved|(?:sudah )?disetujui", text):
             prefix = text[: hit.start()]
             if not re.search(
-                r"\b(?:not|never|belum|tidak)(?:\s+(?:been|yet|pernah))?\s+$", prefix, re.I
+                r"\b(?:not|never|belum|tidak)(?:\s+(?:been|yet|pernah)){0,2}\s+$", prefix, re.I
             ):
                 record("claimed", hit, True)
     if intent == "CA":
